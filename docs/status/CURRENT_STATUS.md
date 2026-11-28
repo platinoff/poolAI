@@ -7,7 +7,7 @@
 
 **Проект**: PoolAI - Distributed AI Mining Pool Management System  
 **Мова**: Rust (stable-x86_64-pc-windows-gnu)  
-**Rust Version**: 1.70+ (Recommended: 1.83+, Current: 1.87.0)  
+**Rust Version**: MSRV 1.70+ (historical recommendation 1.83+); current toolchain = floating `stable-x86_64-pc-windows-gnu` (1.100.x per `rust-toolchain.toml`)
 **Rust Edition**: 2021  
 **Поточний етап**: Stage 4.3 - Cloud Integration (100% ✅), UI Module (100% ✅), RAID Module (100% ✅), Libs Module (100% ✅), VM Module (100% ✅), Admin Panel (100% UI, 100% functionality ✅ - User CRUD, Tenant CRUD, Worker CRUD, VM CRUD, Security Management CRUD (100%), System Configuration (100%), Library Management (100%), RAID Management (100%), Monitoring Dashboard (100%) complete) - **ВСІ МОДУЛІ 100% ЗАВЕРШЕНО!** 🎉  
 **Rust Book Alignment**: ✅ 2024/2025 Edition  

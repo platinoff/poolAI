@@ -20,7 +20,7 @@
 
 **Шлях Cursor CLI:** `C:\Program Files\cursor\resources\app\bin\cursor.cmd` (не в MSYS2 `PATH` — перевіряти через `package.json` `version`).
 
-**Увага:** MSYS2 `pacman` `rustc`/`cargo` може показувати **1.87.0** — для VDT канон **rustup** `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu` → **1.92.0**.
+**Увага (historical, 2026-07-27):** MSYS2 `pacman` `rustc`/`cargo` може показувати старий 1.87.0. Актуальний канон: `rust-toolchain.toml` з плаваючим `stable-x86_64-pc-windows-gnu` (зараз 1.100.x); локально `unset RUSTUP_TOOLCHAIN`, never export.
 
 ---
 

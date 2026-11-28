@@ -1,6 +1,8 @@
 # 🔧 Виправлення Rust Версії для AWS SDK
 ## Дата: 2026-01-22
 
+> **Historical (2026-01-22)** — old override-based fix. Current canon: floating `stable-x86_64-pc-windows-gnu` in `rust-toolchain.toml` (1.100.x); no local `RUSTUP_TOOLCHAIN` export.
+
 **Проблема**: `rustc 1.87.0 is not supported by the following packages: aws-config@1.8.12 requires rustc 1.88`
 
 **Причина**: Поточна версія Rust 1.87.0, але AWS SDK потребує 1.88+

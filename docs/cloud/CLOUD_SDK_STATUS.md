@@ -163,7 +163,7 @@ let task_id = manager.create_ecs_task(
 
 ### Чому REST API?
 1. **Version Conflicts**: Azure SDK має конфлікти версій (azure_core 0.21 vs 0.30)
-2. **Rust Version**: AWS SDK потребує Rust 1.88+ (поточна: 1.87.0)
+2. **Rust Version**: AWS SDK потребує Rust 1.88+ (історична problem-версія 1.87.0; зараз stable-gnu 1.100.x)
 3. **Flexibility**: REST API дає більше контролю над API calls
 4. **Dependencies**: Менше dependencies, швидша компіляція
 

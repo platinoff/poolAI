@@ -32,7 +32,7 @@ If applicable, add screenshots to help explain your problem.
 ## 🖥️ Environment
 
 - **OS**: [e.g. Windows 10, Ubuntu 22.04]
-- **Rust Version**: [e.g. 1.87.0]
+- **Rust Version**: [e.g. 1.100.0]
 - **PoolAI Version**: [e.g. 0.1.0]
 - **Features**: [e.g. jwt, https]
 

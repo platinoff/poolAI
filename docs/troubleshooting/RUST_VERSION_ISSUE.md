@@ -1,5 +1,9 @@
 # 🔧 Rust Version Issue - AWS SDK Compatibility
 
+> **Historical incident (2026-01-22).** Commands below describe the old 1.87/1.92
+> upgrade path. Current canon is the floating `stable-x86_64-pc-windows-gnu`
+> channel in `rust-toolchain.toml` (1.100.x); locally `unset RUSTUP_TOOLCHAIN`.
+
 ## Проблема
 
 При спробі запустити `cargo test --features cloud --test cloud_providers` виникає помилка:

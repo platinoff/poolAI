@@ -104,7 +104,7 @@ See `docs/deployment/BARE_METAL.md` for detailed instructions.
 
 ## 🔧 Requirements
 
-- **Rust**: 1.70+ (Recommended: 1.83+, Current: 1.87.0)
+- **Rust**: 1.70+ MSRV (historical recommendation 1.83+); current toolchain = floating stable-gnu (1.100.x)
 - **Rust Edition**: 2021
 - **Platform**: Windows (GNU toolchain), Linux, macOS
 - **Dependencies**: See `Cargo.toml` for complete list

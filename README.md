@@ -255,7 +255,7 @@ For a detailed status view see `docs/status/STABLE_STATE_SUMMARY.md`. Documentat
 - **GPU**: NVIDIA GPU with CUDA support (optional)
 
 ### Rust Requirements
-- **Rust**: див. **`rust-toolchain.toml`** (наприклад, `1.92.0` stable); MSRV для окремих залежностей — у коментарях `Cargo.toml`.
+- **Rust**: див. **`rust-toolchain.toml`** — плаваючий канал `stable-x86_64-pc-windows-gnu` (зараз 1.100.x); не експортуйте `RUSTUP_TOOLCHAIN` локально. MSRV для окремих залежностей — у коментарях `Cargo.toml`.
 - **Cargo**: разом із Rust
 - **Edition**: 2021
 - **Toolchain**: для Windows у репозиторії задано `x86_64-pc-windows-gnu` у `rust-toolchain.toml`; на Linux — типовий stable для цільової ОС.
