@@ -13,8 +13,8 @@ export PATH="${HOME}/.cargo/bin:/ucrt64/bin:/usr/bin:${PATH:-}"
 export K8S_OPENAPI_ENABLED_VERSION="${K8S_OPENAPI_ENABLED_VERSION:-1.28}"
 case "$(uname -s)" in
   MINGW*|MSYS*|CYGWIN*)
-    # MSYS2 local dev: force the native Windows GNU toolchain + repo target dir.
-    export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-stable-x86_64-pc-windows-gnu}"
+    # MSYS2 local dev: let rust-toolchain.toml pin GNU; keep CI's env when invoked there.
+    if [ -z "${GITHUB_ACTIONS:-}" ]; then unset RUSTUP_TOOLCHAIN; fi
     export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/s/rust/poolAI/target}"
     ;;
   *)

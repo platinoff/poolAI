@@ -9,7 +9,7 @@
 set -euo pipefail
 
 export PATH="${HOME}/.cargo/bin:/ucrt64/bin:/usr/bin:${PATH:-}"
-export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-stable-x86_64-pc-windows-gnu}"
+unset RUSTUP_TOOLCHAIN  # rust-toolchain.toml wins locally; CI sets `stable` in workflows
 export K8S_OPENAPI_ENABLED_VERSION="${K8S_OPENAPI_ENABLED_VERSION:-1.28}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-/s/rust/poolAI/target}"
 

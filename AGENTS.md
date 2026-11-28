@@ -29,7 +29,7 @@ C:\msys64\usr\bin\bash.exe -lc 'команда'
 
 ```bash
 export PATH="/c/Users/${USER:-${USERNAME}}/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"
-export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-stable-x86_64-pc-windows-gnu}"
+unset RUSTUP_TOOLCHAIN  # rust-toolchain.toml pins stable-x86_64-pc-windows-gnu; CI may set `stable` in workflows only
 export K8S_OPENAPI_ENABLED_VERSION=1.28
 export CARGO_TARGET_DIR=/s/rust/poolAI/target
 cd /s/rust/poolAI || cd "S:/rust/poolAI"

@@ -16,7 +16,7 @@ Dual gate (PH-S1004): API scope requires **both** `test-ci` and `openapi-gap-aud
 
 ```bash
 export PATH="$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"
-export RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu
+unset RUSTUP_TOOLCHAIN  # rust-toolchain.toml pins GNU; CI workflows set `stable` themselves
 export K8S_OPENAPI_ENABLED_VERSION=1.28
 cd /s/rust/poolAI
 

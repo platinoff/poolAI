@@ -30,7 +30,7 @@ bash bin/install-pre-push-hook.sh
 ```bash
 # MSYS2 UCRT64 bash recommended
 export PATH="$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"
-export RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu
+unset RUSTUP_TOOLCHAIN  # rust-toolchain.toml pins GNU; CI workflows set `stable` themselves
 git push
 ```
 

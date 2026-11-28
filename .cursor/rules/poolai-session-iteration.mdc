@@ -199,7 +199,7 @@ flowchart LR
 
 ```bash
 export PATH="/c/Users/${USER:-${USERNAME}}/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"
-export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-stable-x86_64-pc-windows-gnu}"
+unset RUSTUP_TOOLCHAIN  # rust-toolchain.toml pins GNU; CI-only workflows may set `stable`
 export K8S_OPENAPI_ENABLED_VERSION=1.28
 export CARGO_TARGET_DIR=/s/rust/poolAI/target
 cd /s/rust/poolAI || cd "S:/rust/poolAI"
@@ -251,7 +251,7 @@ cd /s/rust/poolAI || cd "S:/rust/poolAI"
 | Редагування через `python` one-liner | Не використовувати Python у репо; застосовувати вбудовані редактори або канонічний Rust/bash flow |
 | `npm: command not found` у MSYS2 | `export PATH="/c/Users/$USER/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"` |
 | `rustup: command not found` / wasm `can't find crate for core` | PATH → `/c/Users/<user>/.cargo/bin`; `rustup target add wasm32-unknown-unknown`; `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu` |
-| `link.exe` / `link: extra operand` у MSYS2 test | `export RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu` (не MSVC host у bash) |
+| `link.exe` / `link: extra operand` у MSYS2 test | `unset RUSTUP_TOOLCHAIN` — `rust-toolchain.toml` pins GNU (не MSVC host у bash) |
 | `Could not determine Node.js install directory` | MSYS2: `pacman -S mingw-w64-ucrt-x86_64-nodejs`; перевір `node.exe` у `/ucrt64/bin/` |
 | API-only спринт — чи потрібен Playwright? | Ні — Rust integration test; Playwright лише UI scope |
 | scan ігнорує clippy warnings | читати `rust_diagnostics.json` / `--print` **до** топ-10; виправні → пріоритет 0 |

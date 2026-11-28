@@ -14,7 +14,7 @@ cd "$PROJECT_ROOT"
 # ucrt64 system cargo (1.87, no rustup shim, rust-toolchain.toml pin bypassed).
 # Hard-code the real profile path like rebook/poolAI box scripts (ECO-6.8).
 export PATH="/c/Users/plati/.cargo/bin:${HOME}/.cargo/bin:/ucrt64/bin:/usr/bin:${PATH:-}"
-export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-stable-x86_64-pc-windows-gnu}"
+unset RUSTUP_TOOLCHAIN  # rust-toolchain.toml wins locally; CI sets `stable` in workflows
 
 if ! command -v cargo >/dev/null 2>&1; then
     echo "❌ cargo not found in PATH (use MSYS2 UCRT64 or add ~/.cargo/bin)"

@@ -18,7 +18,8 @@ if [[ -z "$CARGO_BIN" ]]; then
 fi
 
 # MSYS2 UCRT64: prefer GNU host toolchain (avoids MSVC link.exe vs GNU link clash).
-export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-stable-x86_64-pc-windows-gnu}"
+# Local shells must not export RUSTUP_TOOLCHAIN; rust-toolchain.toml pins GNU.
+unset RUSTUP_TOOLCHAIN
 export PATH="${CARGO_BIN}:/ucrt64/bin:/usr/bin:${PATH:-}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$ROOT/target}"
 

@@ -1622,7 +1622,7 @@ Grid-pricing / lease helpers з [`crates/poolai-ui-core`](../../crates/poolai-ui
 
 ```bash
 export PATH="$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"
-export RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu   # MSYS2 UCRT64
+unset RUSTUP_TOOLCHAIN   # rust-toolchain.toml pins MSYS2 UCRT64 GNU
 
 # Потрібно: rustup target add wasm32-unknown-unknown
 #           cargo install wasm-bindgen-cli --version 0.2.108
