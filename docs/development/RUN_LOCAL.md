@@ -1625,11 +1625,14 @@ export PATH="$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"
 unset RUSTUP_TOOLCHAIN   # rust-toolchain.toml pins MSYS2 UCRT64 GNU
 
 # Потрібно: rustup target add wasm32-unknown-unknown
-#           cargo install wasm-bindgen-cli --version 0.2.108
+#           cargo install wasm-bindgen-cli --version 0.2.130 --locked
+# CLI версія має збігатися з wasm-bindgen у Cargo.lock (build script перевіряє)
 bash bin/build-ui-wasm.sh
 ```
 
 Артефакти: `src/ui/wasm/poolai_ui_wasm_bg.wasm` + `poolai_ui_wasm.js` (gitignored; див. [`RUST_RATIO_STRATEGY_2026-06-13.md`](./RUST_RATIO_STRATEGY_2026-06-13.md) §2).
+
+**Поточний зріз (2026-11-28):** `wasm-bindgen` crate/CLI обидва **0.2.130** (`Cargo.lock` + workspace-local CLI); `poolai_ui_wasm_bg.wasm` = **599 704 B**, md5 `6f2c5d8caa7d59719d3cb180d2f636a3`. Скрипт перевіряє збіг версій і падає з actionable повідомленням замість schema mismatch.
 
 ---
 
