@@ -40,7 +40,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         timeout-minutes: 5
 
       - name: Install Rust
@@ -51,7 +51,7 @@ jobs:
           components: rustfmt, clippy
       
       - name: Cache cargo registry
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/bin/
@@ -74,22 +74,22 @@ jobs:
       - name: Check code formatting
         run: cargo fmt --all -- --check
       
+      # ECO-11.5: clippy gates are blocking. The build/test steps below stay
+      # advisory for now (heavy feature sets are runner-OOM prone) — decided
+      # explicitly, not by accident.
       - name: Lint with clippy (no features)
         run: cargo clippy --all-targets --no-default-features -- -D warnings
-        continue-on-error: true
       
       - name: Build (no features) - Required
         run: cargo build --no-default-features --lib
       
       - name: Lint with clippy (with features)
         run: cargo clippy --all-targets --features jwt,https -- -D warnings
-        continue-on-error: true
         env:
           K8S_OPENAPI_ENABLED_VERSION: "1.28"
       
       - name: Lint with clippy (cloud-sdk feature)
         run: cargo clippy --all-targets --features cloud,cloud-sdk -- -D warnings
-        continue-on-error: true
         env:
           K8S_OPENAPI_ENABLED_VERSION: "1.28"
       
@@ -138,7 +138,7 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         timeout-minutes: 5
       
       - name: Install Rust
@@ -157,7 +157,7 @@ jobs:
       e2e: ${{ steps.filter.outputs.e2e }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         timeout-minutes: 5
 
       - name: Paths filter
@@ -199,14 +199,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         timeout-minutes: 5
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache cargo
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/index/
@@ -225,14 +225,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         timeout-minutes: 5
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache cargo
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/index/
@@ -255,7 +255,7 @@ jobs:
       K8S_OPENAPI_ENABLED_VERSION: "1.28"
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         timeout-minutes: 5
 
       - name: Install Rust
@@ -265,7 +265,7 @@ jobs:
           components: clippy
 
       - name: Cache cargo
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/index/
@@ -298,14 +298,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         timeout-minutes: 5
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache cargo
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/index/
@@ -330,14 +330,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         timeout-minutes: 5
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache cargo
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/index/
@@ -367,7 +367,7 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         timeout-minutes: 5
       
       - name: Install Rust

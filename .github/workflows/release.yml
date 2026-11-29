@@ -5,6 +5,14 @@ on:
     tags:
       - 'v*'
 
+# Release publishing needs write; everything else in the repo stays contents:read.
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
   # Repo pins stable-x86_64-pc-windows-gnu in rust-toolchain.toml; on Linux
@@ -19,7 +27,7 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable

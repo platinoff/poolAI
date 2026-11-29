@@ -14,6 +14,14 @@ on:
       - 'docs/**'
       - 'Cargo.toml'
 
+# Job-level write scopes for gh-pages stay as-is; default is read-only.
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
@@ -32,7 +40,7 @@ jobs:
     
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable

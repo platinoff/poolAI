@@ -11,6 +11,14 @@ on:
         type: boolean
         default: true
 
+# Job-level contents/pull-requests write scopes stay as-is; default is read-only.
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-baselines-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
   # Repo pins stable-x86_64-pc-windows-gnu in rust-toolchain.toml; on Linux
@@ -29,7 +37,7 @@ jobs:
     timeout-minutes: 90
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -38,7 +46,7 @@ jobs:
           node-version: "20"
 
       - name: Cache cargo
-        uses: actions/cache@v5
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/registry/index/
@@ -81,7 +89,7 @@ jobs:
       pull-requests: write
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - uses: actions/download-artifact@v4
         with:
