@@ -3,11 +3,47 @@
 //! Production deployments should replace this with a database-backed store.
 
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use tracing::info;
 use uuid::Uuid;
+
+/// Stored-password marker. Legacy in-memory accounts seeded before ECO-11.6
+/// keep their plaintext value and are accepted once, then upgraded on write;
+/// all new/updated accounts store `sha256$<hex>` instead of the raw password.
+const PASSWORD_HASH_PREFIX: &str = "sha256$";
+
+fn hash_password(password: &str) -> String {
+    let digest = Sha256::digest(password.as_bytes());
+    let mut out = String::with_capacity(PASSWORD_HASH_PREFIX.len() + 64);
+    out.push_str(PASSWORD_HASH_PREFIX);
+    for byte in digest {
+        use std::fmt::Write as _;
+        let _ = write!(out, "{byte:02x}");
+    }
+    out
+}
+
+fn password_matches(stored: &str, password: &str) -> bool {
+    if stored.starts_with(PASSWORD_HASH_PREFIX) {
+        stored == hash_password(password)
+    } else {
+        // Backward compatibility only — no plaintext is ever written by this version.
+        stored == password
+    }
+}
+
+/// Bootstrap admin password override. Unset/blank keeps the dev default so the
+/// existing pa11y/e2e/stand-smoke flows keep working; deployments should set it.
+fn bootstrap_admin_password() -> String {
+    std::env::var("POOLAI_BOOTSTRAP_ADMIN_PASSWORD")
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| DEFAULT_DEV_ADMIN_PASSWORD.to_string())
+}
 
 /// User roles for role-based access control
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
@@ -129,7 +165,7 @@ impl UserManager {
         let mut default_users = vec![
             (
                 DEFAULT_DEV_ADMIN_USERNAME.to_string(),
-                DEFAULT_DEV_ADMIN_PASSWORD.to_string(),
+                bootstrap_admin_password(),
                 UserRole::Admin,
             ),
             (
@@ -165,7 +201,7 @@ impl UserManager {
             let user = User {
                 id,
                 username: username.clone(),
-                password_hash: password,
+                password_hash: hash_password(&password),
                 role,
                 active: true,
                 created_at: now,
@@ -205,7 +241,7 @@ impl UserManager {
         let user = User {
             id,
             username: username.clone(),
-            password_hash: password,
+            password_hash: hash_password(&password),
             role,
             active: true,
             created_at: now,
@@ -266,7 +302,7 @@ impl UserManager {
         }
 
         if let Some(new_password) = password {
-            user.password_hash = new_password;
+            user.password_hash = hash_password(&new_password);
         }
 
         if let Some(new_role) = role {
@@ -308,7 +344,7 @@ impl UserManager {
             if !user.active {
                 return Ok(false);
             }
-            Ok(user.password_hash == password)
+            Ok(password_matches(&user.password_hash, password))
         } else {
             Ok(false)
         }
@@ -319,7 +355,7 @@ impl UserManager {
         if let Some(user) = self.get_user_by_username(username).await? {
             Ok(user.username == DEFAULT_DEV_ADMIN_USERNAME
                 && matches!(user.role, UserRole::Admin)
-                && user.password_hash == DEFAULT_DEV_ADMIN_PASSWORD)
+                && password_matches(&user.password_hash, DEFAULT_DEV_ADMIN_PASSWORD))
         } else {
             Ok(false)
         }
@@ -378,6 +414,77 @@ mod tests {
         assert_eq!(svc.role, UserRole::Viewer);
         assert!(m.verify_password("telenetis", "s3rv-pass").await.unwrap());
         std::env::remove_var("POOLAI_SERVICE_PASS");
+    }
+
+    #[tokio::test]
+    #[allow(clippy::await_holding_lock)]
+    async fn passwords_are_hashed_and_banner_still_detects_default_admin() {
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        std::env::remove_var("POOLAI_SERVICE_PASS");
+        std::env::remove_var("POOLAI_BOOTSTRAP_ADMIN_PASSWORD");
+        let m = UserManager::new();
+        m.initialize().await.expect("init");
+        let admin = m
+            .get_user_by_username("admin")
+            .await
+            .unwrap()
+            .expect("admin");
+        assert!(admin.password_hash.starts_with(PASSWORD_HASH_PREFIX));
+        assert_ne!(admin.password_hash, DEFAULT_DEV_ADMIN_PASSWORD);
+        assert!(m
+            .verify_password("admin", DEFAULT_DEV_ADMIN_PASSWORD)
+            .await
+            .unwrap());
+        assert!(!m.verify_password("admin", "wrong-password").await.unwrap());
+        assert!(m.is_default_bootstrap_admin_account("admin").await.unwrap());
+    }
+
+    #[tokio::test]
+    #[allow(clippy::await_holding_lock)]
+    async fn bootstrap_admin_password_can_be_overridden_by_env() {
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+        std::env::remove_var("POOLAI_SERVICE_PASS");
+        std::env::set_var("POOLAI_BOOTSTRAP_ADMIN_PASSWORD", "unique-boot-pass");
+        let m = UserManager::new();
+        m.initialize().await.expect("init");
+        assert!(m
+            .verify_password("admin", "unique-boot-pass")
+            .await
+            .unwrap());
+        assert!(!m
+            .verify_password("admin", DEFAULT_DEV_ADMIN_PASSWORD)
+            .await
+            .unwrap());
+        assert!(!m.is_default_bootstrap_admin_account("admin").await.unwrap());
+        std::env::remove_var("POOLAI_BOOTSTRAP_ADMIN_PASSWORD");
+    }
+
+    #[tokio::test]
+    async fn create_and_update_store_hashes_not_plaintext() {
+        let m = UserManager::new();
+        let user = m
+            .create_user("hashed-user".into(), "first-pass".into(), UserRole::Viewer)
+            .await
+            .expect("create");
+        let stored = m
+            .get_user_by_username("hashed-user")
+            .await
+            .unwrap()
+            .expect("user")
+            .password_hash;
+        assert_ne!(stored, "first-pass");
+        assert!(stored.starts_with(PASSWORD_HASH_PREFIX));
+        m.update_user(user.id, None, Some("second-pass".into()), None, None)
+            .await
+            .expect("update");
+        assert!(m
+            .verify_password("hashed-user", "second-pass")
+            .await
+            .unwrap());
+        assert!(!m
+            .verify_password("hashed-user", "first-pass")
+            .await
+            .unwrap());
     }
 
     #[test]
