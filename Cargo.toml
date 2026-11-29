@@ -26,6 +26,11 @@ default-run = "poolai"
 [lints.clippy]
 result_large_err = "allow"
 
+# ECO-11.14 (GSV ECO-9.5c): Rust 1.100 cargo lint, advisory only — flags
+# declared-but-unused dependencies at build time. No bulk dep removal.
+[lints.cargo]
+unused_dependencies = "warn"
+
 [dependencies]
 # Serialization
 serde = { version = "1.0", features = ["derive"] }
