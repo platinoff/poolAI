@@ -12467,9 +12467,16 @@
       "label": "p62_discovery_negative_contracts.rs",
       "layer": "L3",
       "path": "tests/p62_discovery_negative_contracts.rs"
+    },
+    {
+      "auto_synced": true,
+      "id": "tests_p62_ui_admin_wire_contracts_rs",
+      "label": "p62_ui_admin_wire_contracts.rs",
+      "layer": "L3",
+      "path": "tests/p62_ui_admin_wire_contracts.rs"
     }
   ],
-  "revision": 502,
+  "revision": 503,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",
