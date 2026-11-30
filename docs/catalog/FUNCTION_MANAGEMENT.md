@@ -147,7 +147,8 @@ FM-xxx (з таблиці нижче)
 | FM-044 | Security / TLS | TLS 1.3 rustls rollout, HSTS from config, cert reload (`HTTPS_CERT_RELOAD_SECS`) | **Implemented ✅** | `src/network/tls_config.rs`, feature `https`, [`security/TLS.md`](../security/TLS.md) |
 | FM-045 | UI / Admin | Design system tokens + unified tables/forms (`admin_common.js`) | **Implemented ✅** | `design_tokens.css`, `admin_styles.css`, [`DESIGN_SYSTEM.md`](../development/DESIGN_SYSTEM.md) |
 | **MODULE-P62-ORCH** | P6.2 / tests | Orchestrator tests rewrite, module 1 (2026-11-30): table-driven lifecycle contracts `P62-ORCH-01…04`, FM-ID → test mapping explicit; additive slice (legacy `runtime_orchestrator_integration.rs` kept, no ceremony suite deleted until CI-verified) | **Implemented (additive) / CI green** | `tests/p62_orchestrator_parametric.rs`; kept `tests/runtime_orchestrator_integration.rs`; plan `GSV/docs/superpowers/plans/2026-11-18-poolai-p6-2-rewrite-plan.md` §1.1; GitHub Actions run **1719** success (14 ✅ / 0 ❌ / 2 path-filter skips) |
-| **MODULE-P62-RAID** | P6.2 / tests | Raid tests, module 2 (2026-11-30): FM-007/008 wire-shape contracts `P62-RAID-01…03` (direction wire names + canonical response fields/conflict); additive slice, canonical positive suite untouched | **Implemented (additive) / CI-authoritative** | `tests/p62_raid_wire_contracts.rs`; kept `tests/distributed_raid_wire_integration.rs`; plan §1.2; full `cargo test-ci` on CI only |
+| **MODULE-P62-RAID** | P6.2 / tests | Raid tests, module 2 (2026-11-30): FM-007/008 wire-shape contracts `P62-RAID-01…03` (direction wire names + canonical response fields/conflict); additive slice, canonical positive suite untouched | **Implemented (additive) / CI green** | `tests/p62_raid_wire_contracts.rs`; kept `tests/distributed_raid_wire_integration.rs`; plan §1.2; GitHub Actions run **1720** success for module 2 HEAD |
+| **MODULE-P62-DISC** | P6.2 / tests | Discovery tests, module 3 (2026-11-30): additive canonical negative contracts `P62-DISC-01…02` (register-remote / heartbeat-remote reject blank `peer_id` before state access); existing `discovery_*` suites kept 1:1 | **Implemented (additive) / CI-authoritative** | `tests/p62_discovery_negative_contracts.rs`; plan §1.3; full `cargo test-ci` on CI only |
 
 ### 5.1 Пріоритезовані наступні кроки (зведення FM-* і Architect-плану)
 Vision rev 488.
@@ -276,7 +277,7 @@ Vision rev 490.
 
 **VDT:** §5.12 = **журнал PH-S*** (≤10 відкритих). Якщо **< 10** — **`абракадабра`** / project scan **всього проєкту**: concept → FM **§5.1** → roadmaps → architect → DOCS_LEGACY → code → §5.13 fallback. Канон: [`.cursor/rules/poolai-session-iteration.mdc`](../../.cursor/rules/poolai-session-iteration.mdc) § «Project scan». **Rust-first:** API → `tests/`; Playwright лише browser scope.
 
-**Відкритих у §5.12:** **0** (band 127 ✅ · §5.108 PH-S1909…S1918 — GSV VDT kit). **Master horizon:** PH-S1919…S1928 (band 128). Vision rev **501**.
+**Відкритих у §5.12:** **0** (band 127 ✅ · §5.108 PH-S1909…S1918 — GSV VDT kit). **Master horizon:** PH-S1919…S1928 (band 128). Vision rev **502**.
 
 **Историчний research backlog (PH-S65+):**
 
