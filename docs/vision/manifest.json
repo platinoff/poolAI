@@ -12453,9 +12453,16 @@
       "label": "p62_orchestrator_parametric.rs",
       "layer": "L3",
       "path": "tests/p62_orchestrator_parametric.rs"
+    },
+    {
+      "auto_synced": true,
+      "id": "tests_p62_raid_wire_contracts_rs",
+      "label": "p62_raid_wire_contracts.rs",
+      "layer": "L3",
+      "path": "tests/p62_raid_wire_contracts.rs"
     }
   ],
-  "revision": 500,
+  "revision": 501,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",
