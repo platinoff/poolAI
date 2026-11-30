@@ -12446,9 +12446,16 @@
       "label": "WSP_HYBRID_ARCHITECTURE_SKETCH.md",
       "layer": "L1",
       "path": "docs/development/WSP_HYBRID_ARCHITECTURE_SKETCH.md"
+    },
+    {
+      "auto_synced": true,
+      "id": "tests_p62_orchestrator_parametric_rs",
+      "label": "p62_orchestrator_parametric.rs",
+      "layer": "L3",
+      "path": "tests/p62_orchestrator_parametric.rs"
     }
   ],
-  "revision": 499,
+  "revision": 500,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",
