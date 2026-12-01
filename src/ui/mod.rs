@@ -81,6 +81,7 @@ pub fn create_ui_routes() -> Router<ApiContext> {
         .route("/vm", get(vm_page))
         .route("/raid", get(raid_page))
         .route("/jobs", get(jobs_page))
+        .route("/memory", get(memory_page))
         .route("/help", get(help_page));
 
     let router = router.merge(wasm_static::ui_wasm_routes());
@@ -827,6 +828,7 @@ fn layout(
         <a href="{ui_vm}" data-i18n="dash.nav.vm" data-i18n-aria="dash.aria.vm">VM</a>
         <a href="{ui_raid}" data-i18n="dash.nav.raid" data-i18n-aria="dash.aria.raid">RAID</a>
         <a href="/ui/jobs">Jobs</a>
+        <a href="/ui/memory">Memory</a>
         <a href="/ui/help">Help</a>
         {nav_admin_desktop}
         <label for="themeSelector" class="sr-only" data-i18n="dash.themeLabel">Theme:</label>
@@ -871,6 +873,7 @@ fn layout(
       <a href="{ui_vm}" class="mobile-nav-item" data-i18n="dash.nav.vm" data-i18n-aria="dash.aria.vm">VM</a>
       <a href="{ui_raid}" class="mobile-nav-item" data-i18n="dash.nav.raid" data-i18n-aria="dash.aria.raid">RAID</a>
       <a href="/ui/jobs" class="mobile-nav-item">Jobs</a>
+      <a href="/ui/memory" class="mobile-nav-item">Memory</a>
       <a href="/ui/help" class="mobile-nav-item">Help</a>
       {nav_admin_mobile}
       <div class="mobile-nav-item" style="flex-direction: column; align-items: flex-start; gap: 8px;">
@@ -4029,6 +4032,20 @@ async fn jobs_page() -> Html<String> {
     )
 }
 
+/// Read-only Memory page: renders the existing `GET /api/v1/memory/shards`
+/// `{ shards }` which had no UI (UIX-6.2). No write operations.
+async fn memory_page() -> Html<String> {
+    layout(
+        "dash.title.memory",
+        "Memory",
+        r#"<div id="data"></div>"#,
+        &format!(
+            "{}\nfunction renderShards(id,d){{ renderTable(id, (d && d.shards) || []); }}\nasync function refresh(){{ await poll('/api/v1/memory/shards', renderShards, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
+            common_js()
+        ),
+    )
+}
+
 /// First-run help: plain-language map of pages to what they do (UIX-4.1).
 async fn help_page() -> Html<String> {
     layout(
@@ -4046,6 +4063,7 @@ async fn help_page() -> Html<String> {
     <li><a href="/ui/vm">VM</a> — VM instance management</li>
     <li><a href="/ui/raid">RAID</a> — RAID artifact management</li>
     <li><a href="/ui/jobs">Jobs</a> — job layer status <code>/api/v1/jobs</code></li>
+    <li><a href="/ui/memory">Memory</a> — memory shards <code>/api/v1/memory/shards</code></li>
   </ol>
   <p class="muted">Write operations require authentication with an appropriate role. Empty pages show
      "no data" with a next step. See <a href="/ui/auth">Login</a> if actions are disabled.</p>
@@ -5536,6 +5554,21 @@ mod uix5_kv_help_tests {
         assert!(
             html.contains("'/api/v1/jobs', renderJobs"),
             "must poll the existing jobs API"
+        );
+    }
+
+    #[tokio::test]
+    async fn memory_page_reads_existing_shards_api() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app, "/memory").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            html.contains("renderShards"),
+            "memory page must render shards table"
+        );
+        assert!(
+            html.contains("'/api/v1/memory/shards', renderShards"),
+            "must poll the existing memory API"
         );
     }
 
