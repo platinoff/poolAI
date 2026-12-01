@@ -30,7 +30,10 @@ pub struct SecurityHeadersConfig {
 impl Default for SecurityHeadersConfig {
     fn default() -> Self {
         Self {
-            content_security_policy: Some("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'".to_string()),
+            // `'wasm-unsafe-eval'` is required by WebAssembly.instantiateStreaming
+            // for the opt-in UI WASM module (UIX-1, 2026-12-01). Without it the
+            // browser blocks compilation and the UI silently loses functionality.
+            content_security_policy: Some("default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'".to_string()),
             strict_transport_security: Some("max-age=31536000; includeSubDomains; preload".to_string()),
             x_frame_options: Some("DENY".to_string()),
             x_content_type_options: Some("nosniff".to_string()),
@@ -171,4 +174,21 @@ pub async fn security_headers_middleware(req: Request, next: Next) -> Response {
     }
 
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_csp_allows_ui_wasm() {
+        let csp = SecurityHeadersConfig::default()
+            .content_security_policy
+            .expect("default CSP must be present");
+        assert!(
+            csp.contains("'wasm-unsafe-eval'"),
+            "CSP must allow WebAssembly.instantiateStreaming for the UI wasm module: {csp}"
+        );
+        assert!(csp.contains("script-src 'self'"));
+    }
 }
