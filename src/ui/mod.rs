@@ -90,7 +90,22 @@ pub fn create_ui_routes() -> Router<ApiContext> {
     }
     #[cfg(not(feature = "enterprise"))]
     {
-        router
+        // UIX-2: the home bootstrap banner links to /ui/admin/users even when
+        // the enterprise admin routes are not compiled in. Serve an explicit
+        // explanation instead of a bare 404 so the UI never looks broken.
+        router.route(
+            "/admin/users",
+            get(|| async {
+                Html(
+                    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
+                     <title>Admin UI unavailable</title></head><body>\
+                     <h1>Admin UI unavailable</h1>\
+                     <p>This build was compiled without the <code>enterprise</code> feature, \
+                     so user administration is not available.</p>\
+                     <p><a href=\"/ui\">Back to PoolAI UI</a></p></body></html>",
+                )
+            }),
+        )
     }
 }
 
@@ -5396,5 +5411,29 @@ mod dashboard_a11y_tests {
         let html = workers_page().await.0;
         assert!(html.contains("danger: '#c62828'"));
         assert!(!html.contains("danger: '#ff5555'"));
+    }
+}
+
+#[cfg(all(test, not(feature = "enterprise")))]
+mod admin_users_fallback_tests {
+    use super::create_ui_routes;
+    use crate::core::state::ApiContext;
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode};
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn admin_users_link_has_a_non_404_fallback() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let res = app
+            .oneshot(
+                Request::builder()
+                    .uri("/admin/users")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::OK);
     }
 }
