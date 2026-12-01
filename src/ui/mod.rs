@@ -2313,7 +2313,13 @@ function renderTable(containerId, data) {
       typeof poolaiT === 'function'
         ? poolaiT('ui.noItems', 'No items.')
         : 'No items.';
-    el.innerHTML = '<div class=\"muted\">' + escapeHtml(empty) + '</div>';
+    const hint =
+      typeof poolaiT === 'function'
+        ? poolaiT('ui.noItemsHint', 'Nothing to show yet. Create or connect data, then refresh.')
+        : 'Nothing to show yet. Create or connect data, then refresh.';
+    el.innerHTML =
+      '<div class=\"muted\">' + escapeHtml(empty) + '</div>' +
+      '<div class=\"muted\" style=\"margin-top:4px;font-size:0.9em\">' + escapeHtml(hint) + '</div>';
     return;
   }
 
@@ -4071,7 +4077,8 @@ async fn workers_page() -> Html<String> {
           typeof poolaiT === 'function'
             ? poolaiT('workers.empty', 'No workers available.')
             : 'No workers available.';
-        el.innerHTML = '<div class="muted">' + empty + '</div>';
+        el.innerHTML = '<div class="muted">' + empty + '</div>' +
+          '<div class="muted" style="margin-top:4px;font-size:0.9em">No workers available. Start or connect a worker, then it appears here.</div>';
         return;
       }
       
@@ -4496,7 +4503,8 @@ async fn libs_page() -> Html<String> {
           typeof poolaiT === 'function'
             ? poolaiT('libs.empty', 'No libraries installed.')
             : 'No libraries installed.';
-        el.innerHTML = '<div class="muted">' + empty + '</div>';
+        el.innerHTML = '<div class="muted">' + empty + '</div>' +
+          '<div class="muted" style="margin-top:4px;font-size:0.9em">No libraries installed. Install or register a library, then refresh.</div>';
         return;
       }
       
@@ -4986,7 +4994,8 @@ async fn raid_page() -> Html<String> {
           typeof poolaiT === 'function'
             ? poolaiT('raid.empty', 'No artifacts stored.')
             : 'No artifacts stored.';
-        el.innerHTML = '<div class="muted">' + empty + '</div>';
+        el.innerHTML = '<div class="muted">' + empty + '</div>' +
+          '<div class="muted" style="margin-top:4px;font-size:0.9em">No artifacts stored. Create an artifact or add one to a node.</div>';
         return;
       }
       
@@ -5491,6 +5500,17 @@ mod uix5_kv_help_tests {
             !html.contains("'/api/v1/status', renderJsonPre"),
             "status must not dump raw JSON"
         );
+    }
+
+    #[tokio::test]
+    async fn empty_states_have_next_step_hints() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (_, workers) = get(app.clone(), "/workers").await;
+        assert!(
+            workers.contains("ui.noItemsHint") || workers.contains("Start or connect a worker")
+        );
+        let (_, raid) = get(app, "/raid").await;
+        assert!(raid.contains("Create an artifact"));
     }
 
     #[tokio::test]
