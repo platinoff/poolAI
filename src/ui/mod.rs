@@ -2289,14 +2289,8 @@ function setUpdated() {
   el.textContent = p + formatLocaleTimeHms(new Date().toISOString());
 }
 
-function renderJsonPre(containerId, data) {
-  const el = document.getElementById(containerId);
-  if (!el) return;
-  el.innerHTML = '';
-  const pre = document.createElement('pre');
-  pre.textContent = JSON.stringify(data, null, 2);
-  el.appendChild(pre);
-}
+// `renderJsonPre` (raw JSON <pre>) removed: every renderer uses `renderKv`
+// key/value output; no call sites remain (UIX-4.4, 2026-12-01).
 
 function renderTable(containerId, data) {
   const el = document.getElementById(containerId);

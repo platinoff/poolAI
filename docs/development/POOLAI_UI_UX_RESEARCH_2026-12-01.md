@@ -17,7 +17,7 @@ No npm/Node used (ecosystem rule). Full `cargo test-ci` stays CI-authoritative.
 | Nav hrefs `/ui/status`, `/health`, `/metrics`, `/workers`, `/libs`, `/vm`, `/raid`, `/auth` | all **200** | Basic navigation works |
 | Bootstrap banner link `/ui/admin/users` | **404** | Admin routes are `#[cfg(feature = "enterprise")]` only (src/ui/mod.rs:86-94), but the link is rendered unconditionally → UIX-2 |
 | `/ui/admin`, `/ui/dashboards`, `/ui/components`, `/ui/themes` | **404** | Same feature/route boundary or unbuilt surface; needs product decision |
-| `/ui/status`, `/ui/health`, `/ui/metrics` | raw `JSON.stringify` in `<pre>` (`renderJsonPre`) | **"chunks of code instead of working functionality"** — fixed (UIX-5) with `renderKv` key/value rendering |
+| `/ui/status`, `/ui/health`, `/ui/metrics` | raw `JSON.stringify` in `<pre>` (`renderJsonPre`) | **"chunks of code instead of working functionality"** — fixed (UIX-5) with `renderKv` key/value rendering; `renderJsonPre` removed, no call sites remain (UIX-4.4) |
 
 ## 2. What the docs promise (steady-state baseline)
 
