@@ -2304,7 +2304,7 @@ function renderTable(containerId, data) {
   el.innerHTML = '';
 
   if (!Array.isArray(data)) {
-    renderJsonPre(containerId, data);
+    renderKv(containerId, data);
     return;
   }
 
@@ -2325,7 +2325,7 @@ function renderTable(containerId, data) {
   }
   const cols = Array.from(keys);
   if (cols.length === 0) {
-    renderJsonPre(containerId, data);
+    renderKv(containerId, data);
     return;
   }
 
@@ -4062,7 +4062,7 @@ async fn workers_page() -> Html<String> {
       el.innerHTML = '';
       
       if (!Array.isArray(data)) {
-        renderJsonPre(containerId, data);
+        renderKv(containerId, data);
         return;
       }
       
@@ -4487,7 +4487,7 @@ async fn libs_page() -> Html<String> {
       el.innerHTML = '';
       
       if (!Array.isArray(data)) {
-        renderJsonPre(containerId, data);
+        renderKv(containerId, data);
         return;
       }
       
@@ -4977,7 +4977,7 @@ async fn raid_page() -> Html<String> {
       el.innerHTML = '';
       
       if (!Array.isArray(data)) {
-        renderJsonPre(containerId, data);
+        renderKv(containerId, data);
         return;
       }
       
