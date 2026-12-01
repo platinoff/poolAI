@@ -1437,6 +1437,16 @@ function escapeHtml(text) {
 
 // Render a JSON object as a key/value table instead of a raw JSON <pre> block
 // (UIX-5). Nested values are summarized, never shown as a code dump.
+// UIX-4.5: row headers are humanized ("response_time_ms" -> "Response Time Ms");
+// values are unchanged, no i18n claims.
+function kvLabel(k) {
+  return String(k)
+    .replace(/[_.\-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/(^|\s)\S/g, function (c) { return c.toUpperCase(); });
+}
+
 function renderKv(containerId, data) {
   const el = document.getElementById(containerId);
   if (!el) return;
@@ -1445,7 +1455,7 @@ function renderKv(containerId, data) {
   for (const k of Object.keys(obj)) {
     const v = obj[k];
     const text = (v === null || typeof v !== 'object') ? String(v) : JSON.stringify(v);
-    rows.push('<tr><th scope="row">' + escapeHtml(k) + '</th><td>' + escapeHtml(text) + '</td></tr>');
+    rows.push('<tr><th scope="row">' + escapeHtml(kvLabel(k)) + '</th><td>' + escapeHtml(text) + '</td></tr>');
   }
   el.innerHTML = rows.length
     ? '<table class="kv"><tbody>' + rows.join('') + '</tbody></table>'
@@ -5493,6 +5503,21 @@ mod uix5_kv_help_tests {
         assert!(
             !html.contains("'/api/v1/status', renderJsonPre"),
             "status must not dump raw JSON"
+        );
+    }
+
+    #[tokio::test]
+    async fn kv_labels_are_humanized() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app, "/status").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            html.contains("function kvLabel"),
+            "renderKv must humanize keys"
+        );
+        assert!(
+            html.contains("escapeHtml(kvLabel(k))"),
+            "row headers must use kvLabel"
         );
     }
 
