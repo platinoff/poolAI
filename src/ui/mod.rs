@@ -79,7 +79,8 @@ pub fn create_ui_routes() -> Router<ApiContext> {
         .route("/workers", get(workers_page))
         .route("/libs", get(libs_page))
         .route("/vm", get(vm_page))
-        .route("/raid", get(raid_page));
+        .route("/raid", get(raid_page))
+        .route("/help", get(help_page));
 
     let router = router.merge(wasm_static::ui_wasm_routes());
 
@@ -824,6 +825,7 @@ fn layout(
         <a href="{ui_libs}" data-i18n="dash.nav.libs" data-i18n-aria="dash.aria.libs">Libs</a>
         <a href="{ui_vm}" data-i18n="dash.nav.vm" data-i18n-aria="dash.aria.vm">VM</a>
         <a href="{ui_raid}" data-i18n="dash.nav.raid" data-i18n-aria="dash.aria.raid">RAID</a>
+        <a href="/ui/help">Help</a>
         {nav_admin_desktop}
         <label for="themeSelector" class="sr-only" data-i18n="dash.themeLabel">Theme:</label>
         <select id="themeSelector" aria-label="Select theme" data-i18n-aria="dash.aria.theme" style="{style_select}">
@@ -866,6 +868,7 @@ fn layout(
       <a href="{ui_libs}" class="mobile-nav-item" data-i18n="dash.nav.libs" data-i18n-aria="dash.aria.libs">Libs</a>
       <a href="{ui_vm}" class="mobile-nav-item" data-i18n="dash.nav.vm" data-i18n-aria="dash.aria.vm">VM</a>
       <a href="{ui_raid}" class="mobile-nav-item" data-i18n="dash.nav.raid" data-i18n-aria="dash.aria.raid">RAID</a>
+      <a href="/ui/help" class="mobile-nav-item">Help</a>
       {nav_admin_mobile}
       <div class="mobile-nav-item" style="flex-direction: column; align-items: flex-start; gap: 8px;">
         <label for="mobileThemeSelector" style="font-size: 0.9em; color: var(--text-muted, #a8b0bf);" data-i18n="dash.themeLabel">Theme:</label>
@@ -1430,6 +1433,23 @@ function escapeHtml(text) {
   const div = document.createElement('div');
   div.textContent = text;
   return div.innerHTML;
+}
+
+// Render a JSON object as a key/value table instead of a raw JSON <pre> block
+// (UIX-5). Nested values are summarized, never shown as a code dump.
+function renderKv(containerId, data) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  const obj = (data && typeof data === 'object') ? data : {};
+  const rows = [];
+  for (const k of Object.keys(obj)) {
+    const v = obj[k];
+    const text = (v === null || typeof v !== 'object') ? String(v) : JSON.stringify(v);
+    rows.push('<tr><th scope="row">' + escapeHtml(k) + '</th><td>' + escapeHtml(text) + '</td></tr>');
+  }
+  el.innerHTML = rows.length
+    ? '<table class="kv"><tbody>' + rows.join('') + '</tbody></table>'
+    : '<div class="muted">No data.</div>';
 }
 
 /** Read user-facing message from API JSON: legacy flat `error` string or structured `{ error: { code, message } }`. */
@@ -3976,9 +3996,33 @@ async fn status_page() -> Html<String> {
         "Status",
         r#"<div id="data"></div>"#,
         &format!(
-            "{}\nasync function refresh(){{ await poll('/api/v1/status', renderJsonPre, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
+            "{}\nasync function refresh(){{ await poll('/api/v1/status', renderKv, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
             common_js()
         ),
+    )
+}
+
+/// First-run help: plain-language map of pages to what they do (UIX-4.1).
+async fn help_page() -> Html<String> {
+    layout(
+        "dash.title.help",
+        "Help",
+        r#"<div class="card">
+  <h2 style="margin-top:0">Getting started</h2>
+  <p class="muted">PoolAI is a local-first grid/router. Start read-only, then connect workers.</p>
+  <ol>
+    <li><a href="/ui/status">Status</a> — is PoolAI running? <code>/api/v1/status</code></li>
+    <li><a href="/ui/health">Health</a> — database / memory / workers / GPU checks <code>/api/v1/health</code></li>
+    <li><a href="/ui/metrics">Metrics</a> — system metrics <code>/api/v1/metrics</code></li>
+    <li><a href="/ui/workers">Workers</a> — worker management <code>/api/v1/workers</code></li>
+    <li><a href="/ui/libs">Libs</a> — library management</li>
+    <li><a href="/ui/vm">VM</a> — VM instance management</li>
+    <li><a href="/ui/raid">RAID</a> — RAID artifact management</li>
+  </ol>
+  <p class="muted">Write operations require authentication with an appropriate role. Empty pages show
+     "no data" with a next step. See <a href="/ui/auth">Login</a> if actions are disabled.</p>
+</div>"#,
+        common_js(),
     )
 }
 
@@ -3988,7 +4032,7 @@ async fn health_page() -> Html<String> {
         "Health",
         r#"<div id="data"></div>"#,
         &format!(
-            "{}\nasync function refresh(){{ await poll('/api/v1/health', renderJsonPre, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
+            "{}\nasync function refresh(){{ await poll('/api/v1/health', renderKv, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
             common_js()
         ),
     )
@@ -4000,7 +4044,7 @@ async fn metrics_page() -> Html<String> {
         "Metrics",
         r#"<div id="data"></div>"#,
         &format!(
-            "{}\nasync function refresh(){{ await poll('/api/v1/metrics', renderJsonPre, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
+            "{}\nasync function refresh(){{ await poll('/api/v1/metrics', renderKv, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
             common_js()
         ),
     )
@@ -5411,6 +5455,51 @@ mod dashboard_a11y_tests {
         let html = workers_page().await.0;
         assert!(html.contains("danger: '#c62828'"));
         assert!(!html.contains("danger: '#ff5555'"));
+    }
+}
+
+#[cfg(test)]
+mod uix5_kv_help_tests {
+    use super::create_ui_routes;
+    use crate::core::state::ApiContext;
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode};
+    use tower::ServiceExt;
+
+    async fn get(app: axum::Router, uri: &str) -> (StatusCode, String) {
+        let res = app
+            .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let status = res.status();
+        let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        (status, String::from_utf8_lossy(&bytes).to_string())
+    }
+
+    #[tokio::test]
+    async fn status_uses_keyvalue_not_raw_json() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app, "/status").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            html.contains("renderKv"),
+            "status must render key/value table"
+        );
+        assert!(
+            !html.contains("'/api/v1/status', renderJsonPre"),
+            "status must not dump raw JSON"
+        );
+    }
+
+    #[tokio::test]
+    async fn help_page_renders_onboarding() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app, "/help").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("Getting started"));
+        assert!(html.contains("/api/v1/status"));
     }
 }
 

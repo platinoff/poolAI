@@ -17,6 +17,7 @@ No npm/Node used (ecosystem rule). Full `cargo test-ci` stays CI-authoritative.
 | Nav hrefs `/ui/status`, `/health`, `/metrics`, `/workers`, `/libs`, `/vm`, `/raid`, `/auth` | all **200** | Basic navigation works |
 | Bootstrap banner link `/ui/admin/users` | **404** | Admin routes are `#[cfg(feature = "enterprise")]` only (src/ui/mod.rs:86-94), but the link is rendered unconditionally → UIX-2 |
 | `/ui/admin`, `/ui/dashboards`, `/ui/components`, `/ui/themes` | **404** | Same feature/route boundary or unbuilt surface; needs product decision |
+| `/ui/status`, `/ui/health`, `/ui/metrics` | raw `JSON.stringify` in `<pre>` (`renderJsonPre`) | **"chunks of code instead of working functionality"** — fixed (UIX-5) with `renderKv` key/value rendering |
 
 ## 2. What the docs promise (steady-state baseline)
 
@@ -41,7 +42,9 @@ discoverability/onboarding gap rather than a missing-Route problem for the core 
 | **UIX-2** ✅ | Non-404 fallback for `/ui/admin/users` + test | poolai | same; no enterprise feature silently enabled | no |
 | **UIX-3** ✅ | This research + plan | poolai | docs-only, one commit | no |
 | **UX-3** (open) | Real Pa11y/Playwright verdict for run-1722-adjacent UI | poolai | authorized CI dispatch; no local npm | CI-runner |
-| **UIX-4** (open) | Onboarding/help: guided first-run, empty states, role-aware nav, plain-language labels for Status/Health/Metrics/Workers/Libs/VM/RAID | poolai | owner picks scope before code | **yes** |
+| **UIX-4** (open parent) | Onboarding/help: guided first-run, empty states, role-aware nav, plain-language labels | poolai | owner picks remaining scope; concrete safe slices below executed | **yes** |
+| **UIX-4.1** ✅ | Read-only `/ui/help` onboarding page + Help nav link (no JS framework) | poolai | fmt/clippy/focused test; live `/ui/help` 200 + nav link | no |
+| **UIX-5** ✅ | `/ui/status`, `/ui/health`, `/ui/metrics` rendered **raw JSON in `<pre>`** ("chunks of code"); added `renderKv` key/value table renderer | poolai | fmt/clippy/focused tests; live `/ui/status` shows a table | no |
 
 ### Reformatting principles (for UIX-4 and follow-ups)
 
