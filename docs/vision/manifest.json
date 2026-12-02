@@ -3344,6 +3344,12 @@
       "from": "handoff",
       "kind": "session-tracks",
       "to": "docs_development_POOLAI_UI_FULL_INTERFACE_2026_12_02_md"
+    },
+    {
+      "auto_synced": true,
+      "from": "handoff",
+      "kind": "session-tracks",
+      "to": "docs_development_POOLAI_UI_HANDOFF_DRAIN_2026_12_02_md"
     }
   ],
   "galaxy_background": "vision2.webp",
@@ -12513,9 +12519,16 @@
       "label": "POOLAI_UI_FULL_INTERFACE_2026-12-02.md",
       "layer": "L1",
       "path": "docs/development/POOLAI_UI_FULL_INTERFACE_2026-12-02.md"
+    },
+    {
+      "auto_synced": true,
+      "id": "docs_development_POOLAI_UI_HANDOFF_DRAIN_2026_12_02_md",
+      "label": "POOLAI_UI_HANDOFF_DRAIN_2026-12-02.md",
+      "layer": "L1",
+      "path": "docs/development/POOLAI_UI_HANDOFF_DRAIN_2026-12-02.md"
     }
   ],
-  "revision": 506,
+  "revision": 507,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",

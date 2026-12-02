@@ -6,6 +6,8 @@
 
 **GSV steady-state reconciliation (2026-12-02):** rows `§5.12 active`, `P0 open`, `next band`, `Maintenance`, `horizon`, and `last/next PH-S*` below are historical/pointer rows unless backed by current `docs/catalog/FUNCTION_MANAGEMENT.md` §5.12 + GSV board `gsv_tickets`. Current GSV canon = `STEADY_STATE_HANDOFF_2026-11-30` + `2026-11-28-standardization-and-plan-register`. Full `cargo test-ci` = CI; local gate fmt + clippy + check + targeted. `poolai-vision-sync --check` rev is canonical `docs/vision/manifest.json`, not hardcoded queue.
 
+**PoolAI UI full handoff (2026-12-02):** `POOLAI_UI_FULL_INTERFACE_2026-12-02.md` + `POOLAI_UI_HANDOFF_DRAIN_2026-12-02.md`. UIX-6 read-only complete; UIX-8.1 partial; UIX-8.2 re-scoped; recommended `UIX-8.2a`. GSV handoff `docs/gsv/reports/POOLAI_UI_FULL_HANDOFF_2026-12-02.md`. No full poolAI interface claim; no `:8091`; no silent `enterprise`; no `git add -A`.
+
 Maintenance mode (FM §5.15) · band 127 drained.
 
 Enterprise horizon v2 (FM §5.14b / §5.17) · Project close extension (FM §5.18 @ S2278).
@@ -15,7 +17,7 @@ Enterprise horizon v2 (FM §5.14b / §5.17) · Project close extension (FM §5.1
 | **P0 open** | **PH-SVC34** re-verify GH · **PH-SVC35** OWNER |
 | **Completion pending** | **560** sprints PH-S1739…S2278 · [`PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md`](./PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md) |
 | **Horizon** | band 128 → **PH-S1919…S1928** |
-| **Vision** | rev **506** |
+| **Vision** | rev **507** |
 | **GSV** | окремий git **`S:\rust\GSV`** (bands 102+108…**127 VDT kit ✅**) · **точка входу** Cursor: `S:\rust\GSV` / `gsv.code-workspace` · канон `S:/rust/GSV/docs/gsv/GSV_VDT_KIT.md` · реєстр `PRODUCTS.md` · вказівник [`GSV/README.md`](../../GSV/README.md) |
 | **Cursor / GH** | local **3.13.21** · Auto-review · Router Balance/Intelligence · Actions `GITHUB_TOKEN` opaque/JWT · [`CURSOR_UPDATE_RESEARCH_2026-07-27.md`](./CURSOR_UPDATE_RESEARCH_2026-07-27.md) |
 

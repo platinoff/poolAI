@@ -30,8 +30,8 @@ Full poolAI interface = non-enterprise read-only **plus** owner-gated completene
 | Order | Band | Scope | Gate |
 |---|---|---|---|
 | 0 | **UIX-8 plan** | owner-go + truth table + no-gates | docs, `poolai-vision-sync`, GSV ticket |
-| 1 | **UIX-8.1 enterprise build** | `enterprise` explicit; admin routes + fallback no 404; no silent feature; no `:8091` | `cargo fmt`, `clippy/check --features enterprise`, `cargo test --features enterprise`, OpenAPI |
-| 2 | **UIX-8.2 jobs write parity** | existing jobs APIs only; forms; auth/role-aware; no admin action on read-only pages | contracts, `poolai-openapi-gap-audit`, UI tests |
+| 1 | **UIX-8.1 enterprise build** | `enterprise` explicit; admin routes + fallback no 404; no silent feature; no `:8091`. **Done slice:** no-404 + explicit `enterprise` + 872/0/1 + OpenAPI rev 506 + `f4678fbc3`. **Role-aware write nav** remains UIX-8.7; do not claim UIX-8.1 fully done until then. | `cargo fmt`, `clippy/check --features enterprise`, `cargo test --features enterprise`, OpenAPI |
+| 2 | **UIX-8.2 jobs write parity** | **Corrected target:** `/ui/admin/jobs` (`enterprise`) or a separate write page, **not read-only `/ui/jobs`.** No admin action on read-only pages. **Prereq UIX-8.2a:** `auth_middleware` + role/permission `write:jobs` / `write:all` on `POST /api/v1/jobs`, `PATCH /jobs/{id}`, `POST /jobs/schedule`, `POST /jobs/{id}/lease`, `POST /jobs/{id}/lease/renew`. **Then UIX-8.2b:** auth/role-aware forms on `/ui/admin/jobs`. | UIX-8.2a + UIX-8.2b; contracts, `poolai-openapi-gap-audit`, UI tests |
 | 3 | **UIX-8.3 memory write parity** | `POST /memory/shards`; register shard; no invented APIs | contracts, UI tests |
 | 4 | **UIX-8.4 rewards write parity** | implement + test poolAI rewards write API first, then UI; **not** claim write parity on GET-only API | API + UI contracts; `poolai-openapi-gap-audit` |
 | 5 | **UIX-8.5 ai_ml** | `enterprise+ml`, `/api/enterprise/ai-ml`, UI disabled/live honestly | `cargo test --features enterprise,ml`, contracts, OpenAPI |
