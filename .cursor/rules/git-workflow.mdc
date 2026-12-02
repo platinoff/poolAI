@@ -57,7 +57,7 @@ All git commands run in **MSYS2 bash** (`C:\msys64\usr\bin\bash.exe`).
 
 - Runs `cargo fmt --all --check` before push.
 - If it fails → run `cargo fmt --all`, commit, then push again.
-- Bypass (not recommended): `git push --no-verify`.
+- **No bypass:** do not use `git push --no-verify`; GSV steady-state drain forbids it.
 
 ## Before push (for current changes)
 
