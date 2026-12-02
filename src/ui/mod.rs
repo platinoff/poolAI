@@ -84,6 +84,10 @@ pub fn create_ui_routes() -> Router<ApiContext> {
         .route("/memory", get(memory_page))
         .route("/discovery", get(discovery_page))
         .route("/rewards", get(rewards_page))
+        .route("/ops", get(ops_page))
+        .route("/instances", get(instances_page))
+        .route("/topology", get(topology_page))
+        .route("/grid", get(grid_page))
         .route("/help", get(help_page));
 
     let router = router.merge(wasm_static::ui_wasm_routes());
@@ -833,6 +837,10 @@ fn layout(
         <a href="/ui/memory">Memory</a>
         <a href="/ui/discovery">Discovery</a>
         <a href="/ui/rewards">Rewards</a>
+        <a href="/ui/ops">Ops</a>
+        <a href="/ui/instances">Instances</a>
+        <a href="/ui/topology">Topology</a>
+        <a href="/ui/grid">Grid</a>
         <a href="/ui/help">Help</a>
         {nav_admin_desktop}
         <label for="themeSelector" class="sr-only" data-i18n="dash.themeLabel">Theme:</label>
@@ -880,6 +888,10 @@ fn layout(
       <a href="/ui/memory" class="mobile-nav-item">Memory</a>
       <a href="/ui/discovery" class="mobile-nav-item">Discovery</a>
       <a href="/ui/rewards" class="mobile-nav-item">Rewards</a>
+      <a href="/ui/ops" class="mobile-nav-item">Ops</a>
+      <a href="/ui/instances" class="mobile-nav-item">Instances</a>
+      <a href="/ui/topology" class="mobile-nav-item">Topology</a>
+      <a href="/ui/grid" class="mobile-nav-item">Grid</a>
       <a href="/ui/help" class="mobile-nav-item">Help</a>
       {nav_admin_mobile}
       <div class="mobile-nav-item" style="flex-direction: column; align-items: flex-start; gap: 8px;">
@@ -4081,6 +4093,65 @@ async fn rewards_page() -> Html<String> {
     )
 }
 
+/// Read-only Ops page: renders the existing `GET /api/v1/ops/ratio96`
+/// ratio96 wire which had no UI (UIX-6.5). No write operations.
+async fn ops_page() -> Html<String> {
+    layout(
+        "dash.title.ops",
+        "Operations",
+        r#"<div id="data"></div>"#,
+        &format!(
+            "{}\nfunction renderOps(id,d){{ renderKv(id, d || {{}}); }}\nasync function refresh(){{ await poll('/api/v1/ops/ratio96', renderOps, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
+            common_js()
+        ),
+    )
+}
+
+/// Read-only Instances page: renders the existing `GET /api/v1/instance`
+/// `{ instances }` which had no non-enterprise UI (UIX-6.6). No write operations.
+async fn instances_page() -> Html<String> {
+    layout(
+        "dash.title.instances",
+        "Instances",
+        r#"<div id="data"></div>"#,
+        &format!(
+            "{}\nfunction renderInstances(id,d){{ renderTable(id, (d && d.instances) || []); }}\nasync function refresh(){{ await poll('/api/v1/instance', renderInstances, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
+            common_js()
+        ),
+    )
+}
+
+/// Read-only Topology page: renders the existing `GET /api/v1/topology/nodes`
+/// `{ nodes }` node-resources map which had no non-enterprise UI (UIX-6.6).
+/// No write operations; no admin actions.
+async fn topology_page() -> Html<String> {
+    layout(
+        "dash.title.topology",
+        "Topology",
+        r#"<div id="data"></div>"#,
+        &format!(
+            "{}\nfunction renderNodes(id,d){{ renderTable(id, Object.values((d && d.nodes) || {{}})); }}\nasync function refresh(){{ await poll('/api/v1/topology/nodes', renderNodes, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
+            common_js()
+        ),
+    )
+}
+
+/// Read-only Grid panel: reuses existing `GET /api/v1/grid/*` endpoints which
+/// had no non-enterprise UI (UIX-6.7). No write operations. NOTE: the
+/// `/api/v1/grid/pricing` endpoint requires `task_profile`, `model_profile`
+/// and `unit_key` query params, so it is intentionally not polled here.
+async fn grid_page() -> Html<String> {
+    layout(
+        "dash.title.grid",
+        "Grid",
+        r#"<h2 style="margin-top:0">Seed inventory</h2><div id="seed"></div><h2>Trust</h2><div id="trust"></div><h2>Governance</h2><div id="governance"></div>"#,
+        &format!(
+            "{}\nfunction renderSeed(id,d){{ renderKv(id, d || {{}}); }}\nfunction renderTrust(id,d){{ renderKv(id, d || {{}}); }}\nfunction renderGovernance(id,d){{ renderKv(id, d || {{}}); }}\nasync function refreshSeed(){{ await poll('/api/v1/grid/seed-inventory', renderSeed, 'seed'); }}\nasync function refreshTrust(){{ await poll('/api/v1/grid/trust-metrics', renderTrust, 'trust'); }}\nasync function refreshGovernance(){{ await poll('/api/v1/grid/governance-metrics', renderGovernance, 'governance'); }}\nasync function refresh(){{ await refreshSeed(); await refreshTrust(); await refreshGovernance(); }}\nrefresh(); setInterval(refresh, 5000);",
+            common_js()
+        ),
+    )
+}
+
 /// First-run help: plain-language map of pages to what they do (UIX-4.1).
 async fn help_page() -> Html<String> {
     layout(
@@ -4101,6 +4172,10 @@ async fn help_page() -> Html<String> {
     <li><a href="/ui/memory">Memory</a> — memory shards <code>/api/v1/memory/shards</code></li>
     <li><a href="/ui/discovery">Discovery</a> — peers + virtual nodes <code>/api/v1/discovery/peers</code></li>
     <li><a href="/ui/rewards">Rewards</a> — reward statistics <code>/api/v1/rewards</code></li>
+    <li><a href="/ui/ops">Ops</a> — ratio96 operations wire <code>/api/v1/ops/ratio96</code></li>
+    <li><a href="/ui/instances">Instances</a> — model instances <code>/api/v1/instance</code></li>
+    <li><a href="/ui/topology">Topology</a> — node resources <code>/api/v1/topology/nodes</code></li>
+    <li><a href="/ui/grid">Grid</a> — read-only grid metrics <code>/api/v1/grid/*</code></li>
   </ol>
   <p class="muted">Write operations require authentication with an appropriate role. Empty pages show
      "no data" with a next step. See <a href="/ui/auth">Login</a> if actions are disabled.</p>
@@ -5640,6 +5715,79 @@ mod uix5_kv_help_tests {
         assert!(
             html.contains("'/api/v1/rewards', renderRewards"),
             "must poll the existing rewards API"
+        );
+    }
+
+    #[tokio::test]
+    async fn ops_page_reads_existing_ratio96_api() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app, "/ops").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("renderOps"), "ops page must render the wire");
+        assert!(
+            html.contains("'/api/v1/ops/ratio96', renderOps"),
+            "must poll the existing ops ratio96 API"
+        );
+    }
+
+    #[tokio::test]
+    async fn instances_page_reads_existing_instance_api() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app, "/instances").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            html.contains("renderInstances"),
+            "instances page must render the instances table"
+        );
+        assert!(
+            html.contains("(d && d.instances) || []"),
+            "must unwrap the instances array"
+        );
+        assert!(
+            html.contains("'/api/v1/instance', renderInstances"),
+            "must poll the existing instance API"
+        );
+    }
+
+    #[tokio::test]
+    async fn topology_page_reads_existing_topology_nodes_api() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app, "/topology").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            html.contains("renderNodes"),
+            "topology page must render nodes"
+        );
+        assert!(
+            html.contains("Object.values((d && d.nodes) || {})"),
+            "must unwrap the nodes map"
+        );
+        assert!(
+            html.contains("'/api/v1/topology/nodes', renderNodes"),
+            "must poll the existing topology nodes API"
+        );
+    }
+
+    #[tokio::test]
+    async fn grid_page_reads_existing_grid_apis() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app, "/grid").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            html.contains("'/api/v1/grid/seed-inventory', renderSeed"),
+            "must poll grid seed-inventory"
+        );
+        assert!(
+            html.contains("'/api/v1/grid/trust-metrics', renderTrust"),
+            "must poll grid trust-metrics"
+        );
+        assert!(
+            html.contains("'/api/v1/grid/governance-metrics', renderGovernance"),
+            "must poll grid governance-metrics"
+        );
+        assert!(
+            !html.contains("'/api/v1/grid/pricing'"),
+            "must not poll grid pricing without required task_profile"
         );
     }
 
