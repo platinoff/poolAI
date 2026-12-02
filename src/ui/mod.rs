@@ -83,6 +83,7 @@ pub fn create_ui_routes() -> Router<ApiContext> {
         .route("/jobs", get(jobs_page))
         .route("/memory", get(memory_page))
         .route("/discovery", get(discovery_page))
+        .route("/rewards", get(rewards_page))
         .route("/help", get(help_page));
 
     let router = router.merge(wasm_static::ui_wasm_routes());
@@ -831,6 +832,7 @@ fn layout(
         <a href="/ui/jobs">Jobs</a>
         <a href="/ui/memory">Memory</a>
         <a href="/ui/discovery">Discovery</a>
+        <a href="/ui/rewards">Rewards</a>
         <a href="/ui/help">Help</a>
         {nav_admin_desktop}
         <label for="themeSelector" class="sr-only" data-i18n="dash.themeLabel">Theme:</label>
@@ -877,6 +879,7 @@ fn layout(
       <a href="/ui/jobs" class="mobile-nav-item">Jobs</a>
       <a href="/ui/memory" class="mobile-nav-item">Memory</a>
       <a href="/ui/discovery" class="mobile-nav-item">Discovery</a>
+      <a href="/ui/rewards" class="mobile-nav-item">Rewards</a>
       <a href="/ui/help" class="mobile-nav-item">Help</a>
       {nav_admin_mobile}
       <div class="mobile-nav-item" style="flex-direction: column; align-items: flex-start; gap: 8px;">
@@ -4064,6 +4067,20 @@ async fn discovery_page() -> Html<String> {
     )
 }
 
+/// Read-only Rewards page: renders the existing `GET /api/v1/rewards`
+/// statistics map which had no UI (UIX-6.4). No write operations.
+async fn rewards_page() -> Html<String> {
+    layout(
+        "dash.title.rewards",
+        "Rewards",
+        r#"<div id="data"></div>"#,
+        &format!(
+            "{}\nfunction renderRewards(id,d){{ renderKv(id, d || {{}}); }}\nasync function refresh(){{ await poll('/api/v1/rewards', renderRewards, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
+            common_js()
+        ),
+    )
+}
+
 /// First-run help: plain-language map of pages to what they do (UIX-4.1).
 async fn help_page() -> Html<String> {
     layout(
@@ -4083,6 +4100,7 @@ async fn help_page() -> Html<String> {
     <li><a href="/ui/jobs">Jobs</a> — job layer status <code>/api/v1/jobs</code></li>
     <li><a href="/ui/memory">Memory</a> — memory shards <code>/api/v1/memory/shards</code></li>
     <li><a href="/ui/discovery">Discovery</a> — peers + virtual nodes <code>/api/v1/discovery/peers</code></li>
+    <li><a href="/ui/rewards">Rewards</a> — reward statistics <code>/api/v1/rewards</code></li>
   </ol>
   <p class="muted">Write operations require authentication with an appropriate role. Empty pages show
      "no data" with a next step. See <a href="/ui/auth">Login</a> if actions are disabled.</p>
@@ -5607,6 +5625,21 @@ mod uix5_kv_help_tests {
         assert!(
             html.contains("'/api/v1/discovery/virtual-nodes', renderNodes"),
             "must poll the existing virtual-nodes API"
+        );
+    }
+
+    #[tokio::test]
+    async fn rewards_page_reads_existing_rewards_api() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app, "/rewards").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            html.contains("renderRewards"),
+            "rewards page must render stats"
+        );
+        assert!(
+            html.contains("'/api/v1/rewards', renderRewards"),
+            "must poll the existing rewards API"
         );
     }
 
