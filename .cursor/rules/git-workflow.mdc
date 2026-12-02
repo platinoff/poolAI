@@ -6,6 +6,8 @@ alwaysApply: false
 
 # Git Workflow — Conventional Commits (CL) & Push
 
+**GSV steady-state override (2026-12-02):** `S:/rust/GSV/AGENTS.md` + `docs/gsv/GSV_AGI_PATH.md` are global-first. Never `git add -A`; stage only sprint files; never `git push --no-verify` in drain; no mid-drain push; no `:8091`/tunnels/token rotate; no PowerShell. Full poolAI `cargo test-ci` is CI-authoritative; local gate is `cargo fmt --all` + `cargo clippy --all-targets` + `cargo check`, plus targeted tests. This poolAI rule file is product-only.
+
 ## ⚠️ CRITICAL: MSYS2 bash only
 
 All git commands run in **MSYS2 bash** (`C:\msys64\usr\bin\bash.exe`).  
@@ -15,7 +17,7 @@ All git commands run in **MSYS2 bash** (`C:\msys64\usr\bin\bash.exe`).
 
 1. **`git status --short`** — check modified/unstaged first.
 2. **Read/modify files** before `git add` if needed (AI: avoid staging files you still need to edit).
-3. **`git add <paths>`** or `git add -A` (use with care).
+3. **`git add <paths>`** only; **never** `git add -A`.
 4. **`git commit`** — **CL (Conventional Commits)** subject + **Summary у тілі**, якщо в коміті є код (див. нижче).
 5. **`git push`** — pre-push hook runs `cargo fmt --all --check`; fix format then re-commit if it fails.
 
@@ -71,17 +73,16 @@ All git commands run in **MSYS2 bash** (`C:\msys64\usr\bin\bash.exe`).
 ## Quick block (MSYS2 bash, без .sh)
 
 ```bash
-export PATH="$HOME/.cargo/bin:/c/msys64/ucrt64/bin:/c/msys64/usr/bin:$PATH"
+export PATH="/c/Users/plati/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"
 cd /s/rust/poolAI
-rm -f .git/index.lock
+# do not rm .git/index.lock; verify no git process is running
 git status --short
 cargo fmt --all
 cargo clippy --all-targets --all-features
 cargo test --all-features
 cargo build --all-features
-git add Cargo.toml src/ tests/ scripts/ .gitignore
-git add -f docs/CHANGELOG.md docs/cloud/CLOUD_SDK_STATUS.md docs/concept/poolAI_concept_root.txt docs/development/NEXT_STEPS_2026-01-19.md docs/status/STABLE_STATE_SUMMARY.md docs/troubleshooting/GIT_PUSH_FAILED.md
-git add -f .cursor/rules/ .cursor/commands/
+git add <paths>
+# stage only needed generated docs explicitly; never force-add secrets or data/*
 git commit -m "type(scope): subject" \
   -m "Summary:" \
   -m "- Зміни: (модулі/файли)" \

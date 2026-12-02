@@ -8,6 +8,8 @@
 
 **Оновлено (історичне):** 2026-08-17 (GSV kit band 127 ✅ · vision canon `docs/vision/` · band 126 ✅ · FM §5.12 0 open · horizon band 128)
 
+**GSV steady-state reconciliation (2026-12-02):** GSV global canon + `STEADY_STATE_HANDOFF_2026-11-30` + plan register override stale poolAI band/queue claims below. poolAI operational queue = `docs/catalog/FUNCTION_MANAGEMENT.md` §5.12 + GSV board `gsv_tickets`; no implicit continuation; no `:8091`; no `git add -A`; full `cargo test-ci` = CI.
+
 **GSV:** код і **shared VDT kit** — **`S:\rust\GSV`**. У PoolAI лишився вказівник [`GSV/README.md`](../../GSV/README.md), `.cursor/rules/gsv-kit-pointer.mdc`, і vision-канон [`docs/vision/`](../vision/README.md). Drain — відкрити `S:\rust\GSV` (або `gsv.code-workspace`) → `абракадабра` → AskQuestion.
 
 **Наступна сесія:** **`абракадабра`** з workspace GSV — див. **канон у [AGENTS.md](../../AGENTS.md)** і `S:/rust/GSV/docs/NEXT_SESSION_PROMPT.md`.

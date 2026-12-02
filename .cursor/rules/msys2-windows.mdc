@@ -19,7 +19,7 @@ CI on GitHub uses its own runner environment; locally, stay in MSYS2 bash (see `
 
 ### Project patches (конфіг)
 
-- **`rust-toolchain.toml`** — Rust 1.92.0, `x86_64-pc-windows-gnu`, rustfmt, clippy
+- **`rust-toolchain.toml`** — floating `stable-x86_64-pc-windows-gnu` (1.100.x), `x86_64-pc-windows-gnu`, rustfmt, clippy; `unset RUSTUP_TOOLCHAIN`
 - **`.cursor`** — Cursor rules, commands, `hooks.json` (`rules/`, `commands/`); без `.ps1`
 - **`.vscode`** — Terminal profile "bash (MSYS2)", Rust Analyzer
 - **`scripts/`** — Bash scripts only (`.sh`). Run via MSYS2 bash.
@@ -29,7 +29,7 @@ CI on GitHub uses its own runner environment; locally, stay in MSYS2 bash (see `
 - **Profile**: "bash (MSYS2)" in `.vscode/settings.json`
 - **Path**: `C:\msys64\usr\bin\bash.exe` with `-l`
 - **Env**: `MSYSTEM=UCRT64`, `CHERE_INVOKING=1`  
-- **PATH**: `C:\msys64\ucrt64\bin;C:\msys64\usr\bin` (and cargo)
+- **PATH**: `C:\msys64\ucrt64\bin;C:\msys64\usr\bin` (and cargo); canonical MSYS2 shell command uses `export PATH="/c/Users/plati/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"` + `unset RUSTUP_TOOLCHAIN` + `export K8S_OPENAPI_ENABLED_VERSION=1.28` + `export CARGO_TARGET_DIR=/s/rust/poolAI/target`
 
 ### Always use MSYS2 bash for
 

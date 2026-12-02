@@ -1,4 +1,6 @@
 # 📊 Стабільний стан розробки PoolAI
+
+**GSV steady-state reconciliation (2026-12-02):** `S:/rust/GSV/AGENTS.md`, `docs/gsv/GSV_AGI_PATH.md`, `docs/gsv/reports/STEADY_STATE_HANDOFF_2026-11-30.md`, `docs/gsv/PRODUCTS.md` are global canon. Current poolAI operational truth is `docs/development/HANDOFF_NEW_SESSION.md` + `NEXT_SESSION_PROMPT.md` + `docs/catalog/FUNCTION_MANAGEMENT.md`. Numbers below are historical product-complete snapshots; do not treat stale PH-S/band/rev facts below as current queue. Full `cargo test-ci` = CI; local gate fmt + clippy + check + targeted; `:8091` policy-down; no `git add -A`.
 ## Rust Architect — оновлено 2026-07-18 (PH-S1118 ✅ band 47 STABLE touch-up · PH-S1010 ✅ band 36 product-complete · FM **§5.15** ✅ · rust_ratio **≥95%** · maintenance mode)
 
 **Completion plan:** [`PH_S_COMPLETION_ROADMAP_2026-06-20.md`](../development/PH_S_COMPLETION_ROADMAP_2026-06-20.md) · FM **§5.15** ✅ (PH-S1010).

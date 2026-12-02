@@ -9,8 +9,8 @@ alwaysApply: false
 - Keep Cursor workflows aligned with the installed local stack before making automation changes.
 - Baseline for this machine (verified 2026-07-27):
   - `cursor`: **3.13.21** (`C:\Program Files\cursor\resources\app\bin\cursor.cmd` — not in MSYS2 PATH; confirm via `resources/app/package.json` `version`)
-  - `rustc`: 1.92.0 (rustup `stable-x86_64-pc-windows-gnu`; ignore MSYS2 pacman 1.87 if present)
-  - `cargo`: 1.92.0
+  - `rustc`: 1.100.x (rustup `stable-x86_64-pc-windows-gnu`; ignore MSYS2 pacman older toolchain; `unset RUSTUP_TOOLCHAIN`)
+  - `cargo`: 1.100.x
   - `git`: 2.50.0 (MSYS2 UCRT64)
 
 ## Update-aware checks
@@ -18,7 +18,7 @@ alwaysApply: false
 - When updating `.cursor/commands/`, `.cursor/hooks.json`, or `.cursor/rules/`, validate current CLI output first.
 - Re-check tool versions after OS/package updates using:
   - Cursor: `package.json` under `C:\Program Files\cursor\resources\app\` (or `cursor.cmd --version` outside MSYS2)
-  - `rustc --version` (with `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu`)
+  - `rustc --version` (with `unset RUSTUP_TOOLCHAIN`; `stable-x86_64-pc-windows-gnu` pinned by `rust-toolchain.toml`)
   - `cargo --version`
   - `git --version`
 

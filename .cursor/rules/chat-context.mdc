@@ -13,7 +13,7 @@ alwaysApply: false
 ## Проект
 
 - **Назва**: PoolAI  
-- **Версія**: v0.2.2 (Rust 1.92.0)  
+- **Версія**: v0.2.2 (Rust 1.100.x, `stable-x86_64-pc-windows-gnu`, `unset RUSTUP_TOOLCHAIN`)
 - **Корінь**: `S:\rust\poolAI`  
 - **Роль**: Rust Architect — концепт, статус, плани, код.
 - **Стек (канон):** Rust (`src/`, `tests/`, `crates/`); UI — JS у `src/ui/`; **без Python runtime** (див. `runtime-stack-policy.mdc`).
@@ -48,7 +48,7 @@ alwaysApply: false
 - **CI** на GitHub — окреме середовище; локально PowerShell/cmd для цього репо **не** використовуємо.  
 - **Патчі**: `rust-toolchain.toml`, `.cursor`, `.vscode`, `scripts/`.  
 - **PATH у bash** (для `cargo`/`rustc` з rustup і MSYS2 gcc):  
-  `export PATH="$HOME/.cargo/bin:/c/msys64/ucrt64/bin:/c/msys64/usr/bin:$PATH"`  
+  `export PATH="/c/Users/plati/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"; unset RUSTUP_TOOLCHAIN; export K8S_OPENAPI_ENABLED_VERSION=1.28; export CARGO_TARGET_DIR=/s/rust/poolAI/target`
 - **Шлях у MSYS2**: `/s/rust/poolAI` = `S:\rust\poolAI`.
 
 ---

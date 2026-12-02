@@ -6,6 +6,8 @@ alwaysApply: false
 
 # Ітераційна сесія PoolAI
 
+**GSV steady-state reconciliation (2026-12-02):** global-first GSV; no `git add -A`; no `:8091`/tunnels/token rotate; no `RUSTUP_TOOLCHAIN`; no PowerShell; `PATH=/c/Users/plati/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH`; `CARGO_TARGET_DIR=/s/rust/poolAI/target`; `K8S_OPENAPI_ENABLED_VERSION=1.28`. Full poolAI `cargo test-ci` is CI-authoritative; on this RAM/EDR box use `cargo fmt --all` + `cargo clippy --all-targets` + `cargo check` + targeted tests, and report not-run `test-ci`. Owner-gated PH-S*/FM rows not claimed.
+
 Ролі — [`poolai-agent-roles.mdc`](poolai-agent-roles.mdc). Workflow — [`virtual-development-team.mdc`](virtual-development-team.mdc).
 
 ## Одна сесія = один PH-S*
@@ -198,7 +200,7 @@ flowchart LR
 | sandbox target | `export CARGO_TARGET_DIR=/s/rust/poolAI/target` |
 
 ```bash
-export PATH="/c/Users/${USER:-${USERNAME}}/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"
+export PATH="/c/Users/plati/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"
 unset RUSTUP_TOOLCHAIN  # rust-toolchain.toml pins GNU; CI-only workflows may set `stable`
 export K8S_OPENAPI_ENABLED_VERSION=1.28
 export CARGO_TARGET_DIR=/s/rust/poolAI/target
@@ -249,8 +251,8 @@ cd /s/rust/poolAI || cd "S:/rust/poolAI"
 | PowerShell `&&` / `git` у Cursor | MSYS2 bash — див. § «Shell абракадабра» вище |
 | Job scheduler | `src/job/scheduler.rs`, не `src/runtime/scheduler.rs` |
 | Редагування через `python` one-liner | Не використовувати Python у репо; застосовувати вбудовані редактори або канонічний Rust/bash flow |
-| `npm: command not found` у MSYS2 | `export PATH="/c/Users/$USER/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"` |
-| `rustup: command not found` / wasm `can't find crate for core` | PATH → `/c/Users/<user>/.cargo/bin`; `rustup target add wasm32-unknown-unknown`; `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu` |
+| `npm: command not found` у MSYS2 | `export PATH="/c/Users/plati/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"` |
+| `rustup: command not found` / wasm `can't find crate for core` | PATH → `/c/Users/plati/.cargo/bin`; `rustup target add wasm32-unknown-unknown`; `unset RUSTUP_TOOLCHAIN` (pin `stable-x86_64-pc-windows-gnu` wins) |
 | `link.exe` / `link: extra operand` у MSYS2 test | `unset RUSTUP_TOOLCHAIN` — `rust-toolchain.toml` pins GNU (не MSVC host у bash) |
 | `Could not determine Node.js install directory` | MSYS2: `pacman -S mingw-w64-ucrt-x86_64-nodejs`; перевір `node.exe` у `/ucrt64/bin/` |
 | API-only спринт — чи потрібен Playwright? | Ні — Rust integration test; Playwright лише UI scope |

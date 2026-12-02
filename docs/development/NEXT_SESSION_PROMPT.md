@@ -4,6 +4,8 @@
 
 **UIX-6.5..6.7:** read-only `/ui/ops`, `/ui/instances`, `/ui/topology`, `/ui/grid`; no write ops; no `enterprise`; `/grid/pricing` needs `task_profile`,`model_profile`,`unit_key`. Plan `docs/development/POOLAI_UI_EXISTING_FEATURES_PLAN_2026-12-01.md`. Owner-gated: write-op parity, `enterprise`, `ai_ml`/`raft_rpc`.
 
+**GSV steady-state reconciliation (2026-12-02):** rows `§5.12 active`, `P0 open`, `next band`, `Maintenance`, `horizon`, and `last/next PH-S*` below are historical/pointer rows unless backed by current `docs/catalog/FUNCTION_MANAGEMENT.md` §5.12 + GSV board `gsv_tickets`. Current GSV canon = `STEADY_STATE_HANDOFF_2026-11-30` + `2026-11-28-standardization-and-plan-register`. Full `cargo test-ci` = CI; local gate fmt + clippy + check + targeted. `poolai-vision-sync --check` rev is canonical `docs/vision/manifest.json`, not hardcoded queue.
+
 Maintenance mode (FM §5.15) · band 127 drained.
 
 Enterprise horizon v2 (FM §5.14b / §5.17) · Project close extension (FM §5.18 @ S2278).

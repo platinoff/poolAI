@@ -5,6 +5,8 @@ alwaysApply: true
 
 # Віртуальна команда розробки (PoolAI VDT)
 
+**GSV steady-state reconciliation (2026-12-02):** `cargo test-ci` below means CI/product gate; local RAM/EDR box uses `cargo fmt --all` + `cargo clippy --all-targets` + `cargo check` + targeted tests. Do not claim local `test-ci`. No `git add -A`, no `:8091`, no `RUSTUP_TOOLCHAIN`, no PowerShell, no owner-gated claims.
+
 Ролі агентів — [`poolai-agent-roles.mdc`](poolai-agent-roles.mdc). S0, MSYS2, commit — [`poolai-session-iteration.mdc`](poolai-session-iteration.mdc). Стек — [`runtime-stack-policy.mdc`](runtime-stack-policy.mdc).
 
 ## Ітерація (один PH-S*)

@@ -6,6 +6,8 @@ first, no npm/Node, no `enterprise` silently enabled, no claims of unimplemented
 
 ## 1. Steady-state truth
 
+**2026-12-02 reconciliation:** original table below is baseline; UIX-6.1..6.7 are now done. Current poolAI `/ui` has baseline pages + read-only `/ui/jobs`, `/ui/memory`, `/ui/discovery`, `/ui/rewards`, `/ui/ops`, `/ui/instances`, `/ui/topology`, `/ui/grid`. GSV global rules + `:8091` policy-down + no `git add -A` apply.
+
 `create_ui_routes()` (`src/ui/mod.rs`) currently renders **10 pages + Help**:
 `/`, `/auth`, `/login`, `/status`, `/health`, `/metrics`, `/workers`, `/libs`, `/vm`,
 `/raid`, `/help`. Admin pages exist but are `#[cfg(feature = "enterprise")]`. No processing

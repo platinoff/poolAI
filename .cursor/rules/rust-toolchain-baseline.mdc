@@ -7,9 +7,12 @@ alwaysApply: false
 # Rust Toolchain Baseline
 
 - For dependency, feature, or build config edits, preserve compatibility with installed baseline:
-  - `rustc 1.92.0`
-  - `cargo 1.92.0`
+  - `rustc 1.100.x`
+  - `cargo 1.100.x`
+  - `stable-x86_64-pc-windows-gnu` floating channel from `rust-toolchain.toml` (do **not** export `RUSTUP_TOOLCHAIN`; CI may set `stable` only)
   - target profile from `rust-toolchain.toml` and `.cargo/config.toml`
+  - `K8S_OPENAPI_ENABLED_VERSION=1.28`, `CARGO_TARGET_DIR=/s/rust/poolAI/target`, `unset RUSTUP_TOOLCHAIN`
+  - **GSV global rule:** never export `RUSTUP_TOOLCHAIN`; toolchain pin file wins.
 
 ## Required validation when changing project config
 

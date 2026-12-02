@@ -6,6 +6,8 @@ alwaysApply: false
 
 # Testing policy (PoolAI, Rust-first)
 
+**GSV steady-state reconciliation (2026-12-02):** `cargo test-ci` is the **CI/product gate**, not a required local command on this RAM/EDR box. Local gate = `cargo fmt --all` → `cargo clippy --all-targets` → `cargo check`, plus targeted tests. Full `cargo test-ci` runs in GitHub Actions (`K8S_OPENAPI_ENABLED_VERSION=1.28`, `CARGO_TARGET_DIR=/s/rust/poolAI/target`); do not claim local full `test-ci` green. `cargo test --lib` may expose pre-existing unrelated failures; report honestly. No `git add -A`; no `:8091`; no npm install on peers; MSYS2 only.
+
 **Застосовується разом з** [`runtime-stack-policy.mdc`](runtime-stack-policy.mdc) та [`virtual-development-team.mdc`](virtual-development-team.mdc).
 
 **Ціль codebase 90–95% Rust:** [`docs/development/RUST_RATIO_STRATEGY_2026-06-13.md`](../../docs/development/RUST_RATIO_STRATEGY_2026-06-13.md) · FM **§5.13** (після PH-S142).
