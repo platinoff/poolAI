@@ -3338,6 +3338,12 @@
       "from": "handoff",
       "kind": "session-tracks",
       "to": "docs_development_POOLAI_UI_EXISTING_FEATURES_PLAN_2026_12_01_md"
+    },
+    {
+      "auto_synced": true,
+      "from": "handoff",
+      "kind": "session-tracks",
+      "to": "docs_development_POOLAI_UI_FULL_INTERFACE_2026_12_02_md"
     }
   ],
   "galaxy_background": "vision2.webp",
@@ -12500,9 +12506,16 @@
       "label": "POOLAI_UI_EXISTING_FEATURES_PLAN_2026-12-01.md",
       "layer": "L1",
       "path": "docs/development/POOLAI_UI_EXISTING_FEATURES_PLAN_2026-12-01.md"
+    },
+    {
+      "auto_synced": true,
+      "id": "docs_development_POOLAI_UI_FULL_INTERFACE_2026_12_02_md",
+      "label": "POOLAI_UI_FULL_INTERFACE_2026-12-02.md",
+      "layer": "L1",
+      "path": "docs/development/POOLAI_UI_FULL_INTERFACE_2026-12-02.md"
     }
   ],
-  "revision": 505,
+  "revision": 506,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",
