@@ -82,6 +82,7 @@ pub fn create_ui_routes() -> Router<ApiContext> {
         .route("/raid", get(raid_page))
         .route("/jobs", get(jobs_page))
         .route("/memory", get(memory_page))
+        .route("/discovery", get(discovery_page))
         .route("/help", get(help_page));
 
     let router = router.merge(wasm_static::ui_wasm_routes());
@@ -829,6 +830,7 @@ fn layout(
         <a href="{ui_raid}" data-i18n="dash.nav.raid" data-i18n-aria="dash.aria.raid">RAID</a>
         <a href="/ui/jobs">Jobs</a>
         <a href="/ui/memory">Memory</a>
+        <a href="/ui/discovery">Discovery</a>
         <a href="/ui/help">Help</a>
         {nav_admin_desktop}
         <label for="themeSelector" class="sr-only" data-i18n="dash.themeLabel">Theme:</label>
@@ -874,6 +876,7 @@ fn layout(
       <a href="{ui_raid}" class="mobile-nav-item" data-i18n="dash.nav.raid" data-i18n-aria="dash.aria.raid">RAID</a>
       <a href="/ui/jobs" class="mobile-nav-item">Jobs</a>
       <a href="/ui/memory" class="mobile-nav-item">Memory</a>
+      <a href="/ui/discovery" class="mobile-nav-item">Discovery</a>
       <a href="/ui/help" class="mobile-nav-item">Help</a>
       {nav_admin_mobile}
       <div class="mobile-nav-item" style="flex-direction: column; align-items: flex-start; gap: 8px;">
@@ -4046,6 +4049,21 @@ async fn memory_page() -> Html<String> {
     )
 }
 
+/// Read-only Discovery page: renders the existing `GET /api/v1/discovery/peers`
+/// `{ peers }` and `GET /api/v1/discovery/virtual-nodes` `{ nodes }` which had
+/// no UI (UIX-6.3). No write operations.
+async fn discovery_page() -> Html<String> {
+    layout(
+        "dash.title.discovery",
+        "Discovery",
+        r#"<h2 style="margin-top:0">Peers</h2><div id="peers"></div><h2>Virtual nodes</h2><div id="nodes"></div>"#,
+        &format!(
+            "{}\nfunction renderPeers(id,d){{ renderTable(id, (d && d.peers) || []); }}\nfunction renderNodes(id,d){{ renderTable(id, (d && d.nodes) || []); }}\nasync function refreshPeers(){{ await poll('/api/v1/discovery/peers', renderPeers, 'peers'); }}\nasync function refreshNodes(){{ await poll('/api/v1/discovery/virtual-nodes', renderNodes, 'nodes'); }}\nasync function refresh(){{ await refreshPeers(); await refreshNodes(); }}\nrefresh(); setInterval(refresh, 5000);",
+            common_js()
+        ),
+    )
+}
+
 /// First-run help: plain-language map of pages to what they do (UIX-4.1).
 async fn help_page() -> Html<String> {
     layout(
@@ -4064,6 +4082,7 @@ async fn help_page() -> Html<String> {
     <li><a href="/ui/raid">RAID</a> — RAID artifact management</li>
     <li><a href="/ui/jobs">Jobs</a> — job layer status <code>/api/v1/jobs</code></li>
     <li><a href="/ui/memory">Memory</a> — memory shards <code>/api/v1/memory/shards</code></li>
+    <li><a href="/ui/discovery">Discovery</a> — peers + virtual nodes <code>/api/v1/discovery/peers</code></li>
   </ol>
   <p class="muted">Write operations require authentication with an appropriate role. Empty pages show
      "no data" with a next step. See <a href="/ui/auth">Login</a> if actions are disabled.</p>
@@ -5569,6 +5588,25 @@ mod uix5_kv_help_tests {
         assert!(
             html.contains("'/api/v1/memory/shards', renderShards"),
             "must poll the existing memory API"
+        );
+    }
+
+    #[tokio::test]
+    async fn discovery_page_reads_existing_discovery_api() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app, "/discovery").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            html.contains("renderPeers"),
+            "discovery page must render peers table"
+        );
+        assert!(
+            html.contains("'/api/v1/discovery/peers', renderPeers"),
+            "must poll the existing peers API"
+        );
+        assert!(
+            html.contains("'/api/v1/discovery/virtual-nodes', renderNodes"),
+            "must poll the existing virtual-nodes API"
         );
     }
 
