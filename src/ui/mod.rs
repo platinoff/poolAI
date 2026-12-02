@@ -92,6 +92,14 @@ pub fn create_ui_routes() -> Router<ApiContext> {
 
     let router = router.merge(wasm_static::ui_wasm_routes());
 
+    // UIX-8.1: never render dead admin/dashboard/component/theme links. These
+    // read-only explanatory fallbacks are harmless when `enterprise` is off;
+    // real `/ui/admin/*` routes require the explicit `enterprise` feature.
+    let router = router
+        .route("/dashboards", get(admin_unbuilt_page))
+        .route("/components", get(admin_unbuilt_page))
+        .route("/themes", get(admin_unbuilt_page));
+
     // Add admin routes if enterprise feature is enabled
     #[cfg(feature = "enterprise")]
     {
@@ -102,20 +110,37 @@ pub fn create_ui_routes() -> Router<ApiContext> {
         // UIX-2: the home bootstrap banner links to /ui/admin/users even when
         // the enterprise admin routes are not compiled in. Serve an explicit
         // explanation instead of a bare 404 so the UI never looks broken.
-        router.route(
-            "/admin/users",
-            get(|| async {
-                Html(
-                    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
-                     <title>Admin UI unavailable</title></head><body>\
-                     <h1>Admin UI unavailable</h1>\
-                     <p>This build was compiled without the <code>enterprise</code> feature, \
-                     so user administration is not available.</p>\
-                     <p><a href=\"/ui\">Back to PoolAI UI</a></p></body></html>",
-                )
-            }),
-        )
+        router
+            .route("/admin", get(admin_unavailable_page))
+            .route("/admin/users", get(admin_unavailable_page))
     }
+}
+
+/// Non-404 fallback when `enterprise` admin routes are not compiled in.
+#[cfg(not(feature = "enterprise"))]
+async fn admin_unavailable_page() -> Html<String> {
+    Html(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
+         <title>Admin UI unavailable</title></head><body>\
+         <h1>Admin UI unavailable</h1>\
+         <p>This build was compiled without the <code>enterprise</code> feature, \
+         so administration is not available.</p>\
+         <p><a href=\"/ui\">Back to PoolAI UI</a></p></body></html>"
+            .to_string(),
+    )
+}
+
+/// Non-404 fallback for historical/unbuilt admin surfaces. Not an `enterprise` feature toggle.
+async fn admin_unbuilt_page() -> Html<String> {
+    Html(
+        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\
+         <title>Page not available</title></head><body>\
+         <h1>Page not available</h1>\
+         <p>This surface is not part of PoolAI. Use <a href=\"/ui/admin\">/ui/admin</a> \
+         in an explicit <code>enterprise</code> build, or <a href=\"/ui\">/ui</a>.</p>\
+         <p>No <code>enterprise</code> feature is silently enabled.</p></body></html>"
+            .to_string(),
+    )
 }
 
 const BASE_CSS: &str = r#"
@@ -5802,6 +5827,25 @@ mod uix5_kv_help_tests {
             html.contains("Nothing to show yet. Connect data or check the API, then refresh."),
             "renderKv empty-state needs next-step hint"
         );
+    }
+
+    #[tokio::test]
+    async fn admin_and_unbuilt_links_have_no_404_fallback() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        for uri in [
+            "/admin",
+            "/admin/users",
+            "/dashboards",
+            "/components",
+            "/themes",
+        ] {
+            let (status, html) = get(app.clone(), uri).await;
+            assert_eq!(status, StatusCode::OK, "{uri} must not 404");
+            assert!(
+                html.contains("Back to PoolAI UI") || html.contains("/ui/admin"),
+                "{uri} fallback"
+            );
+        }
     }
 
     #[tokio::test]
