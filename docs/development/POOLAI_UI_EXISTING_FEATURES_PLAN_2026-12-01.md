@@ -48,6 +48,20 @@ plain `renderTable` would not render; pages must unwrap or use `renderKv`.
 | **UIX-6.7** **done** `b0ed5b9d4` | non-enterprise grid read-only panel reusing existing grid endpoints (careful: `task_profile`) | same | no |
 
 **Closeout 2026-12-02 (ticket `t-1796175536773089600`):** UIX-6.5..6.7 implemented in `b0ed5b9d4`; read-only; no write ops; no `enterprise`; `/grid/pricing` not polled without `task_profile`,`model_profile`,`unit_key`. Gates run on poolAI: fmt check; `cargo test --lib`; clippy `poolai-ui-core --all-targets`, `poolai --lib`; `cargo check --lib`. Full `test-ci` = CI.
+
+## 2b. Finish order (non-enterprise interface; GSV ticketed; no owner-gated rows)
+
+| Order | Band | Scope | Gate | Owner |
+|---|---|---|---|---|
+| 0 | **UI-PLAN** | reconcile `POOLAI_UI_UX_RESEARCH_2026-12-01` + `POOLAI_UI_EXISTING_FEATURES_PLAN` + `UI_UX_IMPROVEMENTS_PLAN` with GSV steady-state; no `:8091`, no `enterprise`, no `git add -A` | docs-only, `git diff --check`, `poolai-vision-sync --check` | no |
+| 1 | **UIX-4.1** ✅ | read-only `/ui/help` onboarding + Help nav | existing | no |
+| 2 | **UIX-4.2** | `renderKv` empty-state next-step hint + read-only no-fake-write wording where safe; no JS framework | fmt/clippy/check; focused test; no `:8091` | no |
+| 3 | **UIX-6.1..6.7** ✅ | read-only existing-API pages `/ui/jobs`, `/ui/memory`, `/ui/discovery`, `/ui/rewards`, `/ui/ops`, `/ui/instances`, `/ui/topology`, `/ui/grid` | no write ops; `/grid/pricing` needs `task_profile`,`model_profile`,`unit_key` | no |
+| 4 | **UIX-7** | non-enterprise read-only completeness gate: `cargo fmt`, `cargo clippy`, `cargo check`, `cargo test --lib --test-threads=1`, `poolai-openapi-gap-audit`, `poolai-vision-sync --check`, targeted UI tests | no `test-ci` local; no `:8091` | no |
+| 5 | **UX-3** | real Pa11y/Playwright verdict | authorized CI dispatch; no local npm; no `:8091` policy-down bypass | CI-runner |
+| 6 | **owner** | write-op parity jobs/memory/rewards; `enterprise` admin; `ai_ml`/`raft_rpc`; role-aware write nav; P6.2 `>=40-suite` CI collapse | owner go / CI | **yes** |
+
+**Stop rule:** non-enterprise read-only interface is considered complete when UIX-4.2 + UIX-7 are green. Full poolAI interface including write-ops/enterprise/unmerged APIs remains owner-gated; do not claim `ai_ml`/`raft_rpc`, do not enable `enterprise`, do not start `:8091`, do not run full `test-ci` locally.
 | **owner** | write-op parity for jobs/memory/rewards in UI; `enterprise` admin; `ai_ml`/`raft_rpc` wiring decision | owner | **yes** |
 
 ## 3. Out of scope

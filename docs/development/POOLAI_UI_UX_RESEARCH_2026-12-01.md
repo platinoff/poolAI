@@ -44,6 +44,7 @@ discoverability/onboarding gap rather than a missing-Route problem for the core 
 | **UX-3** (open) | Real Pa11y/Playwright verdict for run-1722-adjacent UI | poolai | authorized CI dispatch; no local npm | CI-runner |
 | **UIX-4** (open parent) | Onboarding/help: guided first-run, empty states, role-aware nav, plain-language labels | poolai | owner picks remaining scope; concrete safe slices below executed | **yes** |
 | **UIX-4.1** ✅ | Read-only `/ui/help` onboarding page + Help nav link (no JS framework) | poolai | fmt/clippy/focused test; live `/ui/help` 200 + nav link | no |
+| **UIX-4.2** | `renderKv` empty-state next-step hint; no fake write wording on read-only pages where safe | poolai | fmt/clippy/check + focused test; no `:8091`; no `enterprise` | no |
 | **UIX-5** ✅ | `/ui/status`, `/ui/health`, `/ui/metrics` rendered **raw JSON in `<pre>`** ("chunks of code"); added `renderKv` key/value table renderer | poolai | fmt/clippy/focused tests; live `/ui/status` shows a table | no |
 
 ### Reformatting principles (for UIX-4 and follow-ups)

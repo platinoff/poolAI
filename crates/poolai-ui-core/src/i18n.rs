@@ -2978,7 +2978,7 @@ pub const DASH_SHELL_EN: &[I18nRow<'_>] = &[
     ("dash.logout", "Logout"),
     (
         "dash.pageAutoRefresh",
-        "Auto-refresh is enabled (5s). Write operations are available for authenticated users with appropriate permissions.",
+        "Auto-refresh is enabled (5s). Read-only views render existing APIs; write operations require authentication and appropriate permissions where exposed.",
     ),
     ("dash.title.home", "Home"),
     ("dash.title.status", "Status"),
@@ -3057,7 +3057,7 @@ pub const DASH_SHELL_UK: &[I18nRow<'_>] = &[
     ("dash.logout", "Вийти"),
     (
         "dash.pageAutoRefresh",
-        "Автооновлення кожні 5 с. Операції запису доступні автентифікованим користувачам з відповідними правами.",
+        "Автооновлення кожні 5 с. Read-only сторінки показують наявні API; операції запису потребують автентифікації та відповідних прав, де вони доступні.",
     ),
     ("dash.title.home", "Головна"),
     ("dash.title.status", "Статус"),

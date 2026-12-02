@@ -860,7 +860,7 @@ fn layout(
         <div class="row">
           <div>
             <h2 style="margin:0 0 6px" data-i18n="{title_key}">{title_fallback}</h2>
-            <div class="muted" data-i18n="dash.pageAutoRefresh">Auto-refresh is enabled (5s). Write operations are available for authenticated users with appropriate permissions.</div>
+            <div class="muted" data-i18n="dash.pageAutoRefresh">Auto-refresh is enabled (5s). Read-only views render existing APIs; write operations require authentication and appropriate permissions where exposed.</div>
           </div>
           <div class="pill" id="last_updated" aria-live="polite" aria-atomic="true">—</div>
         </div>
@@ -1483,7 +1483,8 @@ function renderKv(containerId, data) {
   }
   el.innerHTML = rows.length
     ? '<table class="kv"><tbody>' + rows.join('') + '</tbody></table>'
-    : '<div class="muted">No data.</div>';
+    : '<div class="muted">No data.</div>' +
+      '<div class="muted" style="margin-top:4px;font-size:0.9em">Nothing to show yet. Connect data or check the API, then refresh.</div>';
 }
 
 /** Read user-facing message from API JSON: legacy flat `error` string or structured `{ error: { code, message } }`. */
@@ -5788,6 +5789,18 @@ mod uix5_kv_help_tests {
         assert!(
             !html.contains("'/api/v1/grid/pricing'"),
             "must not poll grid pricing without required task_profile"
+        );
+    }
+
+    #[tokio::test]
+    async fn render_kv_empty_state_has_next_step_hint() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app, "/status").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("No data."), "renderKv empty-state marker");
+        assert!(
+            html.contains("Nothing to show yet. Connect data or check the API, then refresh."),
+            "renderKv empty-state needs next-step hint"
         );
     }
 

@@ -3,6 +3,8 @@
 
 > **⚠️ Stale / не канон (2026-05-19).** Monitoring UI — `src/ui/admin/monitoring.rs`; UX/E2E канон — [`UI_QUALITY_AND_E2E_PLAN_2026-04-06.md`](./UI_QUALITY_AND_E2E_PLAN_2026-04-06.md), FM-019 §5.4. Не використовувати `[ ]` нижче для автопрогону. Див. [`DOCS_LEGACY_AUDIT_2026-05-19.md`](./DOCS_LEGACY_AUDIT_2026-05-19.md).
 
+> **Current non-enterprise UI canon (2026-12-02):** [`POOLAI_UI_UX_RESEARCH_2026-12-01.md`](./POOLAI_UI_UX_RESEARCH_2026-12-01.md) + [`POOLAI_UI_EXISTING_FEATURES_PLAN_2026-12-01.md`](./POOLAI_UI_EXISTING_FEATURES_PLAN_2026-12-01.md). Finish order UI-PLAN → UIX-4.1 → UIX-4.2 → UIX-6.1..6.7 → UIX-7 → UX-3 CI → owner-gated. Stale counts below historical; full `test-ci` CI; no `:8091`; no `enterprise` silently; no `git add -A`.
+
 ---
 
 ## 🎯 Current Status
