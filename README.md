@@ -93,6 +93,10 @@ For a detailed status view see `docs/status/STABLE_STATE_SUMMARY.md`. Documentat
 - `cargo test --all-features` — на **Windows MSVC** можливі каскадні помилки компіляції тестів і/або `STATUS_STACK_BUFFER_OVERRUN` у `rustc` через обсяг фіч (cloud-sdk тощо); для повного матрицю краще **GNU toolchain** з `rust-toolchain.toml` або **Linux CI**. Інтеграційні тести ML прунінгу та SAML узгоджені з поточною семантикою `PruningResult` / унікальними іменами SAML-провайдерів.
 - **Архітектурні інкременти (`main`, 2026-04–05)**: **`RaidService`** + **`VirtualNode*`** services (**FM-016** ✅); ML pipeline + **TurboQuant**; **P3 / FM-005** — `json_errors.rs`, **`HttpAppError`/`RestError`** по REST, **`raid*`**, **`enterprise_api/`**, auth/WS/rate-limit ✅; **OpenAPI** enterprise sync (S14–S20); бінарі **`poolai-worker`**, **`poolai-telegram-bot`**, **`poolai_health_load`**; dev stand — `bin/verify-dev-stand.*`, `core::dev_stand`; ML-тести — **`[[test]]` + `required-features = ["ml"]`**; P2b wire — `tests/distributed_raid_wire_integration.rs`.
 
+### Next Focus (2026-12-02)
+
+**UIX-6 read-only UI complete (UIX-6.1..6.7):** `/ui/jobs`, `/ui/memory`, `/ui/discovery`, `/ui/rewards`, `/ui/ops`, `/ui/instances`, `/ui/topology`, `/ui/grid`; no write ops; no `enterprise`; UIX-6.5..6.7 `b0ed5b9d4`. Owner-gated: write-op parity, `enterprise`, `ai_ml`/`raft_rpc`. Plan `docs/development/POOLAI_UI_EXISTING_FEATURES_PLAN_2026-12-01.md`.
+
 ### Next Focus (2026-08-05)
 
 **Product:** наступна сесія **`абракадабра`** → drain band 113 **PH-S1769…S1778** (project scan наступний).

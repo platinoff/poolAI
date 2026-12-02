@@ -1,6 +1,8 @@
 # PoolAI — витяг функціоналу (зведення за доками та кодом)
 
-**Оновлено:** 2026-08-02 (GSV реалізовано — band 102 `PH-S1659…S1668` ✅).
+**Оновлено:** 2026-12-02 (UIX-6.1..6.7 read-only `/ui/*` complete · UIX-6.5..6.7 `b0ed5b9d4`; historical GSV band 102 `PH-S1659…S1668` ✅).
+
+**UIX-6 read-only UI (2026-12-01/02):** `/ui/jobs`, `/ui/memory`, `/ui/discovery`, `/ui/rewards`, `/ui/ops`, `/ui/instances`, `/ui/topology`, `/ui/grid`; no write ops; no `enterprise`; `/api/v1/ops/ratio96`, `/api/v1/instance`, `/api/v1/topology/nodes`, `/api/v1/grid/{seed-inventory,trust-metrics,governance-metrics}`; `/grid/pricing` not polled without `task_profile`,`model_profile`,`unit_key`. Owner-gated: write-op parity, `enterprise`, `ai_ml`/`raft_rpc`.
 
 Цей документ — **не автогенерація з коду**, а структурований **витяг можливостей** системи, узгоджений з кореневим [`README.md`](../../README.md), [`docs/status/STABLE_STATE_SUMMARY.md`](../status/STABLE_STATE_SUMMARY.md), [`docs/development/HANDOFF_NEW_SESSION.md`](../development/HANDOFF_NEW_SESSION.md), модулями `src/` та (частково) [`docs/openapi.yaml`](../openapi.yaml). Для повного переліку HTTP-шляхів див. роутери в `src/network/` — OpenAPI може відставати від фактичного API.
 

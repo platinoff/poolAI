@@ -41,9 +41,11 @@ plain `renderTable` would not render; pages must unwrap or use `renderKv`.
 | **UIX-6.2** | read-only `/ui/memory` (`memory/shards`) + nav | same | no |
 | **UIX-6.3** | read-only `/ui/discovery` (`peers` + `virtual-nodes`) + nav | same | no |
 | **UIX-6.4** | read-only `/ui/rewards` (`rewards` + `statistics` + `top`) + nav | same | no |
-| **UIX-6.5** | read-only `/ui/ops` (`ops/ratio96`) + nav | same | no |
-| **UIX-6.6** | non-enterprise read-only `/ui/instances` + `/ui/topology` (mirror enterprise read pages, no admin actions) | same | no |
-| **UIX-6.7** | non-enterprise grid read-only panel reusing existing grid endpoints (careful: `task_profile`) | same | no |
+| **UIX-6.5** **done** `b0ed5b9d4` | read-only `/ui/ops` (`ops/ratio96`) + nav | same | no |
+| **UIX-6.6** **done** `b0ed5b9d4` | non-enterprise read-only `/ui/instances` + `/ui/topology` (mirror enterprise read pages, no admin actions) | same | no |
+| **UIX-6.7** **done** `b0ed5b9d4` | non-enterprise grid read-only panel reusing existing grid endpoints (careful: `task_profile`) | same | no |
+
+**Closeout 2026-12-02 (ticket `t-1796175536773089600`):** UIX-6.5..6.7 implemented in `b0ed5b9d4`; read-only; no write ops; no `enterprise`; `/grid/pricing` not polled without `task_profile`,`model_profile`,`unit_key`. Gates run on poolAI: fmt check; `cargo test --lib`; clippy `poolai-ui-core --all-targets`, `poolai --lib`; `cargo check --lib`. Full `test-ci` = CI.
 | **owner** | write-op parity for jobs/memory/rewards in UI; `enterprise` admin; `ai_ml`/`raft_rpc` wiring decision | owner | **yes** |
 
 ## 3. Out of scope

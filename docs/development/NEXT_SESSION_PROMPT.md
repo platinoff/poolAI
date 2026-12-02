@@ -1,6 +1,8 @@
 # Промпт наступної сесії (PoolAI)
 
-**Оновлено:** 2026-08-02 (band 127 **PH-S1909…S1918, 2026-08-17** ✅ · horizon band 128)
+**Оновлено:** 2026-12-02 (band 127 **PH-S1909…S1918, 2026-08-17** ✅ · horizon band 128)
+
+**UIX-6.5..6.7:** read-only `/ui/ops`, `/ui/instances`, `/ui/topology`, `/ui/grid`; no write ops; no `enterprise`; `/grid/pricing` needs `task_profile`,`model_profile`,`unit_key`. Plan `docs/development/POOLAI_UI_EXISTING_FEATURES_PLAN_2026-12-01.md`. Owner-gated: write-op parity, `enterprise`, `ai_ml`/`raft_rpc`.
 
 Maintenance mode (FM §5.15) · band 127 drained.
 

@@ -2,7 +2,11 @@
 
 > **Екосистемний канон (2026-11-17):** [`../../../GSV/docs/gsv/GSV_ECOSYSTEM_SYMBIOSIS.md`](../../../GSV/docs/gsv/GSV_ECOSYSTEM_SYMBIOSIS.md) — GSV «тато» (операційний план) · poolAI «мама» (FM/management план); повний стан усіх 17 дерев, дублі poolAI↔GSV, адаптований план розвантаження poolAI (P0–P4), протокол пошуку зламаних функцій/дублів. До P1-owner-go poolAI-trunk не рухати; лише вказівник тут.
 
-**Оновлено:** 2026-08-17 (GSV kit band 127 ✅ · vision canon `docs/vision/` · band 126 ✅ · FM §5.12 0 open · horizon band 128)
+**Оновлено:** 2026-12-02 (UIX-6.1..6.7 read-only `/ui/*` complete · UIX-6.5..6.7 `b0ed5b9d4` · GSV ticket `t-1796175536773089600`)
+
+**UIX-6 read-only UI (2026-12-01/02):** `/ui/jobs`, `/ui/memory`, `/ui/discovery`, `/ui/rewards`, `/ui/ops`, `/ui/instances`, `/ui/topology`, `/ui/grid`; no write ops; no `enterprise`; `/grid/pricing` not polled without `task_profile`,`model_profile`,`unit_key`. Plan `docs/development/POOLAI_UI_EXISTING_FEATURES_PLAN_2026-12-01.md`. Owner-gated remainder: write-op parity, `enterprise`, `ai_ml`/`raft_rpc`.
+
+**Оновлено (історичне):** 2026-08-17 (GSV kit band 127 ✅ · vision canon `docs/vision/` · band 126 ✅ · FM §5.12 0 open · horizon band 128)
 
 **GSV:** код і **shared VDT kit** — **`S:\rust\GSV`**. У PoolAI лишився вказівник [`GSV/README.md`](../../GSV/README.md), `.cursor/rules/gsv-kit-pointer.mdc`, і vision-канон [`docs/vision/`](../vision/README.md). Drain — відкрити `S:\rust\GSV` (або `gsv.code-workspace`) → `абракадабра` → AskQuestion.
 
