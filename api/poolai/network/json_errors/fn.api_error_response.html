@@ -2,7 +2,7 @@
     err: &amp;<a class="enum" href="../../core/error/enum.AppError.html" title="enum poolai::core::error::AppError">AppError</a>,
     ctx: <a class="enum" href="https://doc.rust-lang.org/1.100.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;<a class="struct" href="../../core/error/struct.ErrorContext.html" title="struct poolai::core::error::ErrorContext">ErrorContext</a>&gt;,
     status_override: <a class="enum" href="https://doc.rust-lang.org/1.100.1/core/option/enum.Option.html" title="enum core::option::Option">Option</a>&lt;StatusCode&gt;,
-) -&gt; (StatusCode, Json&lt;<a class="enum" href="https://docs.rs/serde_json/1.0.154/serde_json/value/enum.Value.html" title="enum serde_json::value::Value">Value</a>&gt;)</code></pre><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Build a consistent JSON error body for REST handlers.</p>
+) -&gt; (StatusCode, Json&lt;<a class="enum" href="https://docs.rs/serde_json/1.0.157/serde_json/value/enum.Value.html" title="enum serde_json::value::Value">Value</a>&gt;)</code></pre><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Build a consistent JSON error body for REST handlers.</p>
 <p>Shape: <code>{ "error": { "code", "message" }, "context"?: ... }</code>.
 Logs the full error (and optional context) for operations; use <code>status_override</code> to keep
 legacy status codes where <a href="../../core/error/enum.AppError.html" title="enum poolai::core::error::AppError"><code>AppError</code></a> variants are overloaded (e.g. not-found as <code>ModelError</code>).</p>
