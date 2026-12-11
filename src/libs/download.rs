@@ -297,9 +297,24 @@ async fn extract_zip(archive_path: &Path, destination: &Path) -> Result<(), AppE
                     archive_path_str, i, e
                 )))?;
 
-            let outpath = destination.join(file.name());
+            let entry_name = file.name().map_err(|e| AppError::ConfigError(format!(
+                "Failed to read zip entry name. Context: Cannot decode entry name from zip archive. \
+                Suggestion: Archive may be corrupted or use an unsupported encoding. \
+                Archive: '{}', Entry index: {}, Error: {}",
+                archive_path_str, i, e
+            )))?.into_owned();
 
-            if file.name().ends_with('/') {
+            let outpath = match file.enclosed_name() {
+                Some(path) => destination.join(path),
+                None => return Err(AppError::ConfigError(format!(
+                    "Unsafe zip entry path. Context: Entry path escapes the destination directory. \
+                    Suggestion: Inspect the archive before extracting untrusted content. \
+                    Archive: '{}', Entry: '{}'",
+                    archive_path_str, entry_name
+                ))),
+            };
+
+            if entry_name.ends_with('/') {
                 // Directory
                 std::fs::create_dir_all(&outpath).map_err(|e| {
                     AppError::ConfigError(format!(
@@ -336,7 +351,7 @@ async fn extract_zip(archive_path: &Path, destination: &Path) -> Result<(), AppE
                         "Failed to read zip entry. Context: Cannot read file contents from zip archive. \
                         Suggestion: Archive may be corrupted. Try re-downloading. \
                         Entry: '{}', Error: {}",
-                        file.name(), e
+                        entry_name, e
                     ))
                 })?;
 

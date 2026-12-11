@@ -93,7 +93,7 @@ rand = "0.9"
 parking_lot = "0.12"
 
 # LRU cache
-lru = "0.16"
+lru = "0.18"
 
 # Portable f32 SIMD for TurboQuant fast-path (`feature = "turboquant-simd"`)
 wide = { version = "0.7", optional = true }
@@ -110,16 +110,16 @@ flate2 = "1.0"
 tar = "0.4"
 # zip default features enable bzip2 + zstd, which require a C toolchain (gcc.exe) on windows-gnu.
 # Keep it minimal/pure-Rust for now.
-zip = { version = "7.0", default-features = false, features = ["deflate", "time"] }
+zip = { version = "9.0", default-features = false, features = ["deflate", "time"] }
 
 # Checksum verification
 sha2 = "0.10"
 hmac = "0.12"
 hex = "0.4"
-ed25519-dalek = { version = "2.1", default-features = false, features = ["std"] }
+ed25519-dalek = { version = "3.0", default-features = false, features = ["fast"] }
 
 # SQLite database for enterprise monitoring persistence
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 
 # Raft consensus (optional - enabled with feature "raft")
 # Use: cargo build --features raft
