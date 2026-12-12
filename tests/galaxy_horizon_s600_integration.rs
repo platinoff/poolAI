@@ -342,6 +342,12 @@ async fn horizon_s600_band_strict_locality_wallet_topology_ph_s609() {
     assert!(prefetch_raid_fetch_total() >= 1);
 
     // PH-S606: re-migrate prefetch on Migrating→Leased PATCH HTTP.
+    // UIX-8.2a: jobs writes require a bearer token.
+    let token = poolai::network::auth::generate_token(
+        "horizon-s606",
+        poolai::network::auth::UserRole::Admin,
+    )
+    .expect("token");
     let job_migrate = format!("ph-s606-{}", uuid::Uuid::new_v4());
     let (m_job_status, _) = request_json(
         &app,
@@ -374,7 +380,7 @@ async fn horizon_s600_band_strict_locality_wallet_topology_ph_s609() {
         "PATCH",
         &format!("/api/v1/jobs/{job_migrate}"),
         Some(json!({ "status": "migrating", "lease_epoch": m_epoch })),
-        None,
+        Some(&token),
     )
     .await;
     assert_eq!(to_migrating, StatusCode::OK);
@@ -384,7 +390,7 @@ async fn horizon_s600_band_strict_locality_wallet_topology_ph_s609() {
         "PATCH",
         &format!("/api/v1/jobs/{job_migrate}"),
         Some(json!({ "status": "leased", "lease_epoch": m_epoch })),
-        None,
+        Some(&token),
     )
     .await;
     assert_eq!(to_leased, StatusCode::OK);

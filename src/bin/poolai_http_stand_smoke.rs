@@ -425,27 +425,27 @@ async fn smoke_sso_store_wire(client: &Client, base: &str) -> Result<(), String>
     Ok(())
 }
 
-async fn smoke_sso_admin_bearer(client: &Client, base: &str) -> Result<String, String> {
+async fn smoke_admin_bearer(client: &Client, base: &str) -> Result<String, String> {
     let resp = client
         .post(api_url(base, "/api/v1/login"))
         .json(&json!({ "username": "admin", "password": "admin123" }))
         .send()
         .await
-        .map_err(|e| format!("sso login request: {e}"))?;
+        .map_err(|e| format!("admin login request: {e}"))?;
     if resp.status() != StatusCode::OK {
-        return Err(format!("sso login status {}", resp.status()));
+        return Err(format!("admin login status {}", resp.status()));
     }
     let body: Value = resp.json().await.map_err(|e| e.to_string())?;
     let token = body
         .get("token")
         .and_then(|t| t.as_str())
-        .ok_or_else(|| format!("sso login missing token: {body}"))?;
+        .ok_or_else(|| format!("admin login missing token: {body}"))?;
     Ok(format!("Bearer {token}"))
 }
 
 /// PH-S1291: live OAuth2 + SAML list → create → get → delete.
 async fn smoke_sso_oauth2_saml_crud(client: &Client, base: &str) -> Result<(), String> {
-    let auth = smoke_sso_admin_bearer(client, base).await?;
+    let auth = smoke_admin_bearer(client, base).await?;
     let oauth_name = smoke_id("stand-oauth");
     let saml_name = smoke_id("stand-saml");
 
@@ -3105,9 +3105,17 @@ async fn smoke_grid_pricing(client: &Client, base: &str) -> Result<(), String> {
     Ok(())
 }
 
-async fn create_unbound_job(client: &Client, base: &str, artifact: &str) -> Result<String, String> {
+/// Create a job via `POST /jobs`; returns `(job_id, admin bearer header value)`
+/// so the caller can authenticate follow-up write ops (UIX-8.2a).
+async fn create_unbound_job(
+    client: &Client,
+    base: &str,
+    artifact: &str,
+) -> Result<(String, String), String> {
+    let auth = smoke_admin_bearer(client, base).await?;
     let resp = client
         .post(api_url(base, "/api/v1/jobs"))
+        .header("authorization", &auth)
         .json(&json!({
             "kind": "inference",
             "priority": 5,
@@ -3121,16 +3129,19 @@ async fn create_unbound_job(client: &Client, base: &str, artifact: &str) -> Resu
         return Err(format!("create job status {}", resp.status()));
     }
     let body: Value = resp.json().await.map_err(|e| e.to_string())?;
-    body.get("id")
+    let id = body
+        .get("id")
         .and_then(|v| v.as_str())
         .map(str::to_string)
-        .ok_or_else(|| format!("create job missing id: {body}"))
+        .ok_or_else(|| format!("create job missing id: {body}"))?;
+    Ok((id, auth))
 }
 
 async fn smoke_jobs_lease_acquire(client: &Client, base: &str) -> Result<(), String> {
-    let id = create_unbound_job(client, base, "smoke-lease-acquire").await?;
+    let (id, auth) = create_unbound_job(client, base, "smoke-lease-acquire").await?;
     let acquire = client
         .post(api_url(base, &format!("/api/v1/jobs/{id}/lease")))
+        .header("authorization", &auth)
         .json(&json!({ "lease_owner": "stand-smoke-worker" }))
         .send()
         .await
@@ -3160,9 +3171,10 @@ async fn smoke_jobs_lease_acquire(client: &Client, base: &str) -> Result<(), Str
 }
 
 async fn smoke_jobs_lease_conflict(client: &Client, base: &str) -> Result<(), String> {
-    let id = create_unbound_job(client, base, "smoke-lease-conflict").await?;
+    let (id, auth) = create_unbound_job(client, base, "smoke-lease-conflict").await?;
     let first = client
         .post(api_url(base, &format!("/api/v1/jobs/{id}/lease")))
+        .header("authorization", &auth)
         .json(&json!({ "lease_owner": "stand-smoke-a" }))
         .send()
         .await
@@ -3172,6 +3184,7 @@ async fn smoke_jobs_lease_conflict(client: &Client, base: &str) -> Result<(), St
     }
     let second = client
         .post(api_url(base, &format!("/api/v1/jobs/{id}/lease")))
+        .header("authorization", &auth)
         .json(&json!({ "lease_owner": "stand-smoke-b" }))
         .send()
         .await
@@ -3187,9 +3200,10 @@ async fn smoke_jobs_lease_conflict(client: &Client, base: &str) -> Result<(), St
 }
 
 async fn smoke_jobs_lease_renew_extends(client: &Client, base: &str) -> Result<(), String> {
-    let id = create_unbound_job(client, base, "smoke-lease-renew").await?;
+    let (id, auth) = create_unbound_job(client, base, "smoke-lease-renew").await?;
     let acquired = client
         .post(api_url(base, &format!("/api/v1/jobs/{id}/lease")))
+        .header("authorization", &auth)
         .json(&json!({ "lease_owner": "stand-smoke-renew" }))
         .send()
         .await
@@ -3212,6 +3226,7 @@ async fn smoke_jobs_lease_renew_extends(client: &Client, base: &str) -> Result<(
         .to_string();
     let renew = client
         .post(api_url(base, &format!("/api/v1/jobs/{id}/lease/renew")))
+        .header("authorization", &auth)
         .json(&json!({ "lease_epoch": epoch }))
         .send()
         .await
@@ -3237,9 +3252,10 @@ async fn smoke_jobs_lease_renew_extends(client: &Client, base: &str) -> Result<(
 }
 
 async fn smoke_jobs_lease_renew_stale_epoch(client: &Client, base: &str) -> Result<(), String> {
-    let id = create_unbound_job(client, base, "smoke-lease-renew-reject").await?;
+    let (id, auth) = create_unbound_job(client, base, "smoke-lease-renew-reject").await?;
     let acquired = client
         .post(api_url(base, &format!("/api/v1/jobs/{id}/lease")))
+        .header("authorization", &auth)
         .json(&json!({ "lease_owner": "stand-smoke-cas" }))
         .send()
         .await
@@ -3257,6 +3273,7 @@ async fn smoke_jobs_lease_renew_stale_epoch(client: &Client, base: &str) -> Resu
     let stale_epoch = epoch.saturating_sub(1);
     let rejected = client
         .post(api_url(base, &format!("/api/v1/jobs/{id}/lease/renew")))
+        .header("authorization", &auth)
         .json(&json!({ "lease_epoch": stale_epoch }))
         .send()
         .await
@@ -3272,9 +3289,10 @@ async fn smoke_jobs_lease_renew_stale_epoch(client: &Client, base: &str) -> Resu
 }
 
 async fn smoke_jobs_lease_renew_no_acquire(client: &Client, base: &str) -> Result<(), String> {
-    let id = create_unbound_job(client, base, "smoke-renew-no-acquire").await?;
+    let (id, auth) = create_unbound_job(client, base, "smoke-renew-no-acquire").await?;
     let renew = client
         .post(api_url(base, &format!("/api/v1/jobs/{id}/lease/renew")))
+        .header("authorization", &auth)
         .json(&json!({ "lease_epoch": 1 }))
         .send()
         .await
@@ -3295,9 +3313,10 @@ async fn smoke_jobs_lease_renew_no_acquire(client: &Client, base: &str) -> Resul
 }
 
 async fn smoke_jobs_lease_renew_expired(client: &Client, base: &str) -> Result<(), String> {
-    let id = create_unbound_job(client, base, "smoke-lease-expired").await?;
+    let (id, auth) = create_unbound_job(client, base, "smoke-lease-expired").await?;
     let acquired = client
         .post(api_url(base, &format!("/api/v1/jobs/{id}/lease")))
+        .header("authorization", &auth)
         .json(&json!({ "lease_owner": "stand-smoke-expired" }))
         .send()
         .await
@@ -3315,6 +3334,7 @@ async fn smoke_jobs_lease_renew_expired(client: &Client, base: &str) -> Result<(
     tokio::time::sleep(Duration::from_millis(2600)).await;
     let expired = client
         .post(api_url(base, &format!("/api/v1/jobs/{id}/lease/renew")))
+        .header("authorization", &auth)
         .json(&json!({ "lease_epoch": epoch }))
         .send()
         .await
@@ -3354,9 +3374,10 @@ async fn smoke_jobs_store_backend(client: &Client, base: &str) -> Result<(), Str
 }
 
 async fn smoke_jobs_migrating(client: &Client, base: &str) -> Result<(), String> {
-    let id = create_unbound_job(client, base, "smoke-migrate").await?;
+    let (id, auth) = create_unbound_job(client, base, "smoke-migrate").await?;
     let _ = client
         .post(api_url(base, &format!("/api/v1/jobs/{id}/lease")))
+        .header("authorization", &auth)
         .json(&json!({ "lease_owner": "stand-smoke-migrate" }))
         .send()
         .await
@@ -3364,6 +3385,7 @@ async fn smoke_jobs_migrating(client: &Client, base: &str) -> Result<(), String>
     for status in ["migrating", "executing", "migrating"] {
         let patch = client
             .patch(api_url(base, &format!("/api/v1/jobs/{id}")))
+            .header("authorization", &auth)
             .json(&json!({ "status": status }))
             .send()
             .await
@@ -3524,7 +3546,7 @@ fn restart_stand(stand_root: &str) -> Result<(), String> {
 }
 
 async fn smoke_jobs_raid(client: &Client, base: &str, stand_root: &str) -> Result<(), String> {
-    let id = create_unbound_job(client, base, "smoke-raid-persist").await?;
+    let (id, _auth) = create_unbound_job(client, base, "smoke-raid-persist").await?;
     restart_stand(stand_root)?;
     wait_health(client, base, 45).await?;
     let get = client

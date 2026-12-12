@@ -2,7 +2,9 @@
 
 use axum::{
     extract::{Path, State},
+    handler::Handler,
     http::StatusCode,
+    middleware,
     routing::{get, post},
     Json, Router,
 };
@@ -16,6 +18,7 @@ use crate::job::{
     JobSpec, JobStatus, JobStore, PatchLeaseEpochError,
 };
 use crate::network::api::common::HttpAppError;
+use crate::network::auth::{auth_middleware, RequireWriteJobs};
 use crate::observability::lease_trace::{
     trace_lease_reject, LeaseOperation, LeaseOutcome, LeaseSource,
 };
@@ -102,12 +105,30 @@ fn store() -> &'static JobStore {
 }
 
 pub fn create_jobs_routes() -> Router<ApiContext> {
+    // UIX-8.2a: jobs write operations require a bearer token with
+    // `write:jobs` (operator) or `write:all` (admin); reads stay open.
+    let write_auth = middleware::from_fn(auth_middleware);
     Router::new()
-        .route("/jobs", get(list_jobs).post(create_job))
-        .route("/jobs/schedule", post(schedule_jobs))
-        .route("/jobs/{id}", get(get_job).patch(patch_job))
-        .route("/jobs/{id}/lease", post(acquire_job_lease))
-        .route("/jobs/{id}/lease/renew", post(renew_job_lease))
+        .route(
+            "/jobs",
+            get(list_jobs).post(create_job.layer(write_auth.clone())),
+        )
+        .route(
+            "/jobs/schedule",
+            post(schedule_jobs).layer(write_auth.clone()),
+        )
+        .route(
+            "/jobs/{id}",
+            get(get_job).patch(patch_job.layer(write_auth.clone())),
+        )
+        .route(
+            "/jobs/{id}/lease",
+            post(acquire_job_lease).layer(write_auth.clone()),
+        )
+        .route(
+            "/jobs/{id}/lease/renew",
+            post(renew_job_lease).layer(write_auth),
+        )
 }
 
 async fn list_jobs(State(_ctx): State<ApiContext>) -> Result<Json<JobsListResponse>, HttpAppError> {
@@ -133,6 +154,7 @@ async fn list_jobs(State(_ctx): State<ApiContext>) -> Result<Json<JobsListRespon
 }
 
 async fn create_job(
+    _auth: RequireWriteJobs,
     State(ctx): State<ApiContext>,
     Json(body): Json<CreateJobRequest>,
 ) -> Result<(StatusCode, Json<JobSummary>), HttpAppError> {
@@ -180,6 +202,7 @@ async fn create_job(
 }
 
 async fn schedule_jobs(
+    _auth: RequireWriteJobs,
     State(ctx): State<ApiContext>,
 ) -> Result<Json<ScheduleJobsResponse>, HttpAppError> {
     let outcome = schedule_from_context(&ctx, store()).await?;
@@ -202,6 +225,7 @@ async fn get_job(
 }
 
 async fn acquire_job_lease(
+    _auth: RequireWriteJobs,
     State(_ctx): State<ApiContext>,
     Path(id): Path<String>,
     Json(body): Json<AcquireJobLeaseRequest>,
@@ -221,6 +245,7 @@ async fn acquire_job_lease(
 }
 
 async fn renew_job_lease(
+    _auth: RequireWriteJobs,
     State(_ctx): State<ApiContext>,
     Path(id): Path<String>,
     Json(body): Json<RenewJobLeaseRequest>,
@@ -248,6 +273,7 @@ async fn renew_job_lease(
 }
 
 async fn patch_job(
+    _auth: RequireWriteJobs,
     State(_ctx): State<ApiContext>,
     Path(id): Path<String>,
     Json(body): Json<PatchJobRequest>,

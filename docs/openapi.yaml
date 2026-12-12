@@ -414,6 +414,8 @@ paths:
       summary: Submit a job
       description: Creates job as `submitted` and persists via `JobStore` (`JobStoreBackend`). Scheduler promotes to `scheduled` and binds pool worker / running VM when available (FM-034).
       operationId: createJob
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -427,6 +429,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/JobSummary'
+        '401':
+          description: Unauthorized (missing or invalid bearer token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (requires `write:jobs` or `write:all`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal error
           content:
@@ -441,6 +455,8 @@ paths:
       summary: Run scheduler tick
       description: Promotes all `submitted` jobs to `scheduled` (priority descending), binds pool workers / running VMs (FM-034), persists store updates (`JobStoreBackend`). Idempotent for already scheduled rows.
       operationId: scheduleJobs
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: Scheduler tick result
@@ -448,6 +464,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ScheduleJobsResponse'
+        '401':
+          description: Unauthorized (missing or invalid bearer token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (requires `write:jobs` or `write:all`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal error
           content:
@@ -487,6 +515,8 @@ paths:
       summary: Update job status
       description: Lifecycle transition per JOB_LAYER_CONCEPT §2.2 (forward path + `failed` from non-terminal states). Persists via `JobStore` (`JobStoreBackend`).
       operationId: patchJob
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -518,6 +548,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized (missing or invalid bearer token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (requires `write:jobs` or `write:all`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal error
           content:
@@ -535,6 +577,8 @@ paths:
         and `lease_expires_at` from `POOLAI_JOB_LEASE_TTL_SECS` (`JobLeaseConfig`). Scheduler tick
         also acquires when binding `worker_id`/`vm_id` without an active lease.
       operationId: acquireJobLease
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -591,6 +635,18 @@ paths:
                 error:
                   code: lease_already_active
                   message: active lease already held for job 'job-lease-example' (Galaxy §4.3.1)
+        '401':
+          description: Unauthorized (missing or invalid bearer token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (requires `write:jobs` or `write:all`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal error
           content:
@@ -607,6 +663,8 @@ paths:
         Galaxy §4.3.1 lease renew (PH-S99). Extends `lease_expires_at` when `lease_epoch` matches
         and lease is still active; uses `POOLAI_JOB_LEASE_TTL_SECS` (`JobLeaseConfig`).
       operationId: renewJobLease
+      security:
+        - bearerAuth: []
       parameters:
         - name: id
           in: path
@@ -672,6 +730,18 @@ paths:
                     error:
                       code: lease_expired
                       message: lease expired for job 'job-lease-example' (Galaxy §4.3.1)
+        '401':
+          description: Unauthorized (missing or invalid bearer token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (requires `write:jobs` or `write:all`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Internal error
           content:

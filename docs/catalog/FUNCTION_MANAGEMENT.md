@@ -2,6 +2,8 @@
 
 **Оновлено:** 2026-12-02 (UIX-6.1..6.7 read-only `/ui/*` complete · UIX-6.5..6.7 `b0ed5b9d4` · GSV ticket `t-1796175536773089600`; historical band 106 Ratio96 loc-audit PH-S1699…S1708 ✅)
 
+**UIX-8.2a (2026-12-12):** jobs write API auth — `RequireWriteJobs` extractor (`write:jobs` operator / `write:all` admin) на `POST /jobs`, `PATCH /jobs/{id}`, `POST /jobs/schedule`, `POST /jobs/{id}/lease[/renew]`; OpenAPI `bearerAuth` + 401/403; worker `POOLAI_WORKER_TOKEN`. UIX-8.2b (UI) лишається. No `:8091`.
+
 **UIX-6.5..6.7:** read-only `/ui/ops`, `/ui/instances`, `/ui/topology`, `/ui/grid`; no write ops; no `enterprise`; `/grid/pricing` needs `task_profile`,`model_profile`,`unit_key`. Owner-gated remainder: write-op parity, `enterprise`, `ai_ml`/`raft_rpc`.
 
 **Symbiosis P3-eco 2026-11-17 (evidence, `t-1794880501219432800`, corr. 2026-11-18):** екосистемна верифікація пройшла — GSV stand-smoke проти живого `:9999`: локальний запуск 85/86 (один Telegram 429 `retry after 5`), повторний прогін після паузи — exit=0; **кількість кейсів 86/86** (правка 2026-11-18: бінарна сітка CARDS=45 + core/vision/SVG 41 = 86 кейсів; у вихідній записці стояло помилкове 87/87); `cargo xtask products --state` + `--wiring` — усі дерева чисті, wiring `ok` усі; GSV hub впав 6× за сесію (RAM 750–810 MB) і щоразу піднімали `--host 0.0.0.0 --allow-lan` + watchdog; blk.2/3/4 shared-expert 35B-A3B розселено на 3 піри (g-128..g-136, 36/36 `done`, `max_err_model ≤ 2.5e-6`; артефакти → [`../../../GSV/target/live/stand_smoke_2026-11-17*.json`](../../../GSV/target/live/) у GSV).

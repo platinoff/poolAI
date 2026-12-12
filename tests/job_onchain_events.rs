@@ -35,9 +35,16 @@ async fn patch_to_rewarded_appends_job_completed_ndjson() {
     assert!(events_dir_from_env().is_some());
 
     let app = jobs_app();
+    // UIX-8.2a: jobs writes require a bearer token.
+    let token = poolai::network::auth::generate_token(
+        "onchain-events",
+        poolai::network::auth::UserRole::Admin,
+    )
+    .expect("token");
     let create = Request::builder()
         .method("POST")
         .uri("/api/v1/jobs")
+        .header("authorization", format!("Bearer {token}"))
         .header("content-type", "application/json")
         .body(Body::from(
             serde_json::to_string(&json!({ "kind": "inference" })).unwrap(),
@@ -57,6 +64,7 @@ async fn patch_to_rewarded_appends_job_completed_ndjson() {
         let patch = Request::builder()
             .method("PATCH")
             .uri(format!("/api/v1/jobs/{id}"))
+            .header("authorization", format!("Bearer {token}"))
             .header("content-type", "application/json")
             .body(Body::from(
                 serde_json::to_string(&json!({ "status": status })).unwrap(),

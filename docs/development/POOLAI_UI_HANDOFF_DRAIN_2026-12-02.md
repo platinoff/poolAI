@@ -38,7 +38,7 @@
 |---|---|---|
 | `t-1796180766533119100` **UIX-8.1** | `enterprise`, no-404, role-aware baseline; no-404 slice done `f4678fbc3` | `cargo fmt`, `clippy/check --features enterprise`, `cargo test --features enterprise`, OpenAPI |
 | `t-1796180766698479600` **UIX-8.2** | original `/ui/jobs` wording **re-scoped** | no-op; use `t-1796215258651776700` + `t-1796215258787396400` |
-| `t-1796215258651776700` **UIX-8.2a** | jobs write API `auth_middleware` + `write:jobs`/`write:all` | contracts, OpenAPI, no `:8091` |
+| `t-1796215258651776700` **UIX-8.2a** | jobs write API `auth_middleware` + `write:jobs`/`write:all` — **done slice** (`RequireWriteJobs` extractor, OpenAPI security + 401/403, worker `POOLAI_WORKER_TOKEN`) | contracts, OpenAPI, no `:8091` |
 | `t-1796215258787396400` **UIX-8.2b** | `/ui/admin/jobs` write-op parity, not `/ui/jobs` | `enterprise`, auth/role-aware UI, UI tests |
 | `t-1796180766855139800` **UIX-8.3** | memory `POST /api/v1/memory/shards`, no invented APIs | contracts, UI tests |
 | `t-1796180767033906600` **UIX-8.4** | rewards write API first, then UI; not GET-only | API + UI contracts, OpenAPI |
@@ -51,4 +51,4 @@
 
 ## Next session
 
-Open GSV `docs/gsv/reports/POOLAI_UI_FULL_HANDOFF_2026-12-02.md` + this file; run S0; `git fetch`; read poolAI HANDOFF/NEXT/FM; `poolai-vision-sync --check`. Claim one unblocked poolAI UI ticket per GSV. Recommended **UIX-8.2a** first. Do not start `:8091`, `enterprise` silently, full local `test-ci`, owner-gated rows, `git add -A`, token rotate, no-verify, mid-drain push.
+Open GSV `docs/gsv/reports/POOLAI_UI_FULL_HANDOFF_2026-12-02.md` + this file; run S0; `git fetch`; read poolAI HANDOFF/NEXT/FM; `poolai-vision-sync --check`. Claim one unblocked poolAI UI ticket per GSV. **UIX-8.2a is done** (jobs write auth); recommended next **UIX-8.2b**. Do not start `:8091`, `enterprise` silently, full local `test-ci`, owner-gated rows, `git add -A`, token rotate, no-verify, mid-drain push.

@@ -66,6 +66,7 @@ impl UserRole {
                 "read:all".to_string(),
                 "write:workers".to_string(),
                 "write:models".to_string(),
+                "write:jobs".to_string(),
                 "read:metrics".to_string(),
             ],
             UserRole::Viewer => vec![

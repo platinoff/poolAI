@@ -32,6 +32,8 @@ struct Args {
     channel: String,
     telegram_id: Option<String>,
     cache_dir: Option<PathBuf>,
+    /// Optional bearer token for protected coordinator write APIs (UIX-8.2a).
+    worker_token: Option<String>,
 }
 
 #[derive(Clone)]
@@ -99,6 +101,9 @@ fn parse_args() -> Args {
     let mut channel =
         std::env::var("POOLAI_WORKER_CHANNEL").unwrap_or_else(|_| "telegram".to_string());
     let mut telegram_id = std::env::var("POOLAI_TELEGRAM_ID").ok();
+    let mut worker_token = std::env::var("POOLAI_WORKER_TOKEN")
+        .ok()
+        .filter(|t| !t.trim().is_empty());
 
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
@@ -129,6 +134,7 @@ fn parse_args() -> Args {
             }
             "--channel" => channel = it.next().unwrap_or(channel),
             "--telegram-id" => telegram_id = it.next(),
+            "--token" => worker_token = it.next(),
             other if other.starts_with('-') => warn!("Ignoring unknown argument: {}", other),
             _ => {}
         }
@@ -149,6 +155,7 @@ fn parse_args() -> Args {
         channel,
         telegram_id,
         cache_dir: resolve_cache_dir(),
+        worker_token,
     }
 }
 
@@ -411,9 +418,13 @@ async fn renew_job_lease(
         "{}/api/v1/jobs/{}/lease/renew",
         args.coordinator_url, job_id
     );
-    let response = client
+    let mut request = client
         .post(&url)
-        .json(&serde_json::json!({ "lease_epoch": lease_epoch }))
+        .json(&serde_json::json!({ "lease_epoch": lease_epoch }));
+    if let Some(token) = &args.worker_token {
+        request = request.bearer_auth(token);
+    }
+    let response = request
         .send()
         .await
         .map_err(|e| format!("lease renew failed for job '{job_id}': {e}"))?;
@@ -751,6 +762,7 @@ mod tests {
             channel: "telegram".into(),
             telegram_id: None,
             cache_dir: None,
+            worker_token: None,
         }
     }
 
@@ -817,6 +829,54 @@ mod tests {
             .expect("captured request");
         assert_eq!(got.0, "job-lease-1");
         assert_eq!(got.1.get("lease_epoch").and_then(|v| v.as_u64()), Some(11));
+
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn renew_job_lease_sends_bearer_when_token_set() {
+        let captured: Arc<Mutex<Option<Option<String>>>> = Arc::new(Mutex::new(None));
+        let captured_route = captured.clone();
+        let app = Router::new().route(
+            "/api/v1/jobs/{id}/lease/renew",
+            post(
+                move |headers: axum::http::HeaderMap, Json(_body): Json<Value>| {
+                    let captured_route = captured_route.clone();
+                    async move {
+                        *captured_route.lock().expect("lock") = Some(
+                            headers
+                                .get(axum::http::header::AUTHORIZATION)
+                                .and_then(|v| v.to_str().ok())
+                                .map(str::to_string),
+                        );
+                        (StatusCode::OK, Json(serde_json::json!({ "ok": true })))
+                    }
+                },
+            ),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let addr = listener.local_addr().expect("local addr");
+        let server = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let client = http_client().expect("client");
+        let mut args = test_args(format!("http://{}", addr));
+        args.worker_token = Some("worker-token".into());
+        renew_job_lease(&client, &args, "job-lease-2", 3)
+            .await
+            .expect("renew ok");
+
+        for _ in 0..20 {
+            if captured.lock().expect("lock").is_some() {
+                break;
+            }
+            sleep(Duration::from_millis(20)).await;
+        }
+        let got = captured.lock().expect("lock").clone().flatten();
+        assert_eq!(got.as_deref(), Some("Bearer worker-token"));
 
         server.abort();
     }

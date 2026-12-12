@@ -55,7 +55,16 @@ async fn request_json(
     uri: &str,
     body: Option<Value>,
 ) -> (StatusCode, Value) {
-    let builder = Request::builder().method(method).uri(uri);
+    // UIX-8.2a: jobs writes require a bearer token; reads ignore it.
+    let token = poolai::network::auth::generate_token(
+        "horizon-s610",
+        poolai::network::auth::UserRole::Admin,
+    )
+    .expect("token");
+    let builder = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("authorization", format!("Bearer {token}"));
     let req = if let Some(json_body) = body {
         builder
             .header("content-type", "application/json")
