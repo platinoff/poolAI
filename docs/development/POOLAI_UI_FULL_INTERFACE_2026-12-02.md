@@ -36,7 +36,7 @@ Full poolAI interface = non-enterprise read-only **plus** owner-gated completene
 | 4 | **UIX-8.4 rewards write parity** | implement + test poolAI rewards write API first, then UI; **not** claim write parity on GET-only API | API + UI contracts; `poolai-openapi-gap-audit` |
 | 5 | **UIX-8.5 ai_ml** | `enterprise+ml`, `/api/enterprise/ai-ml`, UI disabled/live honestly. **Done slice:** `/ui/admin/ai-ml` renders a live view (status/optimization/automl/federated + pipeline list) only when `ml` is compiled in; otherwise an explicit disabled page that calls nothing. Nav link always present (no 404). | `cargo test --features enterprise,ml`, contracts, OpenAPI |
 | 6 | **UIX-8.6 raft_rpc** | `raft`, actual `Arc<RaidRaftNode>`, server merge; no `:8091`; not `pub mod` claim | `cargo test-raft-ci`, contracts, no mid-drain |
-| 7 | **UIX-8.7 role-aware nav + i18n/a11y** | no dead links, no fake write ops, no raw JSON, empty/error/loading | UI + i18n + a11y tests |
+| 7 | **UIX-8.7 role-aware nav + i18n/a11y** | no dead links, no fake write ops, no raw JSON, empty/error/loading. **Done slice:** role-aware plain nav (Admin link hidden for non-Admins via `data-admin-nav`), EN/UK i18n patch for the memory register form + AI/ML admin page, `aria-live`/loading/error states, dead-link nav gate, write guards on both write pages. | UI + i18n + a11y tests |
 | 8 | **UIX-8.8 full gate** | `cargo fmt`, `clippy`, `check`, `cargo test --lib --test-threads=1`, `cargo test-ci` CI, `poolai-openapi-gap-audit`, `poolai-vision-sync --check`, UX-3 CI | CI + local targeted; no claim without evidence |
 
 ## 4. Stop rule

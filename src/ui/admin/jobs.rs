@@ -219,9 +219,9 @@ pub async fn admin_jobs() -> Html<String> {
                 <td>${escapeHtml(formatLeaseCell(j.lease_expires_at))}</td>
                 <td>
                   ${canWriteJobs() ? `
-                    <button type="button" class="btn" data-job-lease="${escapeHtml(String(id))}">${escapeHtml(T('admin.jobs.write.leaseBtn', 'Lease'))}</button>
-                    <button type="button" class="btn" data-job-renew="${escapeHtml(String(id))}" data-epoch="${j.lease_epoch === null || j.lease_epoch === undefined ? '' : escapeHtml(String(j.lease_epoch))}">${escapeHtml(T('admin.jobs.write.renewBtn', 'Renew'))}</button>
-                    <button type="button" class="btn" data-job-patch="${escapeHtml(String(id))}" data-epoch="${j.lease_epoch === null || j.lease_epoch === undefined ? '' : escapeHtml(String(j.lease_epoch))}">${escapeHtml(T('admin.jobs.write.patchBtn', 'Patch'))}</button>
+                    <button type="button" class="btn" data-job-lease="${escapeHtml(String(id))}" aria-label="${escapeHtml(T('admin.jobs.write.leaseBtn', 'Lease'))} ${escapeHtml(String(id))}">${escapeHtml(T('admin.jobs.write.leaseBtn', 'Lease'))}</button>
+                    <button type="button" class="btn" data-job-renew="${escapeHtml(String(id))}" data-epoch="${j.lease_epoch === null || j.lease_epoch === undefined ? '' : escapeHtml(String(j.lease_epoch))}" aria-label="${escapeHtml(T('admin.jobs.write.renewBtn', 'Renew'))} ${escapeHtml(String(id))}">${escapeHtml(T('admin.jobs.write.renewBtn', 'Renew'))}</button>
+                    <button type="button" class="btn" data-job-patch="${escapeHtml(String(id))}" data-epoch="${j.lease_epoch === null || j.lease_epoch === undefined ? '' : escapeHtml(String(j.lease_epoch))}" aria-label="${escapeHtml(T('admin.jobs.write.patchBtn', 'Patch'))} ${escapeHtml(String(id))}">${escapeHtml(T('admin.jobs.write.patchBtn', 'Patch'))}</button>
                   ` : '<span class="muted">—</span>'}
                 </td>
               </tr>`;
@@ -393,7 +393,7 @@ pub async fn admin_jobs() -> Html<String> {
           </p>
           <details class="admin-section" id="jobs-write" open>
             <summary data-i18n="admin.jobs.write.title">Write actions</summary>
-            <p class="muted admin-hint" id="jobs-write-hint"></p>
+            <p class="muted admin-hint" id="jobs-write-hint" role="status" aria-live="polite"></p>
             <form id="job-create-form" onsubmit="createJob(event)">
               <div class="form-group">
                 <label for="job-create-kind" data-i18n="admin.jobs.write.kind">Kind</label>

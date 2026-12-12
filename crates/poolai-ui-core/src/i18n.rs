@@ -3098,6 +3098,101 @@ pub const DASH_SHELL_UK: &[I18nRow<'_>] = &[
     ("dash.search.resultsWithCount", "Результати пошуку: {status}"),
 ];
 
+/// Memory register form + AI/ML admin page (UIX-8.3/8.5/8.7).
+pub const MEMORY_AI_ML_EN: &[I18nRow<'_>] = &[
+    ("memory.register.title", "Register shard"),
+    ("memory.register.hint", "Registers a shard via POST /api/v1/memory/shards."),
+    ("memory.register.artifact", "artifact_id"),
+    ("memory.register.version", "version"),
+    ("memory.register.shardId", "shard_id (optional)"),
+    ("memory.register.raidName", "raid_logical_name (optional)"),
+    ("memory.register.seedHints", "seed_hints (comma separated)"),
+    ("memory.register.submit", "Register shard"),
+    ("memory.register.ok", "Shard registered: "),
+    ("memory.register.err", "Error registering shard: "),
+    ("memory.register.allowed", "Signed in: shard registration allowed."),
+    (
+        "memory.register.readonly",
+        "Read-only: sign in as operator or admin to register shards.",
+    ),
+    ("admin.aiMl.title", "AI / ML"),
+    ("admin.aiMl.refresh", "Refresh"),
+    (
+        "admin.aiMl.liveHint",
+        "Live from /api/enterprise/ai-ml (enterprise + ml build).",
+    ),
+    (
+        "admin.aiMl.disabled",
+        "This build does not include the ml feature, so the AI/ML API is not mounted. Nothing is shown as live.",
+    ),
+    (
+        "admin.aiMl.disabledHint",
+        "Rebuild with --features enterprise,ml to enable it.",
+    ),
+    ("admin.aiMl.status", "Status"),
+    ("admin.aiMl.optimization", "Optimization"),
+    ("admin.aiMl.automl", "AutoML"),
+    ("admin.aiMl.federated", "Federated"),
+    ("admin.aiMl.pipelines", "Pipelines"),
+    ("admin.aiMl.noPipelines", "No ML pipelines yet."),
+    ("admin.aiMl.loading", "Loading…"),
+    ("admin.aiMl.errLoad", "AI/ML load error: "),
+    ("admin.aiMl.role", "Role"),
+    ("admin.writeNav.locked", "Read-only for your role"),
+];
+
+/// Ukrainian mirror of [`MEMORY_AI_ML_EN`] (same keys, same order).
+pub const MEMORY_AI_ML_UK: &[I18nRow<'_>] = &[
+    ("memory.register.title", "Зареєструвати шард"),
+    (
+        "memory.register.hint",
+        "Реєструє шард через POST /api/v1/memory/shards.",
+    ),
+    ("memory.register.artifact", "artifact_id"),
+    ("memory.register.version", "version"),
+    ("memory.register.shardId", "shard_id (необов\u{02BC}язково)"),
+    (
+        "memory.register.raidName",
+        "raid_logical_name (необов\u{02BC}язково)",
+    ),
+    ("memory.register.seedHints", "seed_hints (через кому)"),
+    ("memory.register.submit", "Зареєструвати шард"),
+    ("memory.register.ok", "Шард зареєстровано: "),
+    ("memory.register.err", "Помилка реєстрації шарда: "),
+    (
+        "memory.register.allowed",
+        "Ви увійшли: реєстрація шардів дозволена.",
+    ),
+    (
+        "memory.register.readonly",
+        "Лише читання: увійдіть як operator або admin, щоб реєструвати шарди.",
+    ),
+    ("admin.aiMl.title", "AI / ML"),
+    ("admin.aiMl.refresh", "Оновити"),
+    (
+        "admin.aiMl.liveHint",
+        "Живі дані з /api/enterprise/ai-ml (збірка enterprise + ml).",
+    ),
+    (
+        "admin.aiMl.disabled",
+        "У цій збірці немає фічі ml, тому AI/ML API не змонтовано. Нічого не показано як live.",
+    ),
+    (
+        "admin.aiMl.disabledHint",
+        "Перезберіть з --features enterprise,ml, щоб увімкнути.",
+    ),
+    ("admin.aiMl.status", "Статус"),
+    ("admin.aiMl.optimization", "Оптимізація"),
+    ("admin.aiMl.automl", "AutoML"),
+    ("admin.aiMl.federated", "Федеративне навчання"),
+    ("admin.aiMl.pipelines", "Пайплайни"),
+    ("admin.aiMl.noPipelines", "ML-пайплайнів ще немає."),
+    ("admin.aiMl.loading", "Завантаження…"),
+    ("admin.aiMl.errLoad", "Помилка завантаження AI/ML: "),
+    ("admin.aiMl.role", "Роль"),
+    ("admin.writeNav.locked", "Лише читання для вашої ролі"),
+];
+
 fn rows_to_map(rows: &[I18nRow<'_>]) -> BTreeMap<String, String> {
     rows.iter()
         .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
@@ -3682,6 +3777,25 @@ pub fn raid_panel_patch_script() -> String {
     )
 }
 
+/// Memory register form + AI/ML admin page patch (UIX-8.7), EN/UK.
+pub fn memory_ai_ml_patch() -> BTreeMap<String, BTreeMap<String, String>> {
+    let mut root = BTreeMap::new();
+    root.insert("en".into(), rows_to_map(MEMORY_AI_ML_EN));
+    root.insert("uk".into(), rows_to_map(MEMORY_AI_ML_UK));
+    root
+}
+
+pub fn memory_ai_ml_patch_json() -> String {
+    serde_json::to_string(&memory_ai_ml_patch()).expect("memory ai_ml i18n patch serializes")
+}
+
+pub fn memory_ai_ml_patch_script() -> String {
+    format!(
+        "window.__poolaiMemoryAiMlI18nRust={};",
+        memory_ai_ml_patch_json()
+    )
+}
+
 /// `{"en":{...},"uk":{...}}` patch for auth + dashboard + admin nav/chrome shell keys (PH-S162, PH-S242, PH-S243).
 pub fn auth_dash_shell_patch() -> BTreeMap<String, BTreeMap<String, String>> {
     let mut en = BTreeMap::new();
@@ -4249,6 +4363,16 @@ mod tests {
     #[test]
     fn raid_panel_patch_has_matching_en_uk_key_counts_ph_s265() {
         assert_eq!(RAID_PANEL_EN.len(), RAID_PANEL_UK.len());
+    }
+
+    #[test]
+    fn memory_ai_ml_patch_has_matching_en_uk_keys_uix_8_7() {
+        assert_eq!(MEMORY_AI_ML_EN.len(), MEMORY_AI_ML_UK.len());
+        let en: Vec<&str> = MEMORY_AI_ML_EN.iter().map(|(k, _)| *k).collect();
+        let uk: Vec<&str> = MEMORY_AI_ML_UK.iter().map(|(k, _)| *k).collect();
+        assert_eq!(en, uk);
+        let script = memory_ai_ml_patch_script();
+        assert!(script.starts_with("window.__poolaiMemoryAiMlI18nRust="));
     }
 
     #[test]

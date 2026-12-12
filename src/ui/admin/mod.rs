@@ -1700,6 +1700,50 @@ mod a11y_tests {
         assert!(body.contains("role=\"main\""));
     }
 
+    /// UIX-8.7: every sidebar link must have a route (no dead links).
+    #[tokio::test]
+    async fn admin_nav_links_have_routes_no_dead_links() {
+        use crate::core::state::ApiContext;
+        use axum::body::Body;
+        use axum::http::{Request, StatusCode};
+        use tower::ServiceExt;
+
+        let app = crate::ui::admin::create_admin_routes().with_state(ApiContext::default());
+        // Keep in sync with the sidebar in `admin_layout_with_module_script`.
+        let nav = [
+            "/admin",
+            "/admin/tenants",
+            "/admin/security",
+            "/admin/audit",
+            "/admin/monitoring",
+            "/admin/ai-ml",
+            "/admin/vm",
+            "/admin/workers",
+            "/admin/jobs",
+            "/admin/grid-pricing",
+            "/admin/grid-verification",
+            "/admin/telegram-seats",
+            "/admin/network-profiles",
+            "/admin/seed-inventory",
+            "/admin/security-advisories",
+            "/admin/updates-compat",
+            "/admin/libs",
+            "/admin/raid",
+            "/admin/instances",
+            "/admin/topology",
+            "/admin/users",
+            "/admin/config",
+        ];
+        for uri in nav {
+            let res = app
+                .clone()
+                .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::OK, "{uri} must not 404");
+        }
+    }
+
     #[tokio::test]
     async fn users_modals_closed_aria_state() {
         let html = admin_users().await.0;

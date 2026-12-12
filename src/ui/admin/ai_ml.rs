@@ -20,40 +20,47 @@ pub async fn admin_ai_ml() -> Html<String> {
     } else {
         (DISABLED_BODY, "")
     };
-    admin_layout_with_module_script("admin.page.aiMl", "AI / ML", body, "", script, "")
+    admin_layout_with_module_script(
+        "admin.page.aiMl",
+        "AI / ML",
+        body,
+        "",
+        script,
+        &poolai_ui_core::i18n::memory_ai_ml_patch_script(),
+    )
 }
 
 const DISABLED_BODY: &str = r#"
 <div class="admin-section" id="ai-ml-disabled">
-  <h2>AI / ML</h2>
-  <p class="admin-hint">
-    This build does not include the <code>ml</code> feature, so the AI/ML API
-    (<code>/api/enterprise/ai-ml</code>) is not mounted. Nothing is shown as live.
+  <h2 data-i18n="admin.aiMl.title">AI / ML</h2>
+  <p class="admin-hint" data-i18n="admin.aiMl.disabled">
+    This build does not include the ml feature, so the AI/ML API is not mounted. Nothing is shown as live.
   </p>
-  <p class="muted">Rebuild with <code>--features enterprise,ml</code> to enable it.</p>
+  <p class="muted" data-i18n="admin.aiMl.disabledHint">Rebuild with --features enterprise,ml to enable it.</p>
 </div>
 "#;
 
 const LIVE_BODY: &str = r#"
 <div class="admin-section" id="ai-ml-live">
   <div class="admin-header">
-    <h2>AI / ML</h2>
+    <h2 data-i18n="admin.aiMl.title">AI / ML</h2>
     <div class="admin-header-actions">
-      <button type="button" class="btn" onclick="loadAiMl()">Refresh</button>
+      <button type="button" class="btn" onclick="loadAiMl()" data-i18n="admin.aiMl.refresh">Refresh</button>
     </div>
   </div>
-  <p class="admin-hint">
-    Live from <code>/api/enterprise/ai-ml</code> (build has <code>enterprise</code> + <code>ml</code>).
+  <p class="admin-hint" data-i18n="admin.aiMl.liveHint">
+    Live from /api/enterprise/ai-ml (enterprise + ml build).
   </p>
-  <h3>Status</h3><div id="ai-ml-status"></div>
-  <h3>Optimization</h3><div id="ai-ml-optimization"></div>
-  <h3>AutoML</h3><div id="ai-ml-automl"></div>
-  <h3>Federated</h3><div id="ai-ml-federated"></div>
-  <h3>Pipelines</h3><div id="ai-ml-pipelines"></div>
+  <h3 data-i18n="admin.aiMl.status">Status</h3><div id="ai-ml-status" aria-live="polite"></div>
+  <h3 data-i18n="admin.aiMl.optimization">Optimization</h3><div id="ai-ml-optimization" aria-live="polite"></div>
+  <h3 data-i18n="admin.aiMl.automl">AutoML</h3><div id="ai-ml-automl" aria-live="polite"></div>
+  <h3 data-i18n="admin.aiMl.federated">Federated</h3><div id="ai-ml-federated" aria-live="polite"></div>
+  <h3 data-i18n="admin.aiMl.pipelines">Pipelines</h3><div id="ai-ml-pipelines" aria-live="polite"></div>
 </div>
 "#;
 
 const LIVE_SCRIPT: &str = r#"
+function T(k, fb) { return typeof poolaiT === 'function' ? poolaiT(k, fb) : fb; }
 function aiMlKv(id, value) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -85,19 +92,23 @@ function aiMlPipelines(list) {
   }).join('');
   el.innerHTML = rows
     ? '<div class="admin-table-container"><table class="admin-table"><thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Created</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
-    : '<p class="muted">No ML pipelines yet.</p>';
+    : '<p class="muted">' + escapeHtml(T('admin.aiMl.noPipelines', 'No ML pipelines yet.')) + '</p>';
+}
+async function aiMlSection(id, url, render) {
+  adminShowLoading(id, T('admin.aiMl.loading', 'Loading…'));
+  try {
+    render(id, await fetchJson(url));
+  } catch (e) {
+    adminShowInlineError(id, e);
+    showNotification(T('admin.aiMl.errLoad', 'AI/ML load error: ') + (e && e.message ? e.message : e), 'error');
+  }
 }
 async function loadAiMl() {
-  try { aiMlKv('ai-ml-status', await fetchJson('/api/enterprise/ai-ml/status')); }
-  catch (e) { adminShowInlineError('ai-ml-status', e); }
-  try { aiMlKv('ai-ml-optimization', await fetchJson('/api/enterprise/ai-ml/optimization')); }
-  catch (e) { adminShowInlineError('ai-ml-optimization', e); }
-  try { aiMlKv('ai-ml-automl', await fetchJson('/api/enterprise/ai-ml/automl')); }
-  catch (e) { adminShowInlineError('ai-ml-automl', e); }
-  try { aiMlKv('ai-ml-federated', await fetchJson('/api/enterprise/ai-ml/federated')); }
-  catch (e) { adminShowInlineError('ai-ml-federated', e); }
-  try { aiMlPipelines(await fetchJson('/api/enterprise/ai-ml/pipeline')); }
-  catch (e) { adminShowInlineError('ai-ml-pipelines', e); }
+  await aiMlSection('ai-ml-status', '/api/enterprise/ai-ml/status', aiMlKv);
+  await aiMlSection('ai-ml-optimization', '/api/enterprise/ai-ml/optimization', aiMlKv);
+  await aiMlSection('ai-ml-automl', '/api/enterprise/ai-ml/automl', aiMlKv);
+  await aiMlSection('ai-ml-federated', '/api/enterprise/ai-ml/federated', aiMlKv);
+  await aiMlSection('ai-ml-pipelines', '/api/enterprise/ai-ml/pipeline', aiMlPipelines);
 }
 loadAiMl();
 setInterval(loadAiMl, 15000);
@@ -110,6 +121,7 @@ mod tests {
     #[tokio::test]
     async fn admin_ai_ml_page_is_honest_about_feature_state() {
         let html = admin_ai_ml().await.0;
+        assert!(html.contains("window.__poolaiMemoryAiMlI18nRust="));
         if ai_ml_live() {
             assert!(html.contains("id=\"ai-ml-live\""));
             assert!(html.contains("'/api/enterprise/ai-ml/status'"));
@@ -117,10 +129,11 @@ mod tests {
             assert!(html.contains("'/api/enterprise/ai-ml/automl'"));
             assert!(html.contains("'/api/enterprise/ai-ml/federated'"));
             assert!(html.contains("'/api/enterprise/ai-ml/pipeline'"));
+            assert!(html.contains("adminShowLoading"));
             assert!(!html.contains("id=\"ai-ml-disabled\""));
         } else {
             assert!(html.contains("id=\"ai-ml-disabled\""));
-            assert!(html.contains("does not include the <code>ml</code> feature"));
+            assert!(html.contains("admin.aiMl.disabled"));
             assert!(!html.contains("/api/enterprise/ai-ml/status"));
             assert!(!html.contains("id=\"ai-ml-live\""));
         }

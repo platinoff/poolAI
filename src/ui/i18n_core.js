@@ -46,6 +46,7 @@
     mergeRustI18nPatch(window.__poolaiUiCommonI18nRust);
     mergeRustI18nPatch(window.__poolaiLibsPanelI18nRust);
     mergeRustI18nPatch(window.__poolaiRaidPanelI18nRust);
+  mergeRustI18nPatch(window.__poolaiMemoryAiMlI18nRust);
   }
 
   function normalizeLang(l) {

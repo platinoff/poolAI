@@ -771,11 +771,11 @@ fn layout(
     let style_select = "padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font-size: 0.9em; cursor: pointer;";
 
     #[cfg(feature = "enterprise")]
-    let nav_admin_desktop = r#"<a href="/ui/admin" data-i18n="dash.nav.admin" data-i18n-aria="dash.aria.admin">Admin</a>"#;
+    let nav_admin_desktop = r#"<a href="/ui/admin" data-admin-nav data-i18n="dash.nav.admin" data-i18n-aria="dash.aria.admin">Admin</a>"#;
     #[cfg(not(feature = "enterprise"))]
     let nav_admin_desktop = "";
     #[cfg(feature = "enterprise")]
-    let nav_admin_mobile = r#"<a href="/ui/admin" class="mobile-nav-item" data-i18n="dash.nav.admin" data-i18n-aria="dash.aria.admin">Admin</a>"#;
+    let nav_admin_mobile = r#"<a href="/ui/admin" class="mobile-nav-item" data-admin-nav data-i18n="dash.nav.admin" data-i18n-aria="dash.aria.admin">Admin</a>"#;
     #[cfg(not(feature = "enterprise"))]
     let nav_admin_mobile = "";
 
@@ -789,6 +789,7 @@ fn layout(
     let ui_common_patch = poolai_ui_core::i18n::admin_ui_common_patch_script();
     let libs_panel_patch = poolai_ui_core::i18n::libs_panel_patch_script();
     let raid_panel_patch = poolai_ui_core::i18n::raid_panel_patch_script();
+    let memory_ai_ml_patch = poolai_ui_core::i18n::memory_ai_ml_patch_script();
     let vm_modal_patch = poolai_ui_core::i18n::vm_modal_patch_script();
     let ui_confirm_patch = poolai_ui_core::i18n::admin_ui_confirm_patch_script();
     let i18n_boot = r#"
@@ -805,7 +806,7 @@ fn layout(
   });
 })();"#;
     let full_script = format!(
-        "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
         auth_dash_patch,
         home_patch,
         workers_panel_patch,
@@ -815,6 +816,7 @@ fn layout(
         ui_common_patch,
         libs_panel_patch,
         raid_panel_patch,
+        memory_ai_ml_patch,
         vm_modal_patch,
         ui_confirm_patch,
         i18n_js,
@@ -1048,15 +1050,24 @@ function updateUI() {
   const userInfos = document.querySelectorAll('#userInfo, #mobileUserInfo');
   const loginLinks = document.querySelectorAll('#authLoginBtn, #mobileAuthLoginBtn');
   const userRoles = document.querySelectorAll('#userRole, #mobileUserRole');
+  const adminNavLinks = document.querySelectorAll('[data-admin-nav]');
+  const adminRole = !!user && String(user.role || '').toLowerCase() === 'admin';
   
   if (user) {
     userInfos.forEach(function(el) { el.style.display = 'flex'; });
-    userRoles.forEach(function(el) { el.textContent = user.role; });
+    userRoles.forEach(function(el) { el.textContent = localizedRoleName(user.role); });
     loginLinks.forEach(function(el) { el.style.display = 'none'; });
   } else {
     userInfos.forEach(function(el) { el.style.display = 'none'; });
     loginLinks.forEach(function(el) { el.style.display = 'inline'; });
   }
+  // UIX-8.7: role-aware nav. The admin panel is Admin-only
+  // (`requireAdmin`), so non-admins never see a link that bounces them.
+  adminNavLinks.forEach(function(el) {
+    el.style.display = adminRole ? '' : 'none';
+    if (adminRole) el.removeAttribute('aria-hidden');
+    else el.setAttribute('aria-hidden', 'true');
+  });
 }
 
 function getAuthHeaders() {
@@ -4094,14 +4105,15 @@ function applyMemoryRole() {
   const hint = document.getElementById('memory-write-hint');
   if (hint) {
     hint.textContent = allowed
-      ? 'Signed in: shard registration allowed.'
-      : 'Read-only: sign in as operator or admin to register shards.';
+      ? T('memory.register.allowed', 'Signed in: shard registration allowed.')
+      : T('memory.register.readonly', 'Read-only: sign in as operator or admin to register shards.');
   }
 }
+function T(k, fb) { return typeof poolaiT === 'function' ? poolaiT(k, fb) : fb; }
 async function registerShard(event) {
   event.preventDefault();
   if (!canWriteMemory()) {
-    showNotification('Read-only role: operator or admin required.', 'error');
+    showNotification(T('memory.register.readonly', 'Read-only: sign in as operator or admin to register shards.'), 'error');
     return;
   }
   const body = {
@@ -4117,15 +4129,16 @@ async function registerShard(event) {
   try {
     const saved = await fetchJson('/api/v1/memory/shards', { method: 'POST', body: JSON.stringify(body) });
     const sid = saved && saved.shard ? saved.shard.shard_id : '';
-    showNotification('Shard registered: ' + sid, 'success');
+    showNotification(T('memory.register.ok', 'Shard registered: ') + sid, 'success');
     document.getElementById('memory-register-form').reset();
     refresh();
   } catch (e) {
-    showNotification('Error registering shard: ' + (e && e.message ? e.message : e), 'error');
+    showNotification(T('memory.register.err', 'Error registering shard: ') + (e && e.message ? e.message : e), 'error');
   }
 }
 function renderShards(id, d) { renderTable(id, (d && d.shards) || []); }
 async function refresh() { await poll('/api/v1/memory/shards', renderShards, 'data'); }
+document.addEventListener('poolai:langchange', applyMemoryRole);
 applyMemoryRole();
 refresh();
 setInterval(refresh, 5000);
@@ -4135,33 +4148,33 @@ setInterval(refresh, 5000);
         "Memory",
         r#"
         <div class="card" id="memory-write">
-          <h2 style="margin-top:0">Register shard</h2>
-          <p class="muted" id="memory-write-hint"></p>
-          <form id="memory-register-form" onsubmit="registerShard(event)">
+          <h2 style="margin-top:0" data-i18n="memory.register.title">Register shard</h2>
+          <p class="muted" id="memory-write-hint" role="status" aria-live="polite"></p>
+          <form id="memory-register-form" onsubmit="registerShard(event)" aria-describedby="memory-write-hint">
             <div class="form-group">
-              <label for="memory-artifact-id">artifact_id</label>
-              <input id="memory-artifact-id" type="text" required />
+              <label for="memory-artifact-id" data-i18n="memory.register.artifact">artifact_id</label>
+              <input id="memory-artifact-id" type="text" required aria-required="true" />
             </div>
             <div class="form-group">
-              <label for="memory-version">version</label>
-              <input id="memory-version" type="text" required />
+              <label for="memory-version" data-i18n="memory.register.version">version</label>
+              <input id="memory-version" type="text" required aria-required="true" />
             </div>
             <div class="form-group">
-              <label for="memory-shard-id">shard_id (optional)</label>
+              <label for="memory-shard-id" data-i18n="memory.register.shardId">shard_id (optional)</label>
               <input id="memory-shard-id" type="text" />
             </div>
             <div class="form-group">
-              <label for="memory-raid-name">raid_logical_name (optional)</label>
+              <label for="memory-raid-name" data-i18n="memory.register.raidName">raid_logical_name (optional)</label>
               <input id="memory-raid-name" type="text" />
             </div>
             <div class="form-group">
-              <label for="memory-seed-hints">seed_hints (comma separated)</label>
+              <label for="memory-seed-hints" data-i18n="memory.register.seedHints">seed_hints (comma separated)</label>
               <input id="memory-seed-hints" type="text" />
             </div>
-            <button type="submit" class="btn" data-memory-write>Register shard</button>
+            <button type="submit" class="btn" data-memory-write data-i18n="memory.register.submit">Register shard</button>
           </form>
         </div>
-        <div id="data"></div>
+        <div id="data" aria-live="polite"></div>
         "#,
         &format!("{}\n{}", common_js(), memory_js),
     )
@@ -5620,6 +5633,20 @@ fn dashboard_layout_injects_libs_and_raid_panel_patches_ph_s264_s265() {
 }
 
 #[test]
+fn dashboard_layout_injects_memory_ai_ml_patch_uix_8_7() {
+    let patch = poolai_ui_core::i18n::memory_ai_ml_patch_script();
+    assert!(patch.contains("window.__poolaiMemoryAiMlI18nRust="));
+    let html = layout("dash.title.memory", "Memory", "<p>body</p>", "");
+    assert!(html.0.contains(r#""memory.register.title""#));
+    assert!(html.0.contains(r#""admin.aiMl.title""#));
+    #[cfg(feature = "enterprise")]
+    assert!(
+        html.0.contains("data-admin-nav"),
+        "admin nav must be role-marked"
+    );
+}
+
+#[test]
 fn i18n_core_js_strings_core_near_empty_ph_s266() {
     let js = include_str!("i18n_core.js");
     assert!(!js.contains("'libs.empty'"));
@@ -5784,6 +5811,16 @@ mod uix5_kv_help_tests {
         assert!(
             html.contains("'/api/v1/memory/shards', renderShards"),
             "must poll the existing memory API"
+        );
+        // UIX-8.7: EN/UK patch, a11y wiring, role-aware nav helper.
+        assert!(html.contains("window.__poolaiMemoryAiMlI18nRust="));
+        assert!(html.contains("data-i18n=\"memory.register.title\""));
+        assert!(html.contains("aria-describedby=\"memory-write-hint\""));
+        assert!(html.contains("role=\"status\" aria-live=\"polite\""));
+        assert!(html.contains("adminNavLinks"), "updateUI role-aware nav");
+        assert!(
+            !html.contains("renderJsonPre("),
+            "no raw JSON renderer on the page"
         );
     }
 

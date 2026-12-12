@@ -44,11 +44,11 @@
 | `t-1796180767033906600` **UIX-8.4** | rewards write API first, then UI; not GET-only | API + UI contracts, OpenAPI |
 | `t-1796180767235951500` **UIX-8.5** | `ai_ml`, `enterprise+ml`, `/api/enterprise/ai-ml`, honest disabled/live — **done slice** (`/ui/admin/ai-ml`, no calls when `ml` off) | `cargo test --features enterprise,ml`, contracts, OpenAPI |
 | `t-1796180767447010900` **UIX-8.6** | `raft_rpc`, `raft`, actual `Arc<RaidRaftNode>`, server merge | `cargo test-raft-ci`, contracts, no `:8091` |
-| `t-1796180767650301600` **UIX-8.7** | role-aware nav + i18n EN/UK + a11y + no fake writes + no raw JSON + empty/error/loading | UI tests |
+| `t-1796180767650301600` **UIX-8.7** | role-aware nav + i18n EN/UK + a11y + no fake writes + no raw JSON + empty/error/loading — **done slice** (role-aware plain nav, memory/AI-ML EN/UK patch, aria-live/loading, dead-link gate) | UI tests |
 | `t-1796180767839510000` **UIX-8.8** | full poolAI interface gate | `fmt`, `clippy`, `check`, `test-lib`, `test-ci` CI, OpenAPI, vision, UX-3 CI |
 | UX-3 | real Pa11y/Playwright verdict | authorized CI; no local `:8091` policy-down bypass |
 | `t-1796180767839510000` stop rule | no `Full poolAI interface` until UIX-8.1..8.8 done | no claim |
 
 ## Next session
 
-Open GSV `docs/gsv/reports/POOLAI_UI_FULL_HANDOFF_2026-12-02.md` + this file; run S0; `git fetch`; read poolAI HANDOFF/NEXT/FM; `poolai-vision-sync --check`. Claim one unblocked poolAI UI ticket per GSV. **UIX-8.2a + UIX-8.2b + UIX-8.3 + UIX-8.5 are done**; UIX-8.4 needs a rewards write API first, so recommended next is **UIX-8.7** (role-aware nav + i18n/a11y) then UIX-8.6 (`raft_rpc`, needs `raft`). Do not start `:8091`, `enterprise` silently, full local `test-ci`, owner-gated rows, `git add -A`, token rotate, no-verify, mid-drain push.
+Open GSV `docs/gsv/reports/POOLAI_UI_FULL_HANDOFF_2026-12-02.md` + this file; run S0; `git fetch`; read poolAI HANDOFF/NEXT/FM; `poolai-vision-sync --check`. Claim one unblocked poolAI UI ticket per GSV. **UIX-8.2a + 8.2b + 8.3 + 8.5 + 8.7 are done**; UIX-8.4 needs a rewards write API first, UIX-8.6 needs `raft` server merge, then **UIX-8.8** is the full gate. Do not start `:8091`, `enterprise` silently, full local `test-ci`, owner-gated rows, `git add -A`, token rotate, no-verify, mid-drain push.
