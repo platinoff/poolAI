@@ -23,6 +23,7 @@
 //! - `/ui/admin/security` - Security settings
 //! - `/ui/admin/audit` - Audit logs viewer
 //! - `/ui/admin/monitoring` - Monitoring dashboard
+//! - `/ui/admin/ai-ml` - AI/ML (honest disabled/live; `enterprise` + `ml`)
 //! - `/ui/admin/vm` - VM management
 //! - `/ui/admin/workers` - Worker management
 //! - `/ui/admin/libs` - Library management
@@ -33,6 +34,7 @@
 //! - `/ui/admin/grid-pricing` - Galaxy grid pricing snapshot (PH-S82)
 //! - `/ui/admin/updates-compat` - Galaxy updates & compatibility pointers (PH-S93)
 
+pub mod ai_ml;
 pub mod audit;
 pub mod config;
 pub mod dashboard;
@@ -68,6 +70,7 @@ pub fn create_admin_routes() -> Router<ApiContext> {
         .route("/admin/security", get(security::admin_security))
         .route("/admin/audit", get(audit::admin_audit))
         .route("/admin/monitoring", get(monitoring::admin_monitoring))
+        .route("/admin/ai-ml", get(ai_ml::admin_ai_ml))
         .route("/admin/vm", get(vm::admin_vm))
         .route("/admin/workers", get(workers::admin_workers))
         .route("/admin/jobs", get(jobs::admin_jobs))
@@ -486,6 +489,7 @@ pub fn admin_layout_with_module_script(
         <a href="/ui/admin/security" class="admin-nav-item" data-i18n="admin.nav.security">Security</a>
         <a href="/ui/admin/audit" class="admin-nav-item" data-i18n="admin.nav.audit">Audit Logs</a>
         <a href="/ui/admin/monitoring" class="admin-nav-item" data-i18n="admin.nav.monitoring">Monitoring</a>
+        <a href="/ui/admin/ai-ml" class="admin-nav-item" data-i18n="admin.nav.aiMl">AI / ML</a>
         <a href="/ui/admin/vm" class="admin-nav-item" data-i18n="admin.nav.vm">VM Instances</a>
         <a href="/ui/admin/workers" class="admin-nav-item" data-i18n="admin.nav.workers">Workers</a>
         <a href="/ui/admin/jobs" class="admin-nav-item" data-i18n="admin.nav.jobs">Jobs</a>
