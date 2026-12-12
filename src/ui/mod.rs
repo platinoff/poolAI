@@ -4076,17 +4076,94 @@ async fn jobs_page() -> Html<String> {
     )
 }
 
-/// Read-only Memory page: renders the existing `GET /api/v1/memory/shards`
-/// `{ shards }` which had no UI (UIX-6.2). No write operations.
+/// Memory page: renders `GET /api/v1/memory/shards` and registers a shard via
+/// the existing `POST /api/v1/memory/shards` (UIX-8.3). The form is
+/// role-aware (operator/admin); the memory API itself is unchanged.
 async fn memory_page() -> Html<String> {
+    let memory_js = r#"
+function memoryRole() {
+  return String(localStorage.getItem('poolai_role') || '').toLowerCase();
+}
+function canWriteMemory() {
+  const r = memoryRole();
+  return r === 'admin' || r === 'operator';
+}
+function applyMemoryRole() {
+  const allowed = canWriteMemory();
+  document.querySelectorAll('[data-memory-write]').forEach(function (el) { el.disabled = !allowed; });
+  const hint = document.getElementById('memory-write-hint');
+  if (hint) {
+    hint.textContent = allowed
+      ? 'Signed in: shard registration allowed.'
+      : 'Read-only: sign in as operator or admin to register shards.';
+  }
+}
+async function registerShard(event) {
+  event.preventDefault();
+  if (!canWriteMemory()) {
+    showNotification('Read-only role: operator or admin required.', 'error');
+    return;
+  }
+  const body = {
+    artifact_id: document.getElementById('memory-artifact-id').value.trim(),
+    version: document.getElementById('memory-version').value.trim(),
+  };
+  const shardId = document.getElementById('memory-shard-id').value.trim();
+  const raidName = document.getElementById('memory-raid-name').value.trim();
+  const seedRaw = document.getElementById('memory-seed-hints').value.trim();
+  if (shardId) body.shard_id = shardId;
+  if (raidName) body.raid_logical_name = raidName;
+  if (seedRaw) body.seed_hints = seedRaw.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  try {
+    const saved = await fetchJson('/api/v1/memory/shards', { method: 'POST', body: JSON.stringify(body) });
+    const sid = saved && saved.shard ? saved.shard.shard_id : '';
+    showNotification('Shard registered: ' + sid, 'success');
+    document.getElementById('memory-register-form').reset();
+    refresh();
+  } catch (e) {
+    showNotification('Error registering shard: ' + (e && e.message ? e.message : e), 'error');
+  }
+}
+function renderShards(id, d) { renderTable(id, (d && d.shards) || []); }
+async function refresh() { await poll('/api/v1/memory/shards', renderShards, 'data'); }
+applyMemoryRole();
+refresh();
+setInterval(refresh, 5000);
+"#;
     layout(
         "dash.title.memory",
         "Memory",
-        r#"<div id="data"></div>"#,
-        &format!(
-            "{}\nfunction renderShards(id,d){{ renderTable(id, (d && d.shards) || []); }}\nasync function refresh(){{ await poll('/api/v1/memory/shards', renderShards, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
-            common_js()
-        ),
+        r#"
+        <div class="card" id="memory-write">
+          <h2 style="margin-top:0">Register shard</h2>
+          <p class="muted" id="memory-write-hint"></p>
+          <form id="memory-register-form" onsubmit="registerShard(event)">
+            <div class="form-group">
+              <label for="memory-artifact-id">artifact_id</label>
+              <input id="memory-artifact-id" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="memory-version">version</label>
+              <input id="memory-version" type="text" required />
+            </div>
+            <div class="form-group">
+              <label for="memory-shard-id">shard_id (optional)</label>
+              <input id="memory-shard-id" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="memory-raid-name">raid_logical_name (optional)</label>
+              <input id="memory-raid-name" type="text" />
+            </div>
+            <div class="form-group">
+              <label for="memory-seed-hints">seed_hints (comma separated)</label>
+              <input id="memory-seed-hints" type="text" />
+            </div>
+            <button type="submit" class="btn" data-memory-write>Register shard</button>
+          </form>
+        </div>
+        <div id="data"></div>
+        "#,
+        &format!("{}\n{}", common_js(), memory_js),
     )
 }
 
@@ -5708,6 +5785,24 @@ mod uix5_kv_help_tests {
             html.contains("'/api/v1/memory/shards', renderShards"),
             "must poll the existing memory API"
         );
+    }
+
+    #[tokio::test]
+    async fn memory_page_register_form_uses_existing_post_api_uix_8_3() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app, "/memory").await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(html.contains("id=\"memory-register-form\""));
+        assert!(html.contains("'/api/v1/memory/shards', { method: 'POST'"));
+        assert!(html.contains("data-memory-write"));
+        assert!(html.contains("canWriteMemory"));
+        assert!(html.contains("poolai_role"));
+        assert!(html.contains("id=\"memory-write-hint\""));
+        assert!(html.contains("artifact_id"));
+        assert!(html.contains("raid_logical_name"));
+        // No invented write APIs.
+        assert!(!html.contains("/api/v1/memory/delete"));
+        assert!(!html.contains("/memory/shards/register"));
     }
 
     #[tokio::test]

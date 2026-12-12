@@ -40,7 +40,7 @@
 | `t-1796180766698479600` **UIX-8.2** | original `/ui/jobs` wording **re-scoped** | no-op; use `t-1796215258651776700` + `t-1796215258787396400` |
 | `t-1796215258651776700` **UIX-8.2a** | jobs write API `auth_middleware` + `write:jobs`/`write:all` — **done slice** (`RequireWriteJobs` extractor, OpenAPI security + 401/403, worker `POOLAI_WORKER_TOKEN`) | contracts, OpenAPI, no `:8091` |
 | `t-1796215258787396400` **UIX-8.2b** | `/ui/admin/jobs` write-op parity, not `/ui/jobs` — **done slice** (role-aware create/schedule/lease/renew/patch via existing APIs) | `enterprise`, auth/role-aware UI, UI tests |
-| `t-1796180766855139800` **UIX-8.3** | memory `POST /api/v1/memory/shards`, no invented APIs | contracts, UI tests |
+| `t-1796180766855139800` **UIX-8.3** | memory `POST /api/v1/memory/shards`, no invented APIs — **done slice** (`/ui/memory` register form, role-aware) | contracts, UI tests |
 | `t-1796180767033906600` **UIX-8.4** | rewards write API first, then UI; not GET-only | API + UI contracts, OpenAPI |
 | `t-1796180767235951500` **UIX-8.5** | `ai_ml`, `enterprise+ml`, `/api/enterprise/ai-ml`, honest disabled/live | `cargo test --features enterprise,ml`, contracts, OpenAPI |
 | `t-1796180767447010900` **UIX-8.6** | `raft_rpc`, `raft`, actual `Arc<RaidRaftNode>`, server merge | `cargo test-raft-ci`, contracts, no `:8091` |
@@ -51,4 +51,4 @@
 
 ## Next session
 
-Open GSV `docs/gsv/reports/POOLAI_UI_FULL_HANDOFF_2026-12-02.md` + this file; run S0; `git fetch`; read poolAI HANDOFF/NEXT/FM; `poolai-vision-sync --check`. Claim one unblocked poolAI UI ticket per GSV. **UIX-8.2a + UIX-8.2b are done** (jobs write API auth + admin write forms); recommended next **UIX-8.3** (memory write parity). Do not start `:8091`, `enterprise` silently, full local `test-ci`, owner-gated rows, `git add -A`, token rotate, no-verify, mid-drain push.
+Open GSV `docs/gsv/reports/POOLAI_UI_FULL_HANDOFF_2026-12-02.md` + this file; run S0; `git fetch`; read poolAI HANDOFF/NEXT/FM; `poolai-vision-sync --check`. Claim one unblocked poolAI UI ticket per GSV. **UIX-8.2a + UIX-8.2b + UIX-8.3 are done**; UIX-8.4 needs a rewards write API first, so recommended next is **UIX-8.5** (`ai_ml` honest wiring) or **UIX-8.7**. Do not start `:8091`, `enterprise` silently, full local `test-ci`, owner-gated rows, `git add -A`, token rotate, no-verify, mid-drain push.
