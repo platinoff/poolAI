@@ -10,7 +10,9 @@
 
 **UIX-8.5 (2026-12-12):** `/ui/admin/ai-ml` чесний disabled/live — live-вигляд (status/optimization/automl/federated + pipelines) лише коли зібрано `ml`; без `ml` сторінка прямо каже, що API не змонтовано, і нічого не викликає; nav-лінк завжди є (без 404). Гейти: `cargo test --features enterprise,ml` 954/0/1, `enterprise` 876/0/1. Наступний: UIX-8.7.
 
-**UIX-8.7 (2026-12-12):** role-aware nav (Admin-лінк прихований для не-Admin через `data-admin-nav` + `updateUI`), EN/UK i18n patch для memory register і AI/ML admin (`memory_ai_ml_patch`), `aria-live`/loading/error стани, dead-link nav gate, write-guard тести; жодного raw-JSON рендерера. Гейти: `enterprise` 878/0/1, `enterprise,ml` 956/0/1, clippy обидві конфігурації. Лишились UIX-8.4 (rewards API), UIX-8.6 (`raft`), UIX-8.8 (повний гейт).
+**UIX-8.7 (2026-12-12):** role-aware nav (Admin-лінк прихований для не-Admin через `data-admin-nav` + `updateUI`), EN/UK i18n patch для memory register і AI/ML admin (`memory_ai_ml_patch`), `aria-live`/loading/error стани, dead-link nav gate, write-guard тести; жодного raw-JSON рендерера. Гейти: `enterprise` 878/0/1, `enterprise,ml` 956/0/1, clippy обидві конфігурації. Лишились UIX-8.4/8.6/8.8.
+
+**UIX-8.4 (2026-12-12):** rewards write API замість GET-only — `POST /api/v1/rewards` через існуючий `RewardSystem::create_reward`, guard `RequireWriteAll` (`write:all`, admin-only), 400 на невалідне тіло; `/ui/rewards` admin-only форма нагороди; OpenAPI `createReward` + `Reward`/`CreateRewardRequest`; gap-audit 0. Контракти: `tests/rewards_api_contracts.rs` 4/0 (401 anonymous, 403 operator, 201 admin + list/progress, 400 invalid). Лишились UIX-8.6 (`raft`), UIX-8.8 (повний гейт).
 
 **UIX-6.5..6.7:** read-only `/ui/ops`, `/ui/instances`, `/ui/topology`, `/ui/grid`; no write ops; no `enterprise`; `/grid/pricing` needs `task_profile`,`model_profile`,`unit_key`. Owner-gated remainder: write-op parity, `enterprise`, `ai_ml`/`raft_rpc`.
 

@@ -4198,14 +4198,97 @@ async fn discovery_page() -> Html<String> {
 /// Read-only Rewards page: renders the existing `GET /api/v1/rewards`
 /// statistics map which had no UI (UIX-6.4). No write operations.
 async fn rewards_page() -> Html<String> {
+    let rewards_js = r#"
+function T(k, fb) { return typeof poolaiT === 'function' ? poolaiT(k, fb) : fb; }
+function rewardsCanWrite() {
+  return String(localStorage.getItem('poolai_role') || '').toLowerCase() === 'admin';
+}
+function applyRewardsRole() {
+  const allowed = rewardsCanWrite();
+  document.querySelectorAll('[data-rewards-write]').forEach(function (el) { el.disabled = !allowed; });
+  const hint = document.getElementById('rewards-write-hint');
+  if (hint) {
+    hint.textContent = allowed
+      ? T('rewards.register.allowed', 'Admin: reward writes allowed.')
+      : T('rewards.register.readonly', 'Admin only: sign in as admin to award rewards.');
+  }
+}
+async function createReward(event) {
+  event.preventDefault();
+  if (!rewardsCanWrite()) {
+    showNotification(T('rewards.register.readonly', 'Admin only: sign in as admin to award rewards.'), 'error');
+    return;
+  }
+  const body = {
+    user_id: document.getElementById('reward-user-id').value.trim(),
+    reward_type: document.getElementById('reward-type').value,
+    level: document.getElementById('reward-level').value,
+    base_amount: Number(document.getElementById('reward-amount').value || 0),
+    description: document.getElementById('reward-desc').value.trim(),
+  };
+  try {
+    const saved = await fetchJson('/api/v1/rewards', { method: 'POST', body: JSON.stringify(body) });
+    showNotification(T('rewards.register.ok', 'Reward created: ') + (saved.id || ''), 'success');
+    document.getElementById('reward-form').reset();
+    refresh();
+  } catch (e) {
+    showNotification(T('rewards.register.err', 'Error creating reward: ') + (e && e.message ? e.message : e), 'error');
+  }
+}
+function renderRewards(id, d) { renderKv(id, d || {}); }
+async function refresh() { await poll('/api/v1/rewards', renderRewards, 'data'); }
+document.addEventListener('poolai:langchange', applyRewardsRole);
+applyRewardsRole();
+refresh();
+setInterval(refresh, 5000);
+"#;
     layout(
         "dash.title.rewards",
         "Rewards",
-        r#"<div id="data"></div>"#,
-        &format!(
-            "{}\nfunction renderRewards(id,d){{ renderKv(id, d || {{}}); }}\nasync function refresh(){{ await poll('/api/v1/rewards', renderRewards, 'data'); }}\nrefresh(); setInterval(refresh, 5000);",
-            common_js()
-        ),
+        r#"
+        <div class="card" id="rewards-write">
+          <h2 style="margin-top:0" data-i18n="rewards.register.title">Award reward</h2>
+          <p class="muted" id="rewards-write-hint" role="status" aria-live="polite"></p>
+          <form id="reward-form" onsubmit="createReward(event)" aria-describedby="rewards-write-hint">
+            <div class="form-group">
+              <label for="reward-user-id" data-i18n="rewards.register.userId">user_id</label>
+              <input id="reward-user-id" type="text" required aria-required="true" />
+            </div>
+            <div class="form-group">
+              <label for="reward-type" data-i18n="rewards.register.type">reward_type</label>
+              <select id="reward-type">
+                <option>Performance</option>
+                <option>Efficiency</option>
+                <option>Quality</option>
+                <option>Innovation</option>
+                <option>Collaboration</option>
+                <option>Maintenance</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="reward-level" data-i18n="rewards.register.level">level</label>
+              <select id="reward-level">
+                <option>Bronze</option>
+                <option>Silver</option>
+                <option>Gold</option>
+                <option>Platinum</option>
+                <option>Diamond</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="reward-amount" data-i18n="rewards.register.amount">base_amount</label>
+              <input id="reward-amount" type="number" min="0" step="any" value="100" required aria-required="true" />
+            </div>
+            <div class="form-group">
+              <label for="reward-desc" data-i18n="rewards.register.description">description</label>
+              <input id="reward-desc" type="text" required aria-required="true" />
+            </div>
+            <button type="submit" class="btn" data-rewards-write data-i18n="rewards.register.submit">Award reward</button>
+          </form>
+        </div>
+        <div id="data" aria-live="polite"></div>
+        "#,
+        &format!("{}\n{}", common_js(), rewards_js),
     )
 }
 
@@ -5874,6 +5957,14 @@ mod uix5_kv_help_tests {
             html.contains("'/api/v1/rewards', renderRewards"),
             "must poll the existing rewards API"
         );
+        // UIX-8.4: admin-only award form on the existing POST.
+        assert!(html.contains("id=\"reward-form\""));
+        assert!(html.contains("'/api/v1/rewards', { method: 'POST'"));
+        assert!(html.contains("data-rewards-write"));
+        assert!(html.contains("rewardsCanWrite"));
+        assert!(html.contains("poolai_role"));
+        assert!(html.contains("window.__poolaiMemoryAiMlI18nRust="));
+        assert!(!html.contains("/api/v1/rewards/delete"));
     }
 
     #[tokio::test]

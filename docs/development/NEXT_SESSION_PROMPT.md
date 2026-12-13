@@ -6,7 +6,7 @@
 
 **GSV steady-state reconciliation (2026-12-02):** rows `§5.12 active`, `P0 open`, `next band`, `Maintenance`, `horizon`, and `last/next PH-S*` below are historical/pointer rows unless backed by current `docs/catalog/FUNCTION_MANAGEMENT.md` §5.12 + GSV board `gsv_tickets`. Current GSV canon = `STEADY_STATE_HANDOFF_2026-11-30` + `2026-11-28-standardization-and-plan-register`. Full `cargo test-ci` = CI; local gate fmt + clippy + check + targeted. `poolai-vision-sync --check` rev is canonical `docs/vision/manifest.json`, not hardcoded queue.
 
-**PoolAI UI full handoff (2026-12-02):** `POOLAI_UI_FULL_INTERFACE_2026-12-02.md` + `POOLAI_UI_HANDOFF_DRAIN_2026-12-02.md`. UIX-6 read-only complete; UIX-8.1 partial; UIX-8.2 re-scoped; **UIX-8.2a + 8.2b + 8.3 + 8.5 + 8.7 done** (jobs write auth, admin jobs forms, memory register form, ai_ml honest wiring, role-aware nav/i18n/a11y; remaining 8.4/8.6/8.8). GSV handoff `docs/gsv/reports/POOLAI_UI_FULL_HANDOFF_2026-12-02.md`. No full poolAI interface claim; no `:8091`; no silent `enterprise`; no `git add -A`.
+**PoolAI UI full handoff (2026-12-02):** `POOLAI_UI_FULL_INTERFACE_2026-12-02.md` + `POOLAI_UI_HANDOFF_DRAIN_2026-12-02.md`. UIX-6 read-only complete; UIX-8.1 partial; UIX-8.2 re-scoped; **UIX-8.2a + 8.2b + 8.3 + 8.4 + 8.5 + 8.7 done** (jobs write auth, admin jobs forms, memory register form, rewards write API+form, ai_ml honest wiring, role-aware nav/i18n/a11y; remaining 8.6/8.8). GSV handoff `docs/gsv/reports/POOLAI_UI_FULL_HANDOFF_2026-12-02.md`. No full poolAI interface claim; no `:8091`; no silent `enterprise`; no `git add -A`.
 
 Maintenance mode (FM §5.15) · band 127 drained.
 

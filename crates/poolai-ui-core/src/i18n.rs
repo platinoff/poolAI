@@ -3098,7 +3098,7 @@ pub const DASH_SHELL_UK: &[I18nRow<'_>] = &[
     ("dash.search.resultsWithCount", "Результати пошуку: {status}"),
 ];
 
-/// Memory register form + AI/ML admin page (UIX-8.3/8.5/8.7).
+/// Memory register form + rewards award form + AI/ML admin page (UIX-8.3/8.4/8.5/8.7).
 pub const MEMORY_AI_ML_EN: &[I18nRow<'_>] = &[
     ("memory.register.title", "Register shard"),
     ("memory.register.hint", "Registers a shard via POST /api/v1/memory/shards."),
@@ -3139,6 +3139,20 @@ pub const MEMORY_AI_ML_EN: &[I18nRow<'_>] = &[
     ("admin.aiMl.errLoad", "AI/ML load error: "),
     ("admin.aiMl.role", "Role"),
     ("admin.writeNav.locked", "Read-only for your role"),
+    ("rewards.register.title", "Award reward"),
+    ("rewards.register.userId", "user_id"),
+    ("rewards.register.type", "reward_type"),
+    ("rewards.register.level", "level"),
+    ("rewards.register.amount", "base_amount"),
+    ("rewards.register.description", "description"),
+    ("rewards.register.submit", "Award reward"),
+    ("rewards.register.allowed", "Admin: reward writes allowed."),
+    (
+        "rewards.register.readonly",
+        "Admin only: sign in as admin to award rewards.",
+    ),
+    ("rewards.register.ok", "Reward created: "),
+    ("rewards.register.err", "Error creating reward: "),
 ];
 
 /// Ukrainian mirror of [`MEMORY_AI_ML_EN`] (same keys, same order).
@@ -3191,6 +3205,23 @@ pub const MEMORY_AI_ML_UK: &[I18nRow<'_>] = &[
     ("admin.aiMl.errLoad", "Помилка завантаження AI/ML: "),
     ("admin.aiMl.role", "Роль"),
     ("admin.writeNav.locked", "Лише читання для вашої ролі"),
+    ("rewards.register.title", "Нагородити"),
+    ("rewards.register.userId", "user_id"),
+    ("rewards.register.type", "reward_type"),
+    ("rewards.register.level", "level"),
+    ("rewards.register.amount", "base_amount"),
+    ("rewards.register.description", "description"),
+    ("rewards.register.submit", "Нагородити"),
+    (
+        "rewards.register.allowed",
+        "Admin: запис нагород дозволено.",
+    ),
+    (
+        "rewards.register.readonly",
+        "Лише admin: увійдіть як admin, щоб нагороджувати.",
+    ),
+    ("rewards.register.ok", "Нагороду створено: "),
+    ("rewards.register.err", "Помилка створення нагороди: "),
 ];
 
 fn rows_to_map(rows: &[I18nRow<'_>]) -> BTreeMap<String, String> {

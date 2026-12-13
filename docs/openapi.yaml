@@ -2508,6 +2508,45 @@ paths:
             application/json:
               schema:
                 type: object
+    post:
+      tags:
+        - Rewards
+      summary: Create a reward
+      description: Awards a reward to a user through the existing rewards engine (`RewardSystem::create_reward`). Requires `write:all` (admin).
+      operationId: createReward
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRewardRequest'
+      responses:
+        '201':
+          description: Reward created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reward'
+        '400':
+          description: Invalid reward payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized (missing or invalid bearer token)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden (requires `write:all`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /rewards/{user_id}:
     get:
@@ -6267,6 +6306,49 @@ components:
       description: Virtual node / worker peer identifier
 
   schemas:
+    CreateRewardRequest:
+      type: object
+      required: [user_id, reward_type, level, base_amount, description]
+      properties:
+        user_id:
+          type: string
+        reward_type:
+          type: string
+          enum: [Performance, Efficiency, Quality, Innovation, Collaboration, Maintenance]
+        level:
+          type: string
+          enum: [Bronze, Silver, Gold, Platinum, Diamond]
+        base_amount:
+          type: number
+          minimum: 0
+        description:
+          type: string
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+    Reward:
+      type: object
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        reward_type:
+          type: string
+        level:
+          type: string
+        amount:
+          type: number
+        description:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
     StatusResponse:
       type: object
       properties:

@@ -754,6 +754,40 @@ pub fn has_any_permission(claims: &Claims, required: &[&str]) -> bool {
         .any(|permission| claims.permissions.iter().any(|held| held == permission))
 }
 
+/// Read [`Claims`] from request extensions (set by [`auth_middleware`]).
+fn claims_from_parts(
+    parts: &axum::http::request::Parts,
+    ctx: &'static str,
+) -> Result<Claims, HttpAppError> {
+    parts.extensions.get::<Claims>().cloned().ok_or_else(|| {
+        auth_http_err(
+            "AUTH_NOT_AUTHENTICATED",
+            "User not authenticated",
+            ErrorContext::new(ctx),
+            StatusCode::UNAUTHORIZED,
+        )
+    })
+}
+
+/// Reject when none of `required` permissions is held.
+fn check_any_permission(
+    claims: &Claims,
+    required: &[&str],
+    ctx: &'static str,
+) -> Result<(), HttpAppError> {
+    if has_any_permission(claims, required) {
+        return Ok(());
+    }
+    Err(auth_http_err(
+        "AUTH_FORBIDDEN",
+        "Insufficient permissions",
+        ErrorContext::new(ctx)
+            .with_resource("permission", required.first().copied().unwrap_or(""))
+            .with_details(format!("user_permissions={:?}", claims.permissions)),
+        StatusCode::FORBIDDEN,
+    ))
+}
+
 /// Permission extractor for jobs write routes (UIX-8.2a).
 ///
 /// Accepts `write:jobs` (operator) or `write:all` (admin). It reads [`Claims`]
@@ -774,24 +808,31 @@ where
         parts: &mut axum::http::request::Parts,
         _state: &S,
     ) -> Result<Self, Self::Rejection> {
-        let claims = parts.extensions.get::<Claims>().cloned().ok_or_else(|| {
-            auth_http_err(
-                "AUTH_NOT_AUTHENTICATED",
-                "User not authenticated",
-                ErrorContext::new("RequireWriteJobs"),
-                StatusCode::UNAUTHORIZED,
-            )
-        })?;
-        if !has_any_permission(&claims, &["write:jobs", "write:all"]) {
-            return Err(auth_http_err(
-                "AUTH_FORBIDDEN",
-                "Insufficient permissions",
-                ErrorContext::new("RequireWriteJobs")
-                    .with_resource("permission", "write:jobs")
-                    .with_details(format!("user_permissions={:?}", claims.permissions)),
-                StatusCode::FORBIDDEN,
-            ));
-        }
+        let claims = claims_from_parts(parts, "RequireWriteJobs")?;
+        check_any_permission(&claims, &["write:jobs", "write:all"], "RequireWriteJobs")?;
+        Ok(Self(claims))
+    }
+}
+
+/// Permission extractor for value-bearing writes (rewards, UIX-8.4).
+///
+/// Accepts only `write:all` (admin) and, like [`RequireWriteJobs`], requires
+/// [`auth_middleware`] on the route.
+#[derive(Debug, Clone)]
+pub struct RequireWriteAll(pub Claims);
+
+impl<S> axum::extract::FromRequestParts<S> for RequireWriteAll
+where
+    S: Send + Sync,
+{
+    type Rejection = HttpAppError;
+
+    async fn from_request_parts(
+        parts: &mut axum::http::request::Parts,
+        _state: &S,
+    ) -> Result<Self, Self::Rejection> {
+        let claims = claims_from_parts(parts, "RequireWriteAll")?;
+        check_any_permission(&claims, &["write:all"], "RequireWriteAll")?;
         Ok(Self(claims))
     }
 }
