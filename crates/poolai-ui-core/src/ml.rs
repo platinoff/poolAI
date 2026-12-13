@@ -1005,7 +1005,7 @@ mod tests {
             "2026-01-02T00:00:00Z",
             100,
         );
-        assert!(q.starts_with("metric=cpu.usage"));
+        assert!(q.starts_with("metric=cpu%2Eusage"));
         assert!(q.contains("start_time="));
         assert!(q.contains("limit=100"));
         assert!(!q.starts_with('/'));

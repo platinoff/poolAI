@@ -759,6 +759,27 @@ pub const ADMIN_DASHBOARD_UK: &[I18nRow<'_>] = &[
         "admin.gpuLimits.refreshErr",
         "Помилка оновлення GPU лімітів: ",
     ),
+    (
+        "admin.gpuLimits.migrationTitle",
+        "Міграція GPU лімітів (Phase H)",
+    ),
+    ("admin.gpuLimits.migrationLoading", "Завантаження міграції…"),
+    ("admin.gpuLimits.migrationLabel", "GPU ліміти міграції:"),
+    (
+        "admin.gpuLimits.migrationHint",
+        "Міграція GPU-лімітів з gpu_limits.json",
+    ),
+    ("admin.gpuLimits.migrationOn", "міграція увімкнена"),
+    ("admin.gpuLimits.migrationOff", "міграція вимкнена"),
+    ("admin.gpuLimits.migrationMissing", "міграція недоступна"),
+    (
+        "admin.gpuLimits.migrationRefreshOk",
+        "GPU ліміти міграції оновлено",
+    ),
+    (
+        "admin.gpuLimits.migrationRefreshErr",
+        "Помилка оновлення GPU лімітів міграції: ",
+    ),
     ("admin.debug.migrationLabel", "GPU ліміти міграції:"),
     (
         "admin.debug.migrationRefreshOk",
