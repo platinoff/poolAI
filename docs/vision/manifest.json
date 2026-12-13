@@ -3350,6 +3350,12 @@
       "from": "handoff",
       "kind": "session-tracks",
       "to": "docs_development_POOLAI_UI_HANDOFF_DRAIN_2026_12_02_md"
+    },
+    {
+      "auto_synced": true,
+      "from": "handoff",
+      "kind": "session-tracks",
+      "to": "docs_development_ES4_OPENRAFT_MIGRATION_DECISION_2026_12_13_md"
     }
   ],
   "galaxy_background": "vision2.webp",
@@ -12540,9 +12546,16 @@
       "label": "rewards_api_contracts.rs",
       "layer": "L3",
       "path": "tests/rewards_api_contracts.rs"
+    },
+    {
+      "auto_synced": true,
+      "id": "docs_development_ES4_OPENRAFT_MIGRATION_DECISION_2026_12_13_md",
+      "label": "ES4_OPENRAFT_MIGRATION_DECISION_2026-12-13.md",
+      "layer": "L1",
+      "path": "docs/development/ES4_OPENRAFT_MIGRATION_DECISION_2026-12-13.md"
     }
   ],
-  "revision": 508,
+  "revision": 509,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",
