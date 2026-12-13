@@ -17,7 +17,6 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
 use tempfile::TempDir;
-use tokio::sync::RwLock;
 
 fn membership_with_nodes(ids: &[u64]) -> MembershipConfig {
     MembershipConfig {
@@ -58,8 +57,8 @@ async fn storage_for_node(temp: &TempDir, node_id: u64) -> (RaidRaftStorage, std
         retention_days: None,
         gc_on_startup: false,
     };
-    let raid_manager = Arc::new(RwLock::new(RaidManager::new(raid_config)));
-    raid_manager.write().await.initialize().await.unwrap();
+    let raid_manager = Arc::new(RaidManager::new(raid_config));
+    raid_manager.initialize().await.unwrap();
 
     let storage = RaidRaftStorage::new(node_id, raid_manager, raft_path.clone());
     (storage, raft_path)

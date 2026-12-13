@@ -186,6 +186,37 @@ async fn async_main() -> Result<(), Box<dyn std::error::Error>> {
     raid::initialize().await?;
     info!("✅ RAID module initialized");
 
+    // Optional Raft consensus for distributed RAID. Disabled unless
+    // POOLAI_RAFT_ENABLED is set; config comes from POOLAI_RAFT_* env vars.
+    #[cfg(feature = "raft")]
+    {
+        use poolai::raid::raft::{RaftEnvConfig, RaidRaftNode};
+        let raft_config = RaftEnvConfig::from_env()
+            .map_err(|e| format!("Invalid POOLAI_RAFT_* configuration: {e}"))?;
+        if raft_config.enabled {
+            let node = Arc::new(RaidRaftNode::new(
+                raft_config.raft.clone(),
+                raid::get_global_manager(),
+                raft_config.storage_path.clone(),
+            )?);
+            for (node_id, address) in &raft_config.peers {
+                node.transport().add_node(*node_id, address.clone()).await;
+            }
+            node.initialize().await?;
+            app_state
+                .attach_raft_node(node)
+                .map_err(|e| format!("Failed to attach Raft node to AppState: {e}"))?;
+            info!(
+                "✅ Raft node {} attached ({} members, {} peers)",
+                raft_config.raft.node_id,
+                raft_config.raft.cluster_members.len(),
+                raft_config.peers.len()
+            );
+        } else {
+            info!("Raft disabled (set POOLAI_RAFT_ENABLED=1 to enable)");
+        }
+    }
+
     app_state
         .attach_core_http_singletons()
         .map_err(|e| format!("Failed to attach core HTTP singletons to AppState: {e}"))?;

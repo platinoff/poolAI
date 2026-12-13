@@ -39,6 +39,7 @@ use uuid::Uuid;
 
 /// Raft configuration for Distributed RAID
 #[cfg(feature = "raft")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RaftConfig {
     /// Node ID in the cluster
     pub node_id: NodeId,
@@ -62,6 +63,148 @@ impl Default for RaftConfig {
     }
 }
 
+/// Runtime Raft settings resolved from `POOLAI_RAFT_*` environment variables.
+///
+/// Raft stays **disabled** unless `POOLAI_RAFT_ENABLED` is truthy, so a default
+/// `poolai` start is unchanged and never binds the Raft RPC routes.
+///
+/// | Variable | Default | Meaning |
+/// |---|---|---|
+/// | `POOLAI_RAFT_ENABLED` | `false` | `1`/`true`/`yes`/`on` constructs the node at startup |
+/// | `POOLAI_RAFT_NODE_ID` | `1` | this node's id |
+/// | `POOLAI_RAFT_MEMBERS` | `NODE_ID` | comma-separated cluster member ids |
+/// | `POOLAI_RAFT_PEERS` | empty | `id=http://host:port` pairs for `HttpRaftTransport` |
+/// | `POOLAI_RAFT_DATA_DIR` | `$POOLAI_DATA_PATH/raft` or `data/raft` | log/snapshot dir |
+/// | `POOLAI_RAFT_ELECTION_TIMEOUT_MS` | `1000` | election timeout |
+/// | `POOLAI_RAFT_HEARTBEAT_MS` | `100` | heartbeat interval |
+#[cfg(feature = "raft")]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RaftEnvConfig {
+    /// Whether the node should be constructed at startup.
+    pub enabled: bool,
+    /// async-raft node configuration.
+    pub raft: RaftConfig,
+    /// Node id → HTTP base address used by `HttpRaftTransport`.
+    pub peers: Vec<(NodeId, String)>,
+    /// Directory for the Raft log and snapshots.
+    pub storage_path: std::path::PathBuf,
+}
+
+#[cfg(feature = "raft")]
+impl RaftEnvConfig {
+    /// Read `POOLAI_RAFT_*` from the process environment.
+    pub fn from_env() -> Result<Self, AppError> {
+        Self::from_lookup(|key| std::env::var(key).ok())
+    }
+
+    /// Read `POOLAI_RAFT_*` from an arbitrary lookup (tests use a map; no env mutation).
+    pub fn from_lookup(lookup: impl Fn(&str) -> Option<String>) -> Result<Self, AppError> {
+        let enabled = match lookup("POOLAI_RAFT_ENABLED") {
+            Some(raw) => parse_env_bool(&raw)?,
+            None => false,
+        };
+        let node_id = parse_env_u64(&lookup, "POOLAI_RAFT_NODE_ID")?.unwrap_or(1);
+        let mut cluster_members = match lookup("POOLAI_RAFT_MEMBERS") {
+            Some(raw) if !raw.trim().is_empty() => raw
+                .split(',')
+                .map(|part| {
+                    part.trim().parse::<NodeId>().map_err(|e| {
+                        AppError::ConfigError(format!(
+                            "POOLAI_RAFT_MEMBERS has invalid node id '{}': {}",
+                            part.trim(),
+                            e
+                        ))
+                    })
+                })
+                .collect::<Result<Vec<_>, AppError>>()?,
+            _ => vec![node_id],
+        };
+        if !cluster_members.contains(&node_id) {
+            cluster_members.push(node_id);
+            cluster_members.sort_unstable();
+        }
+        let raft = RaftConfig {
+            node_id,
+            cluster_members,
+            election_timeout: parse_env_u64(&lookup, "POOLAI_RAFT_ELECTION_TIMEOUT_MS")?
+                .unwrap_or(1000),
+            heartbeat_interval: parse_env_u64(&lookup, "POOLAI_RAFT_HEARTBEAT_MS")?.unwrap_or(100),
+        };
+        let peers = match lookup("POOLAI_RAFT_PEERS") {
+            Some(raw) if !raw.trim().is_empty() => raw
+                .split(',')
+                .map(|pair| {
+                    let pair = pair.trim();
+                    let (id, address) = pair.split_once('=').ok_or_else(|| {
+                        AppError::ConfigError(format!(
+                            "POOLAI_RAFT_PEERS entry '{}' must be id=http://host:port",
+                            pair
+                        ))
+                    })?;
+                    let id = id.trim().parse::<NodeId>().map_err(|e| {
+                        AppError::ConfigError(format!(
+                            "POOLAI_RAFT_PEERS has invalid node id '{}': {}",
+                            id.trim(),
+                            e
+                        ))
+                    })?;
+                    let address = address.trim();
+                    if address.is_empty() {
+                        return Err(AppError::ConfigError(format!(
+                            "POOLAI_RAFT_PEERS entry for node {} has an empty address",
+                            id
+                        )));
+                    }
+                    Ok((id, address.to_string()))
+                })
+                .collect::<Result<Vec<_>, AppError>>()?,
+            _ => Vec::new(),
+        };
+        let storage_path = match lookup("POOLAI_RAFT_DATA_DIR") {
+            Some(dir) if !dir.trim().is_empty() => std::path::PathBuf::from(dir.trim()),
+            _ => match lookup("POOLAI_DATA_PATH") {
+                Some(base) if !base.trim().is_empty() => {
+                    std::path::PathBuf::from(base.trim()).join("raft")
+                }
+                _ => std::path::PathBuf::from("data").join("raft"),
+            },
+        };
+        Ok(Self {
+            enabled,
+            raft,
+            peers,
+            storage_path,
+        })
+    }
+}
+
+#[cfg(feature = "raft")]
+fn parse_env_bool(raw: &str) -> Result<bool, AppError> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "1" | "true" | "yes" | "on" => Ok(true),
+        "0" | "false" | "no" | "off" | "" => Ok(false),
+        other => Err(AppError::ConfigError(format!(
+            "invalid boolean '{}' for POOLAI_RAFT_ENABLED (use 1/0, true/false, yes/no, on/off)",
+            other
+        ))),
+    }
+}
+
+#[cfg(feature = "raft")]
+fn parse_env_u64(
+    lookup: &impl Fn(&str) -> Option<String>,
+    key: &str,
+) -> Result<Option<u64>, AppError> {
+    match lookup(key) {
+        Some(raw) if !raw.trim().is_empty() => {
+            raw.trim().parse::<u64>().map(Some).map_err(|e| {
+                AppError::ConfigError(format!("invalid {} value '{}': {}", key, raw, e))
+            })
+        }
+        _ => Ok(None),
+    }
+}
+
 /// Raft storage for Distributed RAID
 ///
 /// This will implement RaftStorage trait for async-raft, providing
@@ -73,7 +216,7 @@ impl Default for RaftConfig {
 #[derive(Clone)]
 pub struct RaidRaftStorage {
     /// Reference to the RAID manager
-    raid_manager: Arc<RwLock<RaidManager>>,
+    raid_manager: Arc<RaidManager>,
     /// Node ID
     node_id: NodeId,
     /// Storage path for Raft data
@@ -85,7 +228,7 @@ impl RaidRaftStorage {
     /// Create a new Raft storage
     pub fn new(
         node_id: NodeId,
-        raid_manager: Arc<RwLock<RaidManager>>,
+        raid_manager: Arc<RaidManager>,
         storage_path: std::path::PathBuf,
     ) -> Self {
         Self {
@@ -590,14 +733,8 @@ impl RaftStorage<RaidRaftOperation, RaidRaftResponse> for RaidRaftStorage {
         let snapshot_path = self.snapshot_path(&snapshot_id);
 
         // Get current state from RAID manager
-        let artifacts = {
-            let manager = self.raid_manager.read().await;
-            manager.list_artifacts().await
-        };
-        let nodes = {
-            let manager = self.raid_manager.read().await;
-            manager.list_nodes().await
-        };
+        let artifacts = self.raid_manager.list_artifacts().await;
+        let nodes = self.raid_manager.list_nodes().await;
 
         // Serialize snapshot data (artifacts and nodes)
         let snapshot_data = serde_json::json!({
@@ -770,13 +907,13 @@ impl RaftStorage<RaidRaftOperation, RaidRaftResponse> for RaidRaftStorage {
 #[cfg(feature = "raft")]
 pub struct RaidRaftStateMachine {
     /// Reference to the RAID manager
-    raid_manager: Arc<RwLock<RaidManager>>,
+    raid_manager: Arc<RaidManager>,
 }
 
 #[cfg(feature = "raft")]
 impl RaidRaftStateMachine {
     /// Create a new Raft state machine
-    pub fn new(raid_manager: Arc<RwLock<RaidManager>>) -> Self {
+    pub fn new(raid_manager: Arc<RaidManager>) -> Self {
         Self { raid_manager }
     }
 
@@ -791,14 +928,12 @@ impl RaidRaftStateMachine {
                 data,
                 metadata: _metadata,
             } => {
-                let manager = self.raid_manager.read().await;
-                let artifact_ref = manager.put_artifact(artifact_id, data).await?;
+                let artifact_ref = self.raid_manager.put_artifact(artifact_id, data).await?;
                 Ok(RaidRaftResponse::Success {
                     message: format!("Artifact {} stored", artifact_ref.id),
                 })
             }
             RaidRaftOperation::DeleteArtifact { artifact_id } => {
-                let manager = self.raid_manager.read().await;
                 let id = Uuid::parse_str(artifact_id).map_err(|e| {
                     AppError::ValidationError(format!(
                         "Invalid artifact_id UUID '{}': {}. Suggestion: Use a canonical UUID string (e.g. 550e8400-e29b-41d4-a716-446655440000).",
@@ -806,7 +941,7 @@ impl RaidRaftStateMachine {
                     ))
                 })?;
 
-                manager.delete_artifact(id).await?;
+                self.raid_manager.delete_artifact(id).await?;
                 Ok(RaidRaftResponse::Success {
                     message: format!("Artifact {} deleted", artifact_id),
                 })
@@ -864,6 +999,15 @@ impl AppData for RaidRaftOperation {}
 #[cfg(feature = "raft")]
 impl AppDataResponse for RaidRaftResponse {}
 
+/// Shared handle to the initialized async-raft instance.
+#[cfg(feature = "raft")]
+type RaidRaftInstance = Raft<
+    RaidRaftOperation,
+    RaidRaftResponse,
+    crate::raid::raft_transport::HttpRaftTransport,
+    RaidRaftStorage,
+>;
+
 /// Raft node wrapper for Distributed RAID
 ///
 /// This wraps the async-raft Raft instance and provides
@@ -872,22 +1016,9 @@ impl AppDataResponse for RaidRaftResponse {}
 pub struct RaidRaftNode {
     /// Raft instance (initialized in initialize())
     /// Using Arc<RwLock<>> for interior mutability since Raft needs to be mutable
-    raft_instance: Arc<
-        RwLock<
-            Option<
-                Raft<
-                    RaidRaftOperation,
-                    RaidRaftResponse,
-                    crate::raid::raft_transport::HttpRaftTransport,
-                    RaidRaftStorage,
-                >,
-            >,
-        >,
-    >,
+    raft_instance: Arc<RwLock<Option<RaidRaftInstance>>>,
     /// Configuration
     config: RaftConfig,
-    /// RAID manager reference
-    raid_manager: Arc<RwLock<RaidManager>>,
     /// Raft storage
     storage: RaidRaftStorage,
     /// Raft state machine
@@ -901,7 +1032,7 @@ impl RaidRaftNode {
     /// Create a new Raft node
     pub fn new(
         config: RaftConfig,
-        raid_manager: Arc<RwLock<RaidManager>>,
+        raid_manager: Arc<RaidManager>,
         storage_path: std::path::PathBuf,
     ) -> Result<Self, AppError> {
         let storage = RaidRaftStorage::new(config.node_id, raid_manager.clone(), storage_path);
@@ -911,7 +1042,6 @@ impl RaidRaftNode {
         Ok(Self {
             raft_instance: Arc::new(RwLock::new(None)),
             config,
-            raid_manager,
             storage,
             state_machine,
             transport,
@@ -1301,5 +1431,94 @@ impl RaidRaftNode {
 
     pub async fn current_role(&self) -> String {
         "Disabled".to_string()
+    }
+}
+
+#[cfg(all(test, feature = "raft"))]
+mod raft_env_tests {
+    use super::*;
+    use std::collections::HashMap;
+
+    fn lookup<'a>(map: &'a HashMap<&'a str, &'a str>) -> impl Fn(&str) -> Option<String> + 'a {
+        move |key| map.get(key).map(|value| (*value).to_string())
+    }
+
+    #[test]
+    fn raft_disabled_by_default() {
+        let empty = HashMap::new();
+        let config = RaftEnvConfig::from_lookup(lookup(&empty)).expect("config");
+        assert!(!config.enabled);
+        assert_eq!(config.raft, RaftConfig::default());
+        assert!(config.peers.is_empty());
+    }
+
+    #[test]
+    fn raft_enabled_parses_bool_forms() {
+        for raw in ["1", "true", "YES", "on"] {
+            let mut map = HashMap::new();
+            map.insert("POOLAI_RAFT_ENABLED", raw);
+            let config = RaftEnvConfig::from_lookup(lookup(&map)).expect("config");
+            assert!(config.enabled, "{raw} should enable raft");
+        }
+        let mut map = HashMap::new();
+        map.insert("POOLAI_RAFT_ENABLED", "0");
+        assert!(!RaftEnvConfig::from_lookup(lookup(&map)).unwrap().enabled);
+    }
+
+    #[test]
+    fn raft_cluster_and_peers_parse() {
+        let mut map = HashMap::new();
+        map.insert("POOLAI_RAFT_ENABLED", "true");
+        map.insert("POOLAI_RAFT_NODE_ID", "2");
+        map.insert("POOLAI_RAFT_MEMBERS", "1,2,3");
+        map.insert(
+            "POOLAI_RAFT_PEERS",
+            "1=http://127.0.0.1:8080, 3=http://127.0.0.1:8082",
+        );
+        map.insert("POOLAI_RAFT_DATA_DIR", "target/raft-test");
+        let config = RaftEnvConfig::from_lookup(lookup(&map)).expect("config");
+        assert!(config.enabled);
+        assert_eq!(config.raft.node_id, 2);
+        assert_eq!(config.raft.cluster_members, vec![1, 2, 3]);
+        assert_eq!(config.peers.len(), 2);
+        assert_eq!(config.peers[1], (3, "http://127.0.0.1:8082".to_string()));
+        assert_eq!(
+            config.storage_path,
+            std::path::PathBuf::from("target/raft-test")
+        );
+    }
+
+    #[test]
+    fn raft_node_id_is_added_to_members() {
+        let mut map = HashMap::new();
+        map.insert("POOLAI_RAFT_NODE_ID", "7");
+        let config = RaftEnvConfig::from_lookup(lookup(&map)).unwrap();
+        assert_eq!(config.raft.cluster_members, vec![7]);
+    }
+
+    #[test]
+    fn raft_data_dir_falls_back_to_data_path() {
+        let mut map = HashMap::new();
+        map.insert("POOLAI_DATA_PATH", "target/poolai-data");
+        let config = RaftEnvConfig::from_lookup(lookup(&map)).unwrap();
+        assert_eq!(
+            config.storage_path,
+            std::path::PathBuf::from("target/poolai-data").join("raft")
+        );
+    }
+
+    #[test]
+    fn raft_invalid_values_are_errors() {
+        let mut map = HashMap::new();
+        map.insert("POOLAI_RAFT_ENABLED", "maybe");
+        assert!(RaftEnvConfig::from_lookup(lookup(&map)).is_err());
+
+        let mut map = HashMap::new();
+        map.insert("POOLAI_RAFT_MEMBERS", "1,x");
+        assert!(RaftEnvConfig::from_lookup(lookup(&map)).is_err());
+
+        let mut map = HashMap::new();
+        map.insert("POOLAI_RAFT_PEERS", "1-http://x");
+        assert!(RaftEnvConfig::from_lookup(lookup(&map)).is_err());
     }
 }

@@ -475,15 +475,18 @@ impl AppState {
             .map_err(|_| "raid_manager handle already attached".to_string())
     }
 
-    /// Attach a Raft node for integration tests (feature **`raft`** + **`test-utils`**).
-    #[cfg(all(feature = "raft", feature = "test-utils"))]
-    pub fn attach_raft_node_for_test(&self, node: Arc<RaidRaftNode>) -> Result<(), String> {
+    /// Attach a Raft node at startup (feature **`raft`**).
+    ///
+    /// The node is constructed by `main` when `POOLAI_RAFT_ENABLED` is set and is
+    /// shared by the `/raft/*` RPC routes and `GET /api/v1/raid/status`.
+    #[cfg(feature = "raft")]
+    pub fn attach_raft_node(&self, node: Arc<RaidRaftNode>) -> Result<(), String> {
         self.raft_node
             .set(node)
             .map_err(|_| "raft_node handle already attached".to_string())
     }
 
-    /// Raft node handle when attached at startup or via [`Self::attach_raft_node_for_test`].
+    /// Raft node handle when attached at startup.
     #[cfg(feature = "raft")]
     pub fn raft_node(&self) -> Option<Arc<RaidRaftNode>> {
         self.raft_node.get().cloned()

@@ -10,6 +10,8 @@
 
 **UIX-8.6 research (2026-12-12):** axum 0.8 can merge a sub-router that already holds its own state into `Router<ApiContext>` because `with_state` returns `Router<S2>` with `S2` inferred by the caller. The real blocker is that no `RaidRaftNode` is constructed at startup (`AppState.raft_node` is only set by `attach_raft_node_for_test`), so cluster config/storage/transport is the decision. `async-raft` is unmaintained (upstream #140 open since 2022); `openraft` 0.10.2 is the maintained descendant (MSRV 1.88, pre-1.0 API) — migration is a separate owner band.
 
+**UIX-8.6 done (2026-12-12, session 3):** owner picked **disabled by default** + **env config**. `RaftEnvConfig` (`POOLAI_RAFT_{ENABLED,NODE_ID,MEMBERS,PEERS,DATA_DIR,ELECTION_TIMEOUT_MS,HEARTBEAT_MS}`), node built in `main` from the **global** `RaidManager`, `attach_raft_node` (no longer test-only), `/raft/*` merged into the server router only when attached. Gates: `cargo test-raft-ci` green (10 tests across 3 binaries), `raft_integration` 14/14, clippy `raft,test-utils` lib 0, live `/raft/vote` 404 → 422 when enabled. `openraft` migration stays a separate owner band; `/raft/*` auth is an open owner decision. Remaining UI queue: **UIX-8.8** (full gate, CI).
+
 Maintenance mode (FM §5.15) · band 127 drained.
 
 Enterprise horizon v2 (FM §5.14b / §5.17) · Project close extension (FM §5.18 @ S2278).

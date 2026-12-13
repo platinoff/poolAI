@@ -71,6 +71,12 @@ impl HttpRaftTransport {
     }
 }
 
+impl Default for HttpRaftTransport {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// Implement RaftNetwork trait for HTTP/HTTPS transport
 #[cfg(feature = "raft")]
 #[async_trait]

@@ -14,7 +14,6 @@ use poolai::raid::{RaidConfig, RaidManager, RaidMode};
 use serde_json::Value;
 use std::sync::Arc;
 use tempfile::TempDir;
-use tokio::sync::RwLock;
 use tower::ServiceExt;
 
 async fn build_api_context(temp: &TempDir, with_raft: bool) -> ApiContext {
@@ -34,14 +33,14 @@ async fn build_api_context(temp: &TempDir, with_raft: bool) -> ApiContext {
         .expect("attach raid");
 
     if with_raft {
-        let raid_manager = Arc::new(RwLock::new(RaidManager::new(RaidConfig {
+        let raid_manager = Arc::new(RaidManager::new(RaidConfig {
             mode: RaidMode::Local,
             base_path: temp.path().join("raft-data"),
             quota_bytes: None,
             retention_days: None,
             gc_on_startup: false,
-        })));
-        raid_manager.write().await.initialize().await.unwrap();
+        }));
+        raid_manager.initialize().await.unwrap();
 
         let raft_config = RaftConfig {
             node_id: 1,
@@ -55,7 +54,7 @@ async fn build_api_context(temp: &TempDir, with_raft: bool) -> ApiContext {
         let _ = raft_node.wait_for_leader(3000).await;
 
         state
-            .attach_raft_node_for_test(Arc::new(raft_node))
+            .attach_raft_node(Arc::new(raft_node))
             .expect("attach raft");
     }
 
@@ -116,4 +115,52 @@ async fn wire_raft_status_includes_role_and_term_when_node_attached() {
         role == "Leader" || role == "Follower" || role == "Candidate",
         "unexpected raft role: {role}"
     );
+}
+
+#[tokio::test]
+async fn wire_raft_rpc_routes_merge_only_when_node_attached() {
+    let temp = TempDir::new().unwrap();
+
+    // With a node: the merged /raft/* routes reach the handlers (not 404).
+    let ctx = build_api_context(&temp, true).await;
+    let node = ctx.raft_node().expect("raft node attached");
+    let app: Router = Router::new()
+        .nest("/api/v1", create_raid_routes())
+        .merge(poolai::network::api::raft_rpc::create_raft_rpc_routes(node))
+        .with_state(ctx);
+    let status = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/raft/vote")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+        .status();
+    assert_ne!(
+        status,
+        StatusCode::NOT_FOUND,
+        "/raft/vote must be merged when a node is attached"
+    );
+
+    // Without a node: the same route is absent.
+    let temp = TempDir::new().unwrap();
+    let ctx = build_api_context(&temp, false).await;
+    let app: Router = Router::new()
+        .nest("/api/v1", create_raid_routes())
+        .with_state(ctx);
+    let status = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/raft/vote")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+        .status();
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

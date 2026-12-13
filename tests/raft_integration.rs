@@ -17,8 +17,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 #[cfg(feature = "raft")]
 use tempfile::TempDir;
-#[cfg(feature = "raft")]
-use tokio::sync::RwLock;
 
 #[cfg(feature = "raft")]
 #[tokio::test]
@@ -34,8 +32,8 @@ async fn test_raft_node_creation() {
         gc_on_startup: false,
     };
 
-    let raid_manager = Arc::new(RwLock::new(RaidManager::new(raid_config)));
-    raid_manager.write().await.initialize().await.unwrap();
+    let raid_manager = Arc::new(RaidManager::new(raid_config));
+    raid_manager.initialize().await.unwrap();
 
     let raft_config = RaftConfig {
         node_id: 1,
@@ -79,8 +77,8 @@ async fn test_raft_state_machine_apply_operation() {
         gc_on_startup: false,
     };
 
-    let raid_manager = Arc::new(RwLock::new(RaidManager::new(raid_config)));
-    raid_manager.write().await.initialize().await.unwrap();
+    let raid_manager = Arc::new(RaidManager::new(raid_config));
+    raid_manager.initialize().await.unwrap();
 
     let state_machine = RaidRaftStateMachine::new(raid_manager.clone());
 
@@ -114,8 +112,8 @@ async fn test_raft_storage_paths() {
         gc_on_startup: false,
     };
 
-    let raid_manager = Arc::new(RwLock::new(RaidManager::new(raid_config)));
-    raid_manager.write().await.initialize().await.unwrap();
+    let raid_manager = Arc::new(RaidManager::new(raid_config));
+    raid_manager.initialize().await.unwrap();
 
     let storage = RaidRaftStorage::new(1, raid_manager, storage_path.clone());
 
@@ -141,8 +139,8 @@ async fn test_raft_node_apply_operation() {
         gc_on_startup: false,
     };
 
-    let raid_manager = Arc::new(RwLock::new(RaidManager::new(raid_config)));
-    raid_manager.write().await.initialize().await.unwrap();
+    let raid_manager = Arc::new(RaidManager::new(raid_config));
+    raid_manager.initialize().await.unwrap();
 
     let raft_config = RaftConfig {
         node_id: 1,
@@ -246,8 +244,8 @@ async fn test_raft_multi_node_setup() {
         gc_on_startup: false,
     };
 
-    let raid_manager1 = Arc::new(RwLock::new(RaidManager::new(raid_config1)));
-    raid_manager1.write().await.initialize().await.unwrap();
+    let raid_manager1 = Arc::new(RaidManager::new(raid_config1));
+    raid_manager1.initialize().await.unwrap();
 
     let raft_config1 = RaftConfig {
         node_id: 1,
@@ -268,8 +266,8 @@ async fn test_raft_multi_node_setup() {
         gc_on_startup: false,
     };
 
-    let raid_manager2 = Arc::new(RwLock::new(RaidManager::new(raid_config2)));
-    raid_manager2.write().await.initialize().await.unwrap();
+    let raid_manager2 = Arc::new(RaidManager::new(raid_config2));
+    raid_manager2.initialize().await.unwrap();
 
     let raft_config2 = RaftConfig {
         node_id: 2,
@@ -334,8 +332,8 @@ async fn test_raft_cluster_initialization() {
         gc_on_startup: false,
     };
 
-    let raid_manager = Arc::new(RwLock::new(RaidManager::new(raid_config)));
-    raid_manager.write().await.initialize().await.unwrap();
+    let raid_manager = Arc::new(RaidManager::new(raid_config));
+    raid_manager.initialize().await.unwrap();
 
     // Test single-node cluster initialization (should work)
     let raft_config = RaftConfig {
@@ -393,8 +391,8 @@ async fn test_raft_leader_election_metrics() {
         gc_on_startup: false,
     };
 
-    let raid_manager = Arc::new(RwLock::new(RaidManager::new(raid_config)));
-    raid_manager.write().await.initialize().await.unwrap();
+    let raid_manager = Arc::new(RaidManager::new(raid_config));
+    raid_manager.initialize().await.unwrap();
 
     // Test single-node cluster - should become leader
     let raft_config = RaftConfig {
@@ -447,8 +445,8 @@ async fn test_raft_multi_node_leader_election_setup() {
         gc_on_startup: false,
     };
 
-    let raid_manager1 = Arc::new(RwLock::new(RaidManager::new(raid_config1)));
-    raid_manager1.write().await.initialize().await.unwrap();
+    let raid_manager1 = Arc::new(RaidManager::new(raid_config1));
+    raid_manager1.initialize().await.unwrap();
 
     let raft_config1 = RaftConfig {
         node_id: 1,
@@ -469,8 +467,8 @@ async fn test_raft_multi_node_leader_election_setup() {
         gc_on_startup: false,
     };
 
-    let raid_manager2 = Arc::new(RwLock::new(RaidManager::new(raid_config2)));
-    raid_manager2.write().await.initialize().await.unwrap();
+    let raid_manager2 = Arc::new(RaidManager::new(raid_config2));
+    raid_manager2.initialize().await.unwrap();
 
     let raft_config2 = RaftConfig {
         node_id: 2,
@@ -491,8 +489,8 @@ async fn test_raft_multi_node_leader_election_setup() {
         gc_on_startup: false,
     };
 
-    let raid_manager3 = Arc::new(RwLock::new(RaidManager::new(raid_config3)));
-    raid_manager3.write().await.initialize().await.unwrap();
+    let raid_manager3 = Arc::new(RaidManager::new(raid_config3));
+    raid_manager3.initialize().await.unwrap();
 
     let raft_config3 = RaftConfig {
         node_id: 3,
@@ -601,8 +599,8 @@ async fn test_raft_log_replication_single_node() {
         gc_on_startup: false,
     };
 
-    let raid_manager = Arc::new(RwLock::new(RaidManager::new(raid_config)));
-    raid_manager.write().await.initialize().await.unwrap();
+    let raid_manager = Arc::new(RaidManager::new(raid_config));
+    raid_manager.initialize().await.unwrap();
 
     let raft_config = RaftConfig {
         node_id: 1,
@@ -677,8 +675,8 @@ async fn test_raft_log_replication_multiple_operations() {
         gc_on_startup: false,
     };
 
-    let raid_manager = Arc::new(RwLock::new(RaidManager::new(raid_config)));
-    raid_manager.write().await.initialize().await.unwrap();
+    let raid_manager = Arc::new(RaidManager::new(raid_config));
+    raid_manager.initialize().await.unwrap();
 
     let raft_config = RaftConfig {
         node_id: 1,
@@ -753,8 +751,8 @@ async fn test_raft_failover_node_removal() {
         gc_on_startup: false,
     };
 
-    let raid_manager1 = Arc::new(RwLock::new(RaidManager::new(raid_config1)));
-    raid_manager1.write().await.initialize().await.unwrap();
+    let raid_manager1 = Arc::new(RaidManager::new(raid_config1));
+    raid_manager1.initialize().await.unwrap();
 
     let raft_config1 = RaftConfig {
         node_id: 1,
@@ -775,8 +773,8 @@ async fn test_raft_failover_node_removal() {
         gc_on_startup: false,
     };
 
-    let raid_manager2 = Arc::new(RwLock::new(RaidManager::new(raid_config2)));
-    raid_manager2.write().await.initialize().await.unwrap();
+    let raid_manager2 = Arc::new(RaidManager::new(raid_config2));
+    raid_manager2.initialize().await.unwrap();
 
     let raft_config2 = RaftConfig {
         node_id: 2,
@@ -855,8 +853,8 @@ async fn test_raft_failover_continuity() {
         gc_on_startup: false,
     };
 
-    let raid_manager = Arc::new(RwLock::new(RaidManager::new(raid_config)));
-    raid_manager.write().await.initialize().await.unwrap();
+    let raid_manager = Arc::new(RaidManager::new(raid_config));
+    raid_manager.initialize().await.unwrap();
 
     // Test that a single-node cluster can continue operations after "failover"
     // (In single-node, there's no actual failover, but we test continuity)
@@ -947,8 +945,8 @@ async fn test_raft_failover_term_consistency() {
         gc_on_startup: false,
     };
 
-    let raid_manager = Arc::new(RwLock::new(RaidManager::new(raid_config)));
-    raid_manager.write().await.initialize().await.unwrap();
+    let raid_manager = Arc::new(RaidManager::new(raid_config));
+    raid_manager.initialize().await.unwrap();
 
     let raft_config = RaftConfig {
         node_id: 1,

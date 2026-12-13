@@ -81,11 +81,19 @@ pub async fn start_server(addr: SocketAddr, app_state: ApiContext) {
             // Trailing-slash compat for UI entrypoint.
             .route("/ui/", get(|| async { Redirect::permanent("/ui") }))
             .nest("/api/v1", api::create_api_routes())
-            .nest("/ui", ui::create_ui_routes())
-            // Add security headers middleware to all responses
-            .layer(middleware::from_fn(
-                security_headers::security_headers_middleware,
-            ));
+            .nest("/ui", ui::create_ui_routes());
+
+        // Raft RPC (`/raft/*`) exists only when a Raft node was attached at startup.
+        #[cfg(feature = "raft")]
+        let router = match app_state.raft_node() {
+            Some(node) => router.merge(api::raft_rpc::create_raft_rpc_routes(node)),
+            None => router,
+        };
+
+        // Add security headers middleware to all responses
+        let router = router.layer(middleware::from_fn(
+            security_headers::security_headers_middleware,
+        ));
 
         // Add enterprise API routes if feature is enabled
         #[cfg(feature = "enterprise")]

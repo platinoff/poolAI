@@ -42,8 +42,14 @@ async fn raft_install_snapshot_handler(
 }
 
 /// Routes expected by [`crate::raid::raft_transport::HttpRaftTransport`].
+///
+/// Generic over the outer router state so it can be merged into
+/// `Router<ApiContext>` at the server or served standalone as `Router<()>`.
 #[cfg(feature = "raft")]
-pub fn create_raft_rpc_routes(node: Arc<RaidRaftNode>) -> Router {
+pub fn create_raft_rpc_routes<S>(node: Arc<RaidRaftNode>) -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
     Router::new()
         .route("/raft/append-entries", post(raft_append_entries_handler))
         .route("/raft/vote", post(raft_vote_handler))

@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tempfile::TempDir;
 use tokio::net::TcpListener;
-use tokio::sync::{oneshot, RwLock};
+use tokio::sync::oneshot;
 
 struct HarnessNode {
     node_id: u64,
@@ -32,13 +32,8 @@ async fn spawn_harness_node(temp: &TempDir, node_id: u64, members: &[u64]) -> Ha
         retention_days: None,
         gc_on_startup: false,
     };
-    let raid_manager = Arc::new(RwLock::new(RaidManager::new(raid_config)));
-    raid_manager
-        .write()
-        .await
-        .initialize()
-        .await
-        .expect("raid init");
+    let raid_manager = Arc::new(RaidManager::new(raid_config));
+    raid_manager.initialize().await.expect("raid init");
 
     let raft_config = RaftConfig {
         node_id,
