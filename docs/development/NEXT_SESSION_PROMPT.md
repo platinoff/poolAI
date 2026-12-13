@@ -8,6 +8,8 @@
 
 **PoolAI UI full handoff (2026-12-02):** `POOLAI_UI_FULL_INTERFACE_2026-12-02.md` + `POOLAI_UI_HANDOFF_DRAIN_2026-12-02.md`. UIX-6 read-only complete; UIX-8.1 partial; UIX-8.2 re-scoped; **UIX-8.2a + 8.2b + 8.3 + 8.4 + 8.5 + 8.7 done** (jobs write auth, admin jobs forms, memory register form, rewards write API+form, ai_ml honest wiring, role-aware nav/i18n/a11y; remaining 8.6/8.8). GSV handoff `docs/gsv/reports/POOLAI_UI_FULL_HANDOFF_2026-12-02.md`. No full poolAI interface claim; no `:8091`; no silent `enterprise`; no `git add -A`.
 
+**UIX-8.6 research (2026-12-12):** axum 0.8 can merge a sub-router that already holds its own state into `Router<ApiContext>` because `with_state` returns `Router<S2>` with `S2` inferred by the caller. The real blocker is that no `RaidRaftNode` is constructed at startup (`AppState.raft_node` is only set by `attach_raft_node_for_test`), so cluster config/storage/transport is the decision. `async-raft` is unmaintained (upstream #140 open since 2022); `openraft` 0.10.2 is the maintained descendant (MSRV 1.88, pre-1.0 API) — migration is a separate owner band.
+
 Maintenance mode (FM §5.15) · band 127 drained.
 
 Enterprise horizon v2 (FM §5.14b / §5.17) · Project close extension (FM §5.18 @ S2278).
