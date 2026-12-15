@@ -4359,6 +4359,12 @@ async fn help_page() -> Html<String> {
         r#"<div class="card">
   <h2 style="margin-top:0">Getting started</h2>
   <p class="muted">PoolAI is a local-first grid/router. Start read-only, then connect workers.</p>
+  <h3>First run in 3 steps</h3>
+  <ol class="first-run">
+    <li><a href="/ui/status">Check status</a> — is the server up? <code>GET /api/v1/status</code></li>
+    <li><a href="/ui/workers">Connect a worker</a> — register or inspect workers <code>GET /api/v1/workers</code></li>
+    <li><a href="/ui/libs">Register libraries</a> — models and weights <code>GET /api/v1/libraries</code></li>
+  </ol>
   <ol>
     <li><a href="/ui/status">Status</a> — is PoolAI running? <code>/api/v1/status</code></li>
     <li><a href="/ui/health">Health</a> — database / memory / workers / GPU checks <code>/api/v1/health</code></li>
@@ -6103,7 +6109,10 @@ mod uix5_kv_help_tests {
         let (status, html) = get(app, "/help").await;
         assert_eq!(status, StatusCode::OK);
         assert!(html.contains("Getting started"));
+        assert!(html.contains("First run in 3 steps"));
         assert!(html.contains("/api/v1/status"));
+        assert!(html.contains("/api/v1/workers"));
+        assert!(html.contains("/api/v1/libraries"));
     }
 }
 
