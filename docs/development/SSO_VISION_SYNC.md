@@ -40,7 +40,7 @@ bash bin/run-poolai.sh quick --sso-vision-sync
 
 - ui-core: [`sso_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/sso_vision_sync_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `sso_vision_sync_integration.rs`, `galaxy_horizon_s1319_integration.rs`
+- tests: `sso_vision_sync_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1319_integration.rs`
 - stand-smoke export shape: `sso_vision_sync_band68_export_shape_ph_s1323`
 - prior: [`SSO_DOCS_CANON.md`](./SSO_DOCS_CANON.md) · [`SSO_LOC_AUDIT.md`](./SSO_LOC_AUDIT.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)

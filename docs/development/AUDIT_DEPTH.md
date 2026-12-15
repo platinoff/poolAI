@@ -34,7 +34,7 @@ bash bin/run-poolai.sh quick --audit
 
 - ui-core: [`audit_depth.rs`](../../crates/poolai-ui-core/src/audit_depth.rs)
 - domain: [`audit.rs`](../../src/enterprise/audit.rs) — `POOLAI_AUDIT_STORE`, `audit_store_mode()`, event field stub
-- tests: `audit_depth_audit.rs`, `galaxy_horizon_s1349_integration.rs`
+- tests: `audit_depth_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1349_integration.rs`
 - stand-smoke export shape: `audit_band71_export_shape_ph_s1353`
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)
 

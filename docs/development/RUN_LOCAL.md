@@ -424,7 +424,7 @@ VERIFY_MIGRATION_ADVISORY=1 bash bin/verify-dev-stand.sh
 | `migration_ui_js_candidate_count` | Admin JS glue files pending wasm (PH-S1102) |
 | `migration_e2e_archived_count` | Archived Playwright API specs with Rust canon (PH-S1103) |
 
-Module: [`rust_migration_advisory_depth.rs`](../../crates/poolai-ui-core/src/rust_migration_advisory_depth.rs) · tests: `rust_migration_advisory_audit.rs`, `galaxy_horizon_s1099_integration.rs`.
+Module: [`rust_migration_advisory_depth.rs`](../../crates/poolai-ui-core/src/rust_migration_advisory_depth.rs) · tests: `rust_migration_advisory_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1099_integration.rs`.
 
 ### PH-S1110: STABLE touch-up (band 47)
 
@@ -443,7 +443,7 @@ VERIFY_STABLE_TOUCHUP=1 bash bin/verify-dev-stand.sh
 | `stable_criteria_total` | STABLE maintenance criteria registry size (PH-S1112) |
 | `stable_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`stable_state_touchup_depth.rs`](../../crates/poolai-ui-core/src/stable_state_touchup_depth.rs) · tests: `stable_state_touchup_audit.rs`, `galaxy_horizon_s1109_integration.rs`.
+Module: [`stable_state_touchup_depth.rs`](../../crates/poolai-ui-core/src/stable_state_touchup_depth.rs) · tests: `stable_state_touchup_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1109_integration.rs`.
 
 ### PH-S1120: Edge verification horizon (band 48)
 
@@ -462,7 +462,7 @@ VERIFY_EDGE_VERIFICATION=1 bash bin/verify-dev-stand.sh
 | `edge_verification_criteria_total` | Edge verification criteria registry size (PH-S1121) |
 | `edge_verification_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`galaxy_edge_verification_depth.rs`](../../crates/poolai-ui-core/src/galaxy_edge_verification_depth.rs) · tests: `galaxy_edge_verification_audit.rs`, `galaxy_horizon_s1119_integration.rs`.
+Module: [`galaxy_edge_verification_depth.rs`](../../crates/poolai-ui-core/src/galaxy_edge_verification_depth.rs) · tests: `galaxy_edge_verification_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1119_integration.rs`.
 
 ### PH-S1130: Pre-push vision canon gate (band 49)
 
@@ -482,7 +482,7 @@ VERIFY_PRE_PUSH_CANON=1 bash bin/verify-dev-stand.sh
 | `pre_push_criteria_total` | Pre-push canon criteria registry size (PH-S1131) |
 | `pre_push_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`pre_push_hook_depth.rs`](../../crates/poolai-ui-core/src/pre_push_hook_depth.rs) · tests: `pre_push_hook_audit.rs`, `galaxy_horizon_s1129_integration.rs` · docs: [`PRE_PUSH_HOOK.md`](./PRE_PUSH_HOOK.md).
+Module: [`pre_push_hook_depth.rs`](../../crates/poolai-ui-core/src/pre_push_hook_depth.rs) · tests: `pre_push_hook_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1129_integration.rs` · docs: [`PRE_PUSH_HOOK.md`](./PRE_PUSH_HOOK.md).
 
 ### PH-S1140: CI canon gate (band 50)
 
@@ -503,7 +503,7 @@ VERIFY_CI_CANON=1 bash bin/verify-dev-stand.sh
 | `ci_canon_criteria_total` | CI canon criteria registry size (PH-S1141) |
 | `ci_canon_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`ci_canon_depth.rs`](../../crates/poolai-ui-core/src/ci_canon_depth.rs) · tests: `ci_canon_audit.rs`, `galaxy_horizon_s1139_integration.rs` · docs: [`CI_CANON.md`](./CI_CANON.md).
+Module: [`ci_canon_depth.rs`](../../crates/poolai-ui-core/src/ci_canon_depth.rs) · tests: `ci_canon_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1139_integration.rs` · docs: [`CI_CANON.md`](./CI_CANON.md).
 
 ### PH-S1150: Tenant persistence (band 51)
 
@@ -523,7 +523,7 @@ VERIFY_TENANT_PERSIST=1 bash bin/verify-dev-stand.sh
 | `tenant_persist_criteria_total` | Tenant persist criteria registry size (PH-S1151) |
 | `tenant_persist_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`tenant_persistence_depth.rs`](../../crates/poolai-ui-core/src/tenant_persistence_depth.rs) · tests: `tenant_persistence_audit.rs`, `galaxy_horizon_s1149_integration.rs` · docs: [`TENANT_PERSIST.md`](./TENANT_PERSIST.md) · roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md).
+Module: [`tenant_persistence_depth.rs`](../../crates/poolai-ui-core/src/tenant_persistence_depth.rs) · tests: `tenant_persistence_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1149_integration.rs` · docs: [`TENANT_PERSIST.md`](./TENANT_PERSIST.md) · roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md).
 
 ### PH-S1164: Tenant store wire (band 52)
 
@@ -543,7 +543,7 @@ VERIFY_TENANT_STORE=1 bash bin/verify-dev-stand.sh
 | `tenant_store_criteria_total` | Tenant store-wire criteria registry size |
 | `tenant_store_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`tenant_depth.rs`](../../crates/poolai-ui-core/src/tenant_depth.rs) · tests: `tenant_store_audit.rs`, `tenant_store_wire_integration.rs`, `galaxy_horizon_s1159_integration.rs` · docs: [`TENANT_STORE.md`](./TENANT_STORE.md).
+Module: [`tenant_depth.rs`](../../crates/poolai-ui-core/src/tenant_depth.rs) · tests: `tenant_store_audit.rs`, `tenant_store_wire_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1159_integration.rs` · docs: [`TENANT_STORE.md`](./TENANT_STORE.md).
 
 ### PH-S1176: Tenant HTTP API contracts (band 53)
 
@@ -563,7 +563,7 @@ VERIFY_TENANT_API=1 bash bin/verify-dev-stand.sh
 | `tenant_api_criteria_total` | Tenant HTTP API criteria registry size |
 | `tenant_api_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`tenant_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/tenant_api_contracts_depth.rs) · tests: `tenant_api_contracts_integration.rs`, `galaxy_horizon_s1169_integration.rs` · docs: [`TENANT_API.md`](./TENANT_API.md).
+Module: [`tenant_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/tenant_api_contracts_depth.rs) · tests: `tenant_api_contracts_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1169_integration.rs` · docs: [`TENANT_API.md`](./TENANT_API.md).
 
 ### PH-S1185: Tenant admin/ops glue (band 54)
 
@@ -583,7 +583,7 @@ VERIFY_TENANT_ADMIN_OPS=1 bash bin/verify-dev-stand.sh
 | `tenant_admin_ops_criteria_total` | Tenant admin/ops criteria registry size |
 | `tenant_admin_ops_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`tenant_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/tenant_admin_ops_depth.rs) · tests: `tenant_admin_ops_integration.rs`, `galaxy_horizon_s1179_integration.rs` · docs: [`TENANT_ADMIN_OPS.md`](./TENANT_ADMIN_OPS.md).
+Module: [`tenant_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/tenant_admin_ops_depth.rs) · tests: `tenant_admin_ops_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1179_integration.rs` · docs: [`TENANT_ADMIN_OPS.md`](./TENANT_ADMIN_OPS.md).
 
 ### PH-S1194: Tenant live stand smoke (band 55)
 
@@ -607,7 +607,7 @@ VERIFY_TENANT_STAND_SMOKE=1 bash bin/verify-dev-stand.sh
 | `tenant_stand_smoke_criteria_total` | Tenant stand-smoke criteria registry size |
 | `tenant_stand_smoke_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`tenant_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/tenant_stand_smoke_depth.rs) · tests: `tenant_stand_smoke_integration.rs`, `galaxy_horizon_s1189_integration.rs` · docs: [`TENANT_STAND_SMOKE.md`](./TENANT_STAND_SMOKE.md).
+Module: [`tenant_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/tenant_stand_smoke_depth.rs) · tests: `tenant_stand_smoke_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1189_integration.rs` · docs: [`TENANT_STAND_SMOKE.md`](./TENANT_STAND_SMOKE.md).
 
 ### PH-S1204: Tenant loc-audit aggregate (band 56)
 
@@ -627,7 +627,7 @@ VERIFY_TENANT_LOC_AUDIT=1 bash bin/verify-dev-stand.sh
 | `tenant_loc_audit_criteria_total` | Tenant loc-audit criteria registry size |
 | `tenant_loc_audit_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`tenant_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/tenant_loc_audit_depth.rs) · tests: `tenant_loc_audit_integration.rs`, `galaxy_horizon_s1199_integration.rs` · docs: [`TENANT_LOC_AUDIT.md`](./TENANT_LOC_AUDIT.md).
+Module: [`tenant_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/tenant_loc_audit_depth.rs) · tests: `tenant_loc_audit_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1199_integration.rs` · docs: [`TENANT_LOC_AUDIT.md`](./TENANT_LOC_AUDIT.md).
 
 ### PH-S1214: Tenant docs canon (band 57)
 
@@ -647,7 +647,7 @@ VERIFY_TENANT_DOCS_CANON=1 bash bin/verify-dev-stand.sh
 | `tenant_docs_canon_criteria_total` | Tenant docs-canon criteria registry size |
 | `tenant_docs_canon_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`tenant_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/tenant_docs_canon_depth.rs) · tests: `tenant_docs_canon_integration.rs`, `galaxy_horizon_s1209_integration.rs` · docs: [`TENANT_DOCS_CANON.md`](./TENANT_DOCS_CANON.md).
+Module: [`tenant_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/tenant_docs_canon_depth.rs) · tests: `tenant_docs_canon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1209_integration.rs` · docs: [`TENANT_DOCS_CANON.md`](./TENANT_DOCS_CANON.md).
 
 ### PH-S1224: Tenant vision sync (band 58)
 
@@ -667,7 +667,7 @@ VERIFY_TENANT_VISION_SYNC=1 bash bin/verify-dev-stand.sh
 | `tenant_vision_sync_criteria_total` | Tenant vision-sync criteria registry size |
 | `tenant_vision_sync_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`tenant_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/tenant_vision_sync_depth.rs) · tests: `tenant_vision_sync_integration.rs`, `galaxy_horizon_s1219_integration.rs` · docs: [`TENANT_VISION_SYNC.md`](./TENANT_VISION_SYNC.md).
+Module: [`tenant_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/tenant_vision_sync_depth.rs) · tests: `tenant_vision_sync_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1219_integration.rs` · docs: [`TENANT_VISION_SYNC.md`](./TENANT_VISION_SYNC.md).
 
 ### PH-S1234: Tenant ratio advisory (band 59)
 
@@ -687,7 +687,7 @@ VERIFY_TENANT_RATIO_ADVISORY=1 bash bin/verify-dev-stand.sh
 | `tenant_ratio_advisory_criteria_total` | Tenant ratio-advisory criteria registry size |
 | `tenant_ratio_advisory_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`tenant_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/tenant_ratio_advisory_depth.rs) · tests: `tenant_ratio_advisory_integration.rs`, `tenant_sqlite_durable_integration.rs`, `galaxy_horizon_s1229_integration.rs` · docs: [`TENANT_RATIO_ADVISORY.md`](./TENANT_RATIO_ADVISORY.md).
+Module: [`tenant_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/tenant_ratio_advisory_depth.rs) · tests: `tenant_ratio_advisory_integration.rs`, `tenant_sqlite_durable_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1229_integration.rs` · docs: [`TENANT_RATIO_ADVISORY.md`](./TENANT_RATIO_ADVISORY.md).
 
 ### PH-S1244: Tenant horizon close (band 60)
 
@@ -707,7 +707,7 @@ VERIFY_TENANT_HORIZON=1 bash bin/verify-dev-stand.sh
 | `tenant_horizon_criteria_total` | Tenant horizon criteria registry size |
 | `tenant_horizon_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`tenant_horizon_depth.rs`](../../crates/poolai-ui-core/src/tenant_horizon_depth.rs) · tests: `tenant_horizon_integration.rs`, `galaxy_horizon_s1239_integration.rs` · docs: [`TENANT_HORIZON.md`](./TENANT_HORIZON.md).
+Module: [`tenant_horizon_depth.rs`](../../crates/poolai-ui-core/src/tenant_horizon_depth.rs) · tests: `tenant_horizon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1239_integration.rs` · docs: [`TENANT_HORIZON.md`](./TENANT_HORIZON.md).
 
 ### PH-S1254: SSO depth scaffold (band 61)
 
@@ -727,7 +727,7 @@ VERIFY_SSO=1 bash bin/verify-dev-stand.sh
 | `sso_criteria_total` | SSO criteria registry size |
 | `sso_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`sso_depth.rs`](../../crates/poolai-ui-core/src/sso_depth.rs) · tests: `sso_depth_audit.rs`, `galaxy_horizon_s1249_integration.rs` · docs: [`SSO_DEPTH.md`](./SSO_DEPTH.md).
+Module: [`sso_depth.rs`](../../crates/poolai-ui-core/src/sso_depth.rs) · tests: `sso_depth_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1249_integration.rs` · docs: [`SSO_DEPTH.md`](./SSO_DEPTH.md).
 
 ### PH-S1264: SSO store wire (band 62)
 
@@ -747,7 +747,7 @@ VERIFY_SSO_STORE=1 bash bin/verify-dev-stand.sh
 | `sso_store_criteria_total` | SSO store-wire criteria registry size |
 | `sso_store_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`sso_store_depth.rs`](../../crates/poolai-ui-core/src/sso_store_depth.rs) · tests: `sso_store_wire_integration.rs`, `galaxy_horizon_s1259_integration.rs` · docs: [`SSO_STORE.md`](./SSO_STORE.md).
+Module: [`sso_store_depth.rs`](../../crates/poolai-ui-core/src/sso_store_depth.rs) · tests: `sso_store_wire_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1259_integration.rs` · docs: [`SSO_STORE.md`](./SSO_STORE.md).
 
 ### PH-S1276: SSO HTTP API contracts (band 63)
 
@@ -767,7 +767,7 @@ VERIFY_SSO_API=1 bash bin/verify-dev-stand.sh
 | `sso_api_criteria_total` | SSO HTTP API criteria registry size |
 | `sso_api_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`sso_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/sso_api_contracts_depth.rs) · tests: `sso_api_contracts_integration.rs`, `galaxy_horizon_s1269_integration.rs` · docs: [`SSO_API.md`](./SSO_API.md).
+Module: [`sso_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/sso_api_contracts_depth.rs) · tests: `sso_api_contracts_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1269_integration.rs` · docs: [`SSO_API.md`](./SSO_API.md).
 
 ### PH-S1285: SSO admin/ops glue (band 64)
 
@@ -787,7 +787,7 @@ VERIFY_SSO_ADMIN_OPS=1 bash bin/verify-dev-stand.sh
 | `sso_admin_ops_criteria_total` | SSO admin/ops criteria registry size |
 | `sso_admin_ops_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`sso_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/sso_admin_ops_depth.rs) · tests: `sso_admin_ops_integration.rs`, `galaxy_horizon_s1279_integration.rs` · docs: [`SSO_ADMIN_OPS.md`](./SSO_ADMIN_OPS.md).
+Module: [`sso_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/sso_admin_ops_depth.rs) · tests: `sso_admin_ops_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1279_integration.rs` · docs: [`SSO_ADMIN_OPS.md`](./SSO_ADMIN_OPS.md).
 
 ### PH-S1294: SSO stand smoke (band 65)
 
@@ -810,7 +810,7 @@ VERIFY_SSO_STAND_SMOKE=1 bash bin/verify-dev-stand.sh
 | `sso_stand_smoke_criteria_total` | SSO stand-smoke criteria registry size |
 | `sso_stand_smoke_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`sso_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/sso_stand_smoke_depth.rs) · tests: `sso_stand_smoke_integration.rs`, `galaxy_horizon_s1289_integration.rs` · docs: [`SSO_STAND_SMOKE.md`](./SSO_STAND_SMOKE.md).
+Module: [`sso_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/sso_stand_smoke_depth.rs) · tests: `sso_stand_smoke_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1289_integration.rs` · docs: [`SSO_STAND_SMOKE.md`](./SSO_STAND_SMOKE.md).
 
 ### PH-S1304: SSO loc-audit aggregate (band 66)
 
@@ -830,7 +830,7 @@ VERIFY_SSO_LOC_AUDIT=1 bash bin/verify-dev-stand.sh
 | `sso_loc_audit_criteria_total` | SSO loc-audit criteria registry size |
 | `sso_loc_audit_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`sso_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/sso_loc_audit_depth.rs) · tests: `sso_loc_audit_integration.rs`, `galaxy_horizon_s1299_integration.rs` · docs: [`SSO_LOC_AUDIT.md`](./SSO_LOC_AUDIT.md).
+Module: [`sso_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/sso_loc_audit_depth.rs) · tests: `sso_loc_audit_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1299_integration.rs` · docs: [`SSO_LOC_AUDIT.md`](./SSO_LOC_AUDIT.md).
 
 ### PH-S1314: SSO docs-canon aggregate (band 67)
 
@@ -850,7 +850,7 @@ VERIFY_SSO_DOCS_CANON=1 bash bin/verify-dev-stand.sh
 | `sso_docs_canon_criteria_total` | SSO docs-canon criteria registry size |
 | `sso_docs_canon_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`sso_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/sso_docs_canon_depth.rs) · tests: `sso_docs_canon_integration.rs`, `galaxy_horizon_s1309_integration.rs` · docs: [`SSO_DOCS_CANON.md`](./SSO_DOCS_CANON.md).
+Module: [`sso_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/sso_docs_canon_depth.rs) · tests: `sso_docs_canon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1309_integration.rs` · docs: [`SSO_DOCS_CANON.md`](./SSO_DOCS_CANON.md).
 
 ### PH-S1324: SSO vision-sync aggregate (band 68)
 
@@ -870,7 +870,7 @@ VERIFY_SSO_VISION_SYNC=1 bash bin/verify-dev-stand.sh
 | `sso_vision_sync_criteria_total` | SSO vision-sync criteria registry size |
 | `sso_vision_sync_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`sso_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/sso_vision_sync_depth.rs) · tests: `sso_vision_sync_integration.rs`, `galaxy_horizon_s1319_integration.rs` · docs: [`SSO_VISION_SYNC.md`](./SSO_VISION_SYNC.md).
+Module: [`sso_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/sso_vision_sync_depth.rs) · tests: `sso_vision_sync_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1319_integration.rs` · docs: [`SSO_VISION_SYNC.md`](./SSO_VISION_SYNC.md).
 
 ### PH-S1334: SSO ratio-advisory (band 69)
 
@@ -890,7 +890,7 @@ VERIFY_SSO_RATIO_ADVISORY=1 bash bin/verify-dev-stand.sh
 | `sso_ratio_advisory_criteria_total` | SSO ratio-advisory criteria registry size |
 | `sso_ratio_advisory_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`sso_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/sso_ratio_advisory_depth.rs) · tests: `sso_ratio_advisory_integration.rs`, `galaxy_horizon_s1329_integration.rs` · docs: [`SSO_RATIO_ADVISORY.md`](./SSO_RATIO_ADVISORY.md).
+Module: [`sso_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/sso_ratio_advisory_depth.rs) · tests: `sso_ratio_advisory_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1329_integration.rs` · docs: [`SSO_RATIO_ADVISORY.md`](./SSO_RATIO_ADVISORY.md).
 
 ### PH-S1344: SSO horizon close (band 70)
 
@@ -910,7 +910,7 @@ VERIFY_SSO_HORIZON=1 bash bin/verify-dev-stand.sh
 | `sso_horizon_criteria_total` | SSO horizon criteria registry size |
 | `sso_horizon_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`sso_horizon_depth.rs`](../../crates/poolai-ui-core/src/sso_horizon_depth.rs) · tests: `sso_horizon_integration.rs`, `galaxy_horizon_s1339_integration.rs` · docs: [`SSO_HORIZON.md`](./SSO_HORIZON.md).
+Module: [`sso_horizon_depth.rs`](../../crates/poolai-ui-core/src/sso_horizon_depth.rs) · tests: `sso_horizon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1339_integration.rs` · docs: [`SSO_HORIZON.md`](./SSO_HORIZON.md).
 
 ### PH-S1354: Audit depth scaffold (band 71)
 
@@ -930,7 +930,7 @@ VERIFY_AUDIT=1 bash bin/verify-dev-stand.sh
 | `audit_criteria_total` | Audit criteria registry size |
 | `audit_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`audit_depth.rs`](../../crates/poolai-ui-core/src/audit_depth.rs) · tests: `audit_depth_audit.rs`, `galaxy_horizon_s1349_integration.rs` · docs: [`AUDIT_DEPTH.md`](./AUDIT_DEPTH.md).
+Module: [`audit_depth.rs`](../../crates/poolai-ui-core/src/audit_depth.rs) · tests: `audit_depth_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1349_integration.rs` · docs: [`AUDIT_DEPTH.md`](./AUDIT_DEPTH.md).
 
 ### PH-S1364: Audit store wire (band 72)
 
@@ -950,7 +950,7 @@ VERIFY_AUDIT_STORE=1 bash bin/verify-dev-stand.sh
 | `audit_store_criteria_total` | Audit store criteria registry size |
 | `audit_store_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`audit_store_depth.rs`](../../crates/poolai-ui-core/src/audit_store_depth.rs) · tests: `audit_store_wire_integration.rs`, `galaxy_horizon_s1359_integration.rs` · docs: [`AUDIT_STORE.md`](./AUDIT_STORE.md).
+Module: [`audit_store_depth.rs`](../../crates/poolai-ui-core/src/audit_store_depth.rs) · tests: `audit_store_wire_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1359_integration.rs` · docs: [`AUDIT_STORE.md`](./AUDIT_STORE.md).
 
 ### PH-S1375: Audit HTTP API contracts (band 73)
 
@@ -970,7 +970,7 @@ VERIFY_AUDIT_API=1 bash bin/verify-dev-stand.sh
 | `audit_api_criteria_total` | Audit API criteria registry size |
 | `audit_api_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`audit_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/audit_api_contracts_depth.rs) · tests: `audit_api_contracts_integration.rs`, `galaxy_horizon_s1369_integration.rs` · docs: [`AUDIT_API.md`](./AUDIT_API.md).
+Module: [`audit_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/audit_api_contracts_depth.rs) · tests: `audit_api_contracts_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1369_integration.rs` · docs: [`AUDIT_API.md`](./AUDIT_API.md).
 
 ### PH-S1384 / PH-S1385: Audit admin/ops glue (band 74)
 
@@ -988,7 +988,7 @@ VERIFY_AUDIT_ADMIN_OPS=1 bash bin/verify-dev-stand.sh
 | `audit_admin_ops_criteria_total` | Audit admin/ops criteria registry size |
 | `audit_admin_ops_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`audit_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/audit_admin_ops_depth.rs) · tests: `audit_admin_ops_integration.rs`, `galaxy_horizon_s1379_integration.rs` · docs: [`AUDIT_ADMIN_OPS.md`](./AUDIT_ADMIN_OPS.md).
+Module: [`audit_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/audit_admin_ops_depth.rs) · tests: `audit_admin_ops_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1379_integration.rs` · docs: [`AUDIT_ADMIN_OPS.md`](./AUDIT_ADMIN_OPS.md).
 
 ### PH-S1394: Audit stand smoke (band 75)
 
@@ -1011,7 +1011,7 @@ VERIFY_AUDIT_STAND_SMOKE=1 bash bin/verify-dev-stand.sh
 | `audit_stand_smoke_criteria_total` | Audit stand-smoke criteria registry size |
 | `audit_stand_smoke_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`audit_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/audit_stand_smoke_depth.rs) · tests: `audit_stand_smoke_integration.rs`, `galaxy_horizon_s1389_integration.rs` · docs: [`AUDIT_STAND_SMOKE.md`](./AUDIT_STAND_SMOKE.md).
+Module: [`audit_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/audit_stand_smoke_depth.rs) · tests: `audit_stand_smoke_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1389_integration.rs` · docs: [`AUDIT_STAND_SMOKE.md`](./AUDIT_STAND_SMOKE.md).
 
 ### PH-S1404: Audit loc-audit aggregate (band 76)
 
@@ -1031,7 +1031,7 @@ VERIFY_AUDIT_LOC_AUDIT=1 bash bin/verify-dev-stand.sh
 | `audit_loc_audit_criteria_total` | Registry size (10) |
 | `audit_loc_audit_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`audit_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/audit_loc_audit_depth.rs) · tests: `audit_loc_audit_integration.rs`, `galaxy_horizon_s1399_integration.rs` · docs: [`AUDIT_LOC_AUDIT.md`](./AUDIT_LOC_AUDIT.md).
+Module: [`audit_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/audit_loc_audit_depth.rs) · tests: `audit_loc_audit_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1399_integration.rs` · docs: [`AUDIT_LOC_AUDIT.md`](./AUDIT_LOC_AUDIT.md).
 
 ### PH-S1414: Audit docs canon (band 77)
 
@@ -1051,7 +1051,7 @@ VERIFY_AUDIT_DOCS_CANON=1 bash bin/verify-dev-stand.sh
 | `audit_docs_canon_criteria_total` | Registry size (10) |
 | `audit_docs_canon_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`audit_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/audit_docs_canon_depth.rs) · tests: `audit_docs_canon_integration.rs`, `galaxy_horizon_s1409_integration.rs` · docs: [`AUDIT_DOCS_CANON.md`](./AUDIT_DOCS_CANON.md).
+Module: [`audit_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/audit_docs_canon_depth.rs) · tests: `audit_docs_canon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1409_integration.rs` · docs: [`AUDIT_DOCS_CANON.md`](./AUDIT_DOCS_CANON.md).
 
 ### PH-S1424: Audit vision sync (band 78)
 
@@ -1071,7 +1071,7 @@ VERIFY_AUDIT_VISION_SYNC=1 bash bin/verify-dev-stand.sh
 | `audit_vision_sync_criteria_total` | Registry size (10) |
 | `audit_vision_sync_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`audit_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/audit_vision_sync_depth.rs) · tests: `audit_vision_sync_integration.rs`, `galaxy_horizon_s1419_integration.rs` · docs: [`AUDIT_VISION_SYNC.md`](./AUDIT_VISION_SYNC.md).
+Module: [`audit_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/audit_vision_sync_depth.rs) · tests: `audit_vision_sync_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1419_integration.rs` · docs: [`AUDIT_VISION_SYNC.md`](./AUDIT_VISION_SYNC.md).
 
 ### PH-S1434: Audit ratio advisory (band 79)
 
@@ -1091,7 +1091,7 @@ VERIFY_AUDIT_RATIO_ADVISORY=1 bash bin/verify-dev-stand.sh
 | `audit_ratio_advisory_criteria_total` | Registry size (10) |
 | `audit_ratio_advisory_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`audit_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/audit_ratio_advisory_depth.rs) · tests: `audit_ratio_advisory_integration.rs`, `galaxy_horizon_s1429_integration.rs` · docs: [`AUDIT_RATIO_ADVISORY.md`](./AUDIT_RATIO_ADVISORY.md).
+Module: [`audit_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/audit_ratio_advisory_depth.rs) · tests: `audit_ratio_advisory_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1429_integration.rs` · docs: [`AUDIT_RATIO_ADVISORY.md`](./AUDIT_RATIO_ADVISORY.md).
 
 ### PH-S1444: Audit horizon close (band 80)
 
@@ -1109,7 +1109,7 @@ VERIFY_AUDIT_HORIZON=1 bash bin/verify-dev-stand.sh
 | `audit_horizon_criteria_total` | Registry size (10) |
 | `audit_horizon_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`audit_horizon_depth.rs`](../../crates/poolai-ui-core/src/audit_horizon_depth.rs) · tests: `audit_horizon_integration.rs`, `galaxy_horizon_s1439_integration.rs` · docs: [`AUDIT_HORIZON.md`](./AUDIT_HORIZON.md).
+Module: [`audit_horizon_depth.rs`](../../crates/poolai-ui-core/src/audit_horizon_depth.rs) · tests: `audit_horizon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1439_integration.rs` · docs: [`AUDIT_HORIZON.md`](./AUDIT_HORIZON.md).
 
 ### PH-S1454: Policies depth scaffold (band 81)
 
@@ -1127,7 +1127,7 @@ VERIFY_POLICY=1 bash bin/verify-dev-stand.sh
 | `policy_criteria_total` | Registry size (8) |
 | `policy_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`policy_depth.rs`](../../crates/poolai-ui-core/src/policy_depth.rs) · tests: `policy_depth_audit.rs`, `galaxy_horizon_s1449_integration.rs` · docs: [`POLICIES_DEPTH.md`](./POLICIES_DEPTH.md).
+Module: [`policy_depth.rs`](../../crates/poolai-ui-core/src/policy_depth.rs) · tests: `policy_depth_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1449_integration.rs` · docs: [`POLICIES_DEPTH.md`](./POLICIES_DEPTH.md).
 
 ### PH-S1464: Policies store wire (band 82)
 
@@ -1145,7 +1145,7 @@ VERIFY_POLICY_STORE=1 bash bin/verify-dev-stand.sh
 | `policy_store_criteria_total` | Registry size (7) |
 | `policy_store_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`policy_store_depth.rs`](../../crates/poolai-ui-core/src/policy_store_depth.rs) · tests: `policy_store_wire_integration.rs`, `galaxy_horizon_s1459_integration.rs` · docs: [`POLICIES_STORE.md`](./POLICIES_STORE.md).
+Module: [`policy_store_depth.rs`](../../crates/poolai-ui-core/src/policy_store_depth.rs) · tests: `policy_store_wire_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1459_integration.rs` · docs: [`POLICIES_STORE.md`](./POLICIES_STORE.md).
 
 ### PH-S1475: Policies HTTP API contracts (band 83)
 
@@ -1163,7 +1163,7 @@ VERIFY_POLICY_API=1 bash bin/verify-dev-stand.sh
 | `policy_api_criteria_total` | Registry size (9) |
 | `policy_api_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`policy_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/policy_api_contracts_depth.rs) · tests: `policy_api_contracts_integration.rs`, `galaxy_horizon_s1469_integration.rs` · docs: [`POLICIES_API.md`](./POLICIES_API.md).
+Module: [`policy_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/policy_api_contracts_depth.rs) · tests: `policy_api_contracts_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1469_integration.rs` · docs: [`POLICIES_API.md`](./POLICIES_API.md).
 
 ### PH-S1485: Policies admin/ops glue (band 84)
 
@@ -1181,7 +1181,7 @@ VERIFY_POLICY_ADMIN_OPS=1 bash bin/verify-dev-stand.sh
 | `policy_admin_ops_criteria_total` | Registry size (10) |
 | `policy_admin_ops_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`policy_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/policy_admin_ops_depth.rs) · tests: `policy_admin_ops_integration.rs`, `galaxy_horizon_s1479_integration.rs` · docs: [`POLICIES_ADMIN_OPS.md`](./POLICIES_ADMIN_OPS.md).
+Module: [`policy_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/policy_admin_ops_depth.rs) · tests: `policy_admin_ops_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1479_integration.rs` · docs: [`POLICIES_ADMIN_OPS.md`](./POLICIES_ADMIN_OPS.md).
 
 ### PH-S1495: Policies stand smoke (band 85)
 
@@ -1201,7 +1201,7 @@ VERIFY_POLICY_STAND_SMOKE=1 bash bin/verify-dev-stand.sh
 | `policy_stand_smoke_criteria_total` | Registry size (10) |
 | `policy_stand_smoke_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`policy_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/policy_stand_smoke_depth.rs) · tests: `policy_stand_smoke_integration.rs`, `galaxy_horizon_s1489_integration.rs` · docs: [`POLICIES_STAND_SMOKE.md`](./POLICIES_STAND_SMOKE.md).
+Module: [`policy_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/policy_stand_smoke_depth.rs) · tests: `policy_stand_smoke_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1489_integration.rs` · docs: [`POLICIES_STAND_SMOKE.md`](./POLICIES_STAND_SMOKE.md).
 
 ### PH-S1504: Policies loc-audit aggregate (band 86)
 
@@ -1221,7 +1221,7 @@ VERIFY_POLICY_LOC_AUDIT=1 bash bin/verify-dev-stand.sh
 | `policy_loc_audit_criteria_total` | Registry size (10) |
 | `policy_loc_audit_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`policy_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/policy_loc_audit_depth.rs) · tests: `policy_loc_audit_integration.rs`, `galaxy_horizon_s1499_integration.rs` · docs: [`POLICIES_LOC_AUDIT.md`](./POLICIES_LOC_AUDIT.md).
+Module: [`policy_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/policy_loc_audit_depth.rs) · tests: `policy_loc_audit_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1499_integration.rs` · docs: [`POLICIES_LOC_AUDIT.md`](./POLICIES_LOC_AUDIT.md).
 
 ### PH-S1514: Policies docs-canon aggregate (band 87)
 
@@ -1241,7 +1241,7 @@ VERIFY_POLICY_DOCS_CANON=1 bash bin/verify-dev-stand.sh
 | `policy_docs_canon_criteria_total` | Registry size (10) |
 | `policy_docs_canon_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`policy_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/policy_docs_canon_depth.rs) · tests: `policy_docs_canon_integration.rs`, `galaxy_horizon_s1509_integration.rs` · docs: [`POLICIES_DOCS_CANON.md`](./POLICIES_DOCS_CANON.md).
+Module: [`policy_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/policy_docs_canon_depth.rs) · tests: `policy_docs_canon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1509_integration.rs` · docs: [`POLICIES_DOCS_CANON.md`](./POLICIES_DOCS_CANON.md).
 
 ### PH-S1524: Policies vision-sync aggregate (band 88)
 
@@ -1261,7 +1261,7 @@ VERIFY_POLICY_VISION_SYNC=1 bash bin/verify-dev-stand.sh
 | `policy_vision_sync_criteria_total` | Registry size (10) |
 | `policy_vision_sync_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`policy_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/policy_vision_sync_depth.rs) · tests: `policy_vision_sync_integration.rs`, `galaxy_horizon_s1519_integration.rs` · docs: [`POLICIES_VISION_SYNC.md`](./POLICIES_VISION_SYNC.md).
+Module: [`policy_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/policy_vision_sync_depth.rs) · tests: `policy_vision_sync_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1519_integration.rs` · docs: [`POLICIES_VISION_SYNC.md`](./POLICIES_VISION_SYNC.md).
 
 ### PH-S1534: Policies ratio-advisory aggregate (band 89)
 
@@ -1281,7 +1281,7 @@ VERIFY_POLICY_RATIO_ADVISORY=1 bash bin/verify-dev-stand.sh
 | `policy_ratio_advisory_criteria_total` | Registry size (10) |
 | `policy_ratio_advisory_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`policy_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/policy_ratio_advisory_depth.rs) · tests: `policy_ratio_advisory_integration.rs`, `galaxy_horizon_s1529_integration.rs` · docs: [`POLICIES_RATIO_ADVISORY.md`](./POLICIES_RATIO_ADVISORY.md).
+Module: [`policy_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/policy_ratio_advisory_depth.rs) · tests: `policy_ratio_advisory_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1529_integration.rs` · docs: [`POLICIES_RATIO_ADVISORY.md`](./POLICIES_RATIO_ADVISORY.md).
 
 ### PH-S1554: Monitoring depth (band 91)
 
@@ -1301,7 +1301,7 @@ VERIFY_MONITORING=1 bash bin/verify-dev-stand.sh
 | `monitoring_criteria_total` | Registry size (8) |
 | `monitoring_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`monitoring_depth.rs`](../../crates/poolai-ui-core/src/monitoring_depth.rs) · tests: `monitoring_depth_audit.rs`, `galaxy_horizon_s1549_integration.rs` · docs: [`MONITORING_DEPTH.md`](./MONITORING_DEPTH.md).
+Module: [`monitoring_depth.rs`](../../crates/poolai-ui-core/src/monitoring_depth.rs) · tests: `monitoring_depth_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1549_integration.rs` · docs: [`MONITORING_DEPTH.md`](./MONITORING_DEPTH.md).
 
 ### PH-S1564: Monitoring store wire (band 92)
 
@@ -1321,7 +1321,7 @@ VERIFY_MONITORING_STORE=1 bash bin/verify-dev-stand.sh
 | `monitoring_store_criteria_total` | Registry size (7) |
 | `monitoring_store_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`monitoring_store_depth.rs`](../../crates/poolai-ui-core/src/monitoring_store_depth.rs) · tests: `monitoring_store_wire_integration.rs`, `galaxy_horizon_s1559_integration.rs` · docs: [`MONITORING_STORE.md`](./MONITORING_STORE.md).
+Module: [`monitoring_store_depth.rs`](../../crates/poolai-ui-core/src/monitoring_store_depth.rs) · tests: `monitoring_store_wire_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1559_integration.rs` · docs: [`MONITORING_STORE.md`](./MONITORING_STORE.md).
 
 ### PH-S1575: Monitoring HTTP API contracts (band 93)
 
@@ -1341,7 +1341,7 @@ VERIFY_MONITORING_API=1 bash bin/verify-dev-stand.sh
 | `monitoring_api_criteria_total` | Registry size (9) |
 | `monitoring_api_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`monitoring_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/monitoring_api_contracts_depth.rs) · tests: `monitoring_api_contracts_integration.rs`, `galaxy_horizon_s1569_integration.rs` · docs: [`MONITORING_API.md`](./MONITORING_API.md).
+Module: [`monitoring_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/monitoring_api_contracts_depth.rs) · tests: `monitoring_api_contracts_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1569_integration.rs` · docs: [`MONITORING_API.md`](./MONITORING_API.md).
 
 ### PH-S1585: Monitoring admin/ops glue (band 94)
 
@@ -1361,7 +1361,7 @@ VERIFY_MONITORING_ADMIN_OPS=1 bash bin/verify-dev-stand.sh
 | `monitoring_admin_ops_criteria_total` | Registry size (10) |
 | `monitoring_admin_ops_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`monitoring_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/monitoring_admin_ops_depth.rs) · tests: `monitoring_admin_ops_integration.rs`, `galaxy_horizon_s1579_integration.rs` · docs: [`MONITORING_ADMIN_OPS.md`](./MONITORING_ADMIN_OPS.md).
+Module: [`monitoring_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/monitoring_admin_ops_depth.rs) · tests: `monitoring_admin_ops_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1579_integration.rs` · docs: [`MONITORING_ADMIN_OPS.md`](./MONITORING_ADMIN_OPS.md).
 
 ### Monitoring stand smoke (band 95, PH-S1589…S1598)
 
@@ -1381,7 +1381,7 @@ VERIFY_MONITORING_STAND_SMOKE=1 bash bin/verify-dev-stand.sh
 | `monitoring_stand_smoke_criteria_total` | Registry size (10) |
 | `monitoring_stand_smoke_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`monitoring_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/monitoring_stand_smoke_depth.rs) · tests: `monitoring_stand_smoke_integration.rs`, `galaxy_horizon_s1589_integration.rs` · docs: [`MONITORING_STAND_SMOKE.md`](./MONITORING_STAND_SMOKE.md).
+Module: [`monitoring_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/monitoring_stand_smoke_depth.rs) · tests: `monitoring_stand_smoke_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1589_integration.rs` · docs: [`MONITORING_STAND_SMOKE.md`](./MONITORING_STAND_SMOKE.md).
 
 ### Monitoring loc-audit aggregate (band 96, PH-S1599…S1608)
 
@@ -1400,7 +1400,7 @@ VERIFY_MONITORING_LOC_AUDIT=1 bash bin/verify-dev-stand.sh
 | `monitoring_loc_audit_criteria_total` | Registry size (10) |
 | `monitoring_loc_audit_criteria_met_count` | Criteria with marker present in canonical doc path |
 
-Module: [`monitoring_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/monitoring_loc_audit_depth.rs) · tests: `monitoring_loc_audit_integration.rs`, `galaxy_horizon_s1599_integration.rs` · docs: [`MONITORING_LOC_AUDIT.md`](./MONITORING_LOC_AUDIT.md).
+Module: [`monitoring_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/monitoring_loc_audit_depth.rs) · tests: `monitoring_loc_audit_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1599_integration.rs` · docs: [`MONITORING_LOC_AUDIT.md`](./MONITORING_LOC_AUDIT.md).
 
 Default stand smoke includes **`vision_revision_parity`** (PH-S208, PH-S235): repo `manifest.revision` vs FM §5.12 `Vision rev`, `extensions.active_sprint` vs `manifest.next_sprint`, then `GET /docs/vision/manifest.json` with `X-PoolAI-Vision-Revision` header vs JSON body.
 
@@ -1421,7 +1421,7 @@ VERIFY_MONITORING_DOCS_CANON=1 bash bin/verify-dev-stand.sh
 | `monitoring_docs_canon_criteria_total` | Registry size (10) |
 | `monitoring_docs_canon_criteria_met_count` | Criteria with marker present in canonical doc paths |
 
-Module: [`monitoring_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/monitoring_docs_canon_depth.rs) · tests: `monitoring_docs_canon_integration.rs`, `galaxy_horizon_s1609_integration.rs` · docs: [`MONITORING_DOCS_CANON.md`](./MONITORING_DOCS_CANON.md).
+Module: [`monitoring_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/monitoring_docs_canon_depth.rs) · tests: `monitoring_docs_canon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1609_integration.rs` · docs: [`MONITORING_DOCS_CANON.md`](./MONITORING_DOCS_CANON.md).
 
 ### Monitoring vision-sync (band 98, PH-S1619…S1628)
 
@@ -1440,7 +1440,7 @@ VERIFY_MONITORING_VISION_SYNC=1 bash bin/verify-dev-stand.sh
 | `monitoring_vision_sync_criteria_total` | Registry size (10) |
 | `monitoring_vision_sync_criteria_met_count` | Criteria with marker present in canonical doc paths |
 
-Module: [`monitoring_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/monitoring_vision_sync_depth.rs) · tests: `monitoring_vision_sync_integration.rs`, `galaxy_horizon_s1619_integration.rs` · docs: [`MONITORING_VISION_SYNC.md`](./MONITORING_VISION_SYNC.md).
+Module: [`monitoring_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/monitoring_vision_sync_depth.rs) · tests: `monitoring_vision_sync_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1619_integration.rs` · docs: [`MONITORING_VISION_SYNC.md`](./MONITORING_VISION_SYNC.md).
 
 ### Monitoring ratio-advisory (band 99, PH-S1629…S1638)
 
@@ -1459,7 +1459,7 @@ VERIFY_MONITORING_RATIO_ADVISORY=1 bash bin/verify-dev-stand.sh
 | `monitoring_ratio_advisory_criteria_total` | Registry size (10) |
 | `monitoring_ratio_advisory_criteria_met_count` | Criteria with marker present in canonical doc paths |
 
-Module: [`monitoring_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/monitoring_ratio_advisory_depth.rs) · tests: `monitoring_ratio_advisory_integration.rs`, `galaxy_horizon_s1629_integration.rs` · docs: [`MONITORING_RATIO_ADVISORY.md`](./MONITORING_RATIO_ADVISORY.md).
+Module: [`monitoring_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/monitoring_ratio_advisory_depth.rs) · tests: `monitoring_ratio_advisory_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1629_integration.rs` · docs: [`MONITORING_RATIO_ADVISORY.md`](./MONITORING_RATIO_ADVISORY.md).
 
 ---
 
@@ -1476,7 +1476,7 @@ VERIFY_MONITORING_HORIZON=1 bash bin/verify-dev-stand.sh
 | `monitoring_horizon_criteria_total` | Registry size (10) |
 | `monitoring_horizon_criteria_met_count` | Criteria with marker present in canonical doc paths |
 
-Module: [`monitoring_horizon_depth.rs`](../../crates/poolai-ui-core/src/monitoring_horizon_depth.rs) · tests: `monitoring_horizon_integration.rs`, `galaxy_horizon_s1639_integration.rs` · docs: [`MONITORING_HORIZON.md`](./MONITORING_HORIZON.md).
+Module: [`monitoring_horizon_depth.rs`](../../crates/poolai-ui-core/src/monitoring_horizon_depth.rs) · tests: `monitoring_horizon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1639_integration.rs` · docs: [`MONITORING_HORIZON.md`](./MONITORING_HORIZON.md).
 
 ---
 
@@ -1493,7 +1493,7 @@ VERIFY_RATIO96=1 bash bin/verify-dev-stand.sh
 | `ratio96_criteria_total` | Registry size (10) |
 | `ratio96_criteria_met_count` | Criteria with marker present in canonical doc paths |
 
-Module: [`ratio96_depth.rs`](../../crates/poolai-ui-core/src/ratio96_depth.rs) · [`ratio96_store_depth.rs`](../../crates/poolai-ui-core/src/ratio96_store_depth.rs) · tests: `ratio96_depth_contracts.rs`, `galaxy_horizon_s1649_integration.rs` · docs: [`RATIO96_DEPTH.md`](./RATIO96_DEPTH.md).
+Module: [`ratio96_depth.rs`](../../crates/poolai-ui-core/src/ratio96_depth.rs) · [`ratio96_store_depth.rs`](../../crates/poolai-ui-core/src/ratio96_store_depth.rs) · tests: `ratio96_depth_contracts.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1649_integration.rs` · docs: [`RATIO96_DEPTH.md`](./RATIO96_DEPTH.md).
 
 ---
 
@@ -1511,7 +1511,7 @@ cargo run --bin poolai-loc-audit -- --ratio96-admin-ops --advisory --min-ratio 0
 | `ratio96_admin_ops_criteria_total` | Registry size (10) |
 | `ratio96_admin_ops_criteria_met_count` | Criteria with marker present in canonical doc paths |
 
-Module: [`ratio96_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/ratio96_admin_ops_depth.rs) · tests: `ratio96_admin_ops_integration.rs`, `galaxy_horizon_s1679_integration.rs` · docs: [`RATIO96_ADMIN_OPS.md`](./RATIO96_ADMIN_OPS.md).
+Module: [`ratio96_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/ratio96_admin_ops_depth.rs) · tests: `ratio96_admin_ops_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1679_integration.rs` · docs: [`RATIO96_ADMIN_OPS.md`](./RATIO96_ADMIN_OPS.md).
 
 ---
 
@@ -1529,7 +1529,7 @@ cargo run --bin poolai-loc-audit -- --ratio96-stand-smoke --advisory --min-ratio
 | `ratio96_stand_smoke_criteria_total` | Registry size (10) |
 | `ratio96_stand_smoke_criteria_met_count` | Criteria with marker present in canonical doc paths |
 
-Module: [`ratio96_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/ratio96_stand_smoke_depth.rs) · tests: `galaxy_horizon_s1689_integration.rs` · docs: [`RATIO96_STAND_SMOKE.md`](./RATIO96_STAND_SMOKE.md).
+Module: [`ratio96_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/ratio96_stand_smoke_depth.rs) · tests: `galaxy_horizon_bands_02::galaxy_horizon_s1689_integration.rs` · docs: [`RATIO96_STAND_SMOKE.md`](./RATIO96_STAND_SMOKE.md).
 
 ---
 
@@ -1547,7 +1547,7 @@ cargo run --bin poolai-loc-audit -- --ratio96-loc-audit --advisory --min-ratio 0
 | `ratio96_loc_audit_criteria_total` | Registry size (10) |
 | `ratio96_loc_audit_criteria_met_count` | Criteria with marker present in canonical doc paths |
 
-Module: [`ratio96_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/ratio96_loc_audit_depth.rs) · tests: `galaxy_horizon_s1699_integration.rs` · docs: [`RATIO96_LOC_AUDIT.md`](./RATIO96_LOC_AUDIT.md).
+Module: [`ratio96_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/ratio96_loc_audit_depth.rs) · tests: `galaxy_horizon_bands_02::galaxy_horizon_s1699_integration.rs` · docs: [`RATIO96_LOC_AUDIT.md`](./RATIO96_LOC_AUDIT.md).
 
 ### Ratio96 docs canon (band 107, PH-S1714)
 
@@ -1563,7 +1563,7 @@ cargo run --bin poolai-loc-audit -- --ratio96-docs-canon --advisory --min-ratio 
 | `ratio96_docs_canon_criteria_total` | Registry size (10) |
 | `ratio96_docs_canon_criteria_met_count` | Criteria with marker present in canonical doc paths |
 
-Module: [`ratio96_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/ratio96_docs_canon_depth.rs) · tests: `galaxy_horizon_s1709_integration.rs` · docs: [`RATIO96_DOCS_CANON.md`](./RATIO96_DOCS_CANON.md).
+Module: [`ratio96_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/ratio96_docs_canon_depth.rs) · tests: `galaxy_horizon_bands_02::galaxy_horizon_s1709_integration.rs` · docs: [`RATIO96_DOCS_CANON.md`](./RATIO96_DOCS_CANON.md).
 
 ### GPULimits store/wire (band 122, PH-S1862)
 
@@ -1579,7 +1579,7 @@ cargo run --bin poolai-loc-audit -- --gpu-limits --advisory --min-ratio 0.95
 | `gpu_limits_criteria_total` | Registry size (10) |
 | `gpu_limits_criteria_met_count` | Criteria with marker present in canonical doc paths |
 
-Module: [`gpu_limits_depth.rs`](../../crates/poolai-ui-core/src/gpu_limits_depth.rs) · tests: `galaxy_horizon_s1859_integration.rs` · docs: [`GPU_LIMITS.md`](./GPU_LIMITS.md).
+Module: [`gpu_limits_depth.rs`](../../crates/poolai-ui-core/src/gpu_limits_depth.rs) · tests: `galaxy_horizon_bands_02::galaxy_horizon_s1859_integration.rs` · docs: [`GPU_LIMITS.md`](./GPU_LIMITS.md).
 
 ### GPULimits API contracts (band 123, PH-S1872)
 
@@ -1596,7 +1596,7 @@ cargo run --bin poolai-loc-audit -- --gpu-limits-api --advisory --min-ratio 0.95
 | `gpu_limits_api_criteria_met_count` | Criteria with marker present in canonical doc paths |
 
 HTTP surface: `GET /api/v1/gpu-limits` (`src/network/api/system.rs`) → durable store wire shape.
-Module: [`gpu_limits_api_depth.rs`](../../crates/poolai-ui-core/src/gpu_limits_api_depth.rs) · tests: `galaxy_horizon_s1869_integration.rs` · docs: [`GPU_LIMITS.md`](./GPU_LIMITS.md).
+Module: [`gpu_limits_api_depth.rs`](../../crates/poolai-ui-core/src/gpu_limits_api_depth.rs) · tests: `galaxy_horizon_bands_02::galaxy_horizon_s1869_integration.rs` · docs: [`GPU_LIMITS.md`](./GPU_LIMITS.md).
 
 ### GPULimits admin/ops glue (band 124, PH-S1884)
 
@@ -1612,7 +1612,7 @@ cargo run --bin poolai-loc-audit -- --gpu-limits-admin-ops --advisory --min-rati
 | `gpu_limits_admin_ops_criteria_total` | Registry size (10) |
 | `gpu_limits_admin_ops_criteria_met_count` | Criteria with marker present in canonical doc paths |
 
-Module: [`gpu_limits_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/gpu_limits_admin_ops_depth.rs) · tests: `gpu_limits_admin_ops_integration.rs`, `galaxy_horizon_s1879_integration.rs` · docs: [`GPU_LIMITS_ADMIN_OPS.md`](./GPU_LIMITS_ADMIN_OPS.md).
+Module: [`gpu_limits_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/gpu_limits_admin_ops_depth.rs) · tests: `gpu_limits_admin_ops_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1879_integration.rs` · docs: [`GPU_LIMITS_ADMIN_OPS.md`](./GPU_LIMITS_ADMIN_OPS.md).
 
 ---
 

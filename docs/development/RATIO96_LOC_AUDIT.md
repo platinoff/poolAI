@@ -39,7 +39,7 @@ bash bin/run-poolai.sh quick --ratio96-loc-audit
 - stand smoke: [`poolai_http_stand_smoke.rs`](../../src/bin/poolai_http_stand_smoke.rs) (`smoke_ratio96_loc_audit`, `smoke_ratio96_migration_advisory`)
 - export shape: `ratio96_loc_audit_band106_export_shape` (PH-S1702)
 - ops API: [`ops.rs`](../../src/network/api/ops.rs) (`GET /api/v1/ops/ratio96`)
-- tests: `galaxy_horizon_s1699_integration.rs`
+- tests: `galaxy_horizon_bands_02::galaxy_horizon_s1699_integration.rs`
 - store docs: [`RATIO96_STAND_SMOKE.md`](./RATIO96_STAND_SMOKE.md) · advisory: [`RATIO96_RATIO_ADVISORY.md`](./RATIO96_RATIO_ADVISORY.md)
 - roadmap: [`PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md`](./PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md)
 

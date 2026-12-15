@@ -38,7 +38,7 @@ bash bin/run-poolai.sh quick --monitoring-admin-ops
 
 - ui-core: [`monitoring_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/monitoring_admin_ops_depth.rs)
 - admin UI: [`monitoring.rs`](../../src/ui/admin/monitoring.rs)
-- tests: `monitoring_admin_ops_integration.rs`, `galaxy_horizon_s1579_integration.rs`
+- tests: `monitoring_admin_ops_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1579_integration.rs`
 - API contracts: [`MONITORING_API.md`](./MONITORING_API.md)
 - store wire: [`MONITORING_STORE.md`](./MONITORING_STORE.md)
 - roadmap: [`PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md`](./PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md)

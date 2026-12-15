@@ -8923,13 +8923,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s464_integration_rs",
-      "label": "galaxy_horizon_s464_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s464_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_grid_payout_batch_integration_rs",
       "label": "grid_payout_batch_integration.rs",
       "layer": "L3",
@@ -9007,13 +9000,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s494_integration_rs",
-      "label": "galaxy_horizon_s494_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s494_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_galaxy_virtual_nodes_rs",
       "label": "galaxy_virtual_nodes.rs",
       "layer": "L4",
@@ -9046,13 +9032,6 @@
       "label": "discovery_telegram_edge_capability_integration.rs",
       "layer": "L3",
       "path": "tests/discovery_telegram_edge_capability_integration.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s504_integration_rs",
-      "label": "galaxy_horizon_s504_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s504_integration.rs"
     },
     {
       "auto_synced": true,
@@ -9105,13 +9084,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s514_integration_rs",
-      "label": "galaxy_horizon_s514_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s514_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_galaxy_worker_dto_integration_rs",
       "label": "galaxy_worker_dto_integration.rs",
       "layer": "L3",
@@ -9130,13 +9102,6 @@
       "label": "galaxy_governance_metrics.rs",
       "layer": "L3",
       "path": "src/grid/galaxy_governance_metrics.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s524_integration_rs",
-      "label": "galaxy_horizon_s524_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s524_integration.rs"
     },
     {
       "auto_synced": true,
@@ -9420,20 +9385,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s670_integration_rs",
-      "label": "galaxy_horizon_s670_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s670_integration.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s680_integration_rs",
-      "label": "galaxy_horizon_s680_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s680_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "src_grid_galaxy_pricing_metrics_rs",
       "label": "galaxy_pricing_metrics.rs",
       "layer": "L3",
@@ -9448,24 +9399,10 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s690_integration_rs",
-      "label": "galaxy_horizon_s690_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s690_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_grid_replication_pricing_rs",
       "label": "grid_replication_pricing.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/grid_replication_pricing.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s700_integration_rs",
-      "label": "galaxy_horizon_s700_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s700_integration.rs"
     },
     {
       "auto_synced": true,
@@ -9490,13 +9427,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s710_integration_rs",
-      "label": "galaxy_horizon_s710_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s710_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "src_grid_galaxy_re_migrate_policy_rs",
       "label": "galaxy_re_migrate_policy.rs",
       "layer": "L3",
@@ -9508,13 +9438,6 @@
       "label": "galaxy_routing_policy.rs",
       "layer": "L3",
       "path": "src/grid/galaxy_routing_policy.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s720_integration_rs",
-      "label": "galaxy_horizon_s720_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s720_integration.rs"
     },
     {
       "auto_synced": true,
@@ -9665,13 +9588,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s780_integration_rs",
-      "label": "galaxy_horizon_s780_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s780_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "src_grid_galaxy_governance_depth_rs",
       "label": "galaxy_governance_depth.rs",
       "layer": "L3",
@@ -9686,24 +9602,10 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s800_integration_rs",
-      "label": "galaxy_horizon_s800_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s800_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_security_rs",
       "label": "security.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/security.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s810_integration_rs",
-      "label": "galaxy_horizon_s810_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s810_integration.rs"
     },
     {
       "auto_synced": true,
@@ -9718,27 +9620,6 @@
       "label": "libs.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/libs.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s820_integration_rs",
-      "label": "galaxy_horizon_s820_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s820_integration.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s830_integration_rs",
-      "label": "galaxy_horizon_s830_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s830_integration.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s840_integration_rs",
-      "label": "galaxy_horizon_s840_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s840_integration.rs"
     },
     {
       "auto_synced": true,
@@ -9763,13 +9644,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s850_integration_rs",
-      "label": "galaxy_horizon_s850_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s850_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_memory_rs",
       "label": "memory.rs",
       "layer": "L4",
@@ -9788,13 +9662,6 @@
       "label": "store_depth.rs",
       "layer": "L3",
       "path": "src/memory/store_depth.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s860_integration_rs",
-      "label": "galaxy_horizon_s860_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s860_integration.rs"
     },
     {
       "auto_synced": true,
@@ -9875,13 +9742,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s900_integration_rs",
-      "label": "galaxy_horizon_s900_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s900_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_galaxy_pricing_provider_timeout_integration_rs",
       "label": "galaxy_pricing_provider_timeout_integration.rs",
       "layer": "L3",
@@ -9924,24 +9784,10 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s920_integration_rs",
-      "label": "galaxy_horizon_s920_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s920_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_admin_common_depth_rs",
       "label": "admin_common_depth.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/admin_common_depth.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s930_integration_rs",
-      "label": "galaxy_horizon_s930_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s930_integration.rs"
     },
     {
       "auto_synced": true,
@@ -9966,13 +9812,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s940_integration_rs",
-      "label": "galaxy_horizon_s940_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s940_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "docs_development_CURSOR_UPDATE_RESEARCH_2026_07_17_md",
       "label": "CURSOR_UPDATE_RESEARCH_2026-07-17.md",
       "layer": "L1",
@@ -9987,24 +9826,10 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s950_integration_rs",
-      "label": "galaxy_horizon_s950_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s950_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_docs_legacy_depth_rs",
       "label": "docs_legacy_depth.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/docs_legacy_depth.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s960_integration_rs",
-      "label": "galaxy_horizon_s960_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s960_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10015,13 +9840,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s970_integration_rs",
-      "label": "galaxy_horizon_s970_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s970_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_stable_depth_rs",
       "label": "stable_depth.rs",
       "layer": "L4",
@@ -10029,24 +9847,10 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s980_integration_rs",
-      "label": "galaxy_horizon_s980_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s980_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_integration_gap_depth_rs",
       "label": "integration_gap_depth.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/integration_gap_depth.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s990_integration_rs",
-      "label": "galaxy_horizon_s990_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s990_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10068,13 +9872,6 @@
       "label": "multi_module_depth.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/multi_module_depth.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1000_integration_rs",
-      "label": "galaxy_horizon_s1000_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1000_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10106,13 +9903,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1010_integration_rs",
-      "label": "galaxy_horizon_s1010_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1010_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_owner_ops_depth_rs",
       "label": "owner_ops_depth.rs",
       "layer": "L4",
@@ -10141,13 +9931,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1011_integration_rs",
-      "label": "galaxy_horizon_s1011_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1011_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_ops_power_integration_rs",
       "label": "ops_power_integration.rs",
       "layer": "L3",
@@ -10162,24 +9945,10 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1019_integration_rs",
-      "label": "galaxy_horizon_s1019_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1019_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_admin_tables_forms_depth_rs",
       "label": "admin_tables_forms_depth.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/admin_tables_forms_depth.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1029_integration_rs",
-      "label": "galaxy_horizon_s1029_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1029_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10190,13 +9959,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1039_integration_rs",
-      "label": "galaxy_horizon_s1039_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1039_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_e2e_visual_axe_depth_rs",
       "label": "e2e_visual_axe_depth.rs",
       "layer": "L4",
@@ -10204,24 +9966,10 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1049_integration_rs",
-      "label": "galaxy_horizon_s1049_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1049_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_openapi_wire_depth_rs",
       "label": "openapi_wire_depth.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/openapi_wire_depth.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1059_integration_rs",
-      "label": "galaxy_horizon_s1059_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1059_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10239,13 +9987,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1069_integration_rs",
-      "label": "galaxy_horizon_s1069_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1069_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_grid_metrics_parity_contracts_rs",
       "label": "grid_metrics_parity_contracts.rs",
       "layer": "L3",
@@ -10260,13 +10001,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1079_integration_rs",
-      "label": "galaxy_horizon_s1079_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1079_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_stand_smoke_run_local_depth_rs",
       "label": "stand_smoke_run_local_depth.rs",
       "layer": "L4",
@@ -10274,24 +10008,10 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1089_integration_rs",
-      "label": "galaxy_horizon_s1089_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1089_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_rust_migration_advisory_depth_rs",
       "label": "rust_migration_advisory_depth.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/rust_migration_advisory_depth.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1099_integration_rs",
-      "label": "galaxy_horizon_s1099_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1099_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10306,13 +10026,6 @@
       "label": "stable_state_touchup_depth.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/stable_state_touchup_depth.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1109_integration_rs",
-      "label": "galaxy_horizon_s1109_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1109_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10351,24 +10064,10 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1119_integration_rs",
-      "label": "galaxy_horizon_s1119_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1119_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_pre_push_hook_depth_rs",
       "label": "pre_push_hook_depth.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/pre_push_hook_depth.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1129_integration_rs",
-      "label": "galaxy_horizon_s1129_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1129_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10400,13 +10099,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1139_integration_rs",
-      "label": "galaxy_horizon_s1139_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1139_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_tenant_persistence_depth_rs",
       "label": "tenant_persistence_depth.rs",
       "layer": "L4",
@@ -10435,13 +10127,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1149_integration_rs",
-      "label": "galaxy_horizon_s1149_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1149_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_tenant_persistence_audit_rs",
       "label": "tenant_persistence_audit.rs",
       "layer": "L3",
@@ -10460,13 +10145,6 @@
       "label": "TENANT_STORE.md",
       "layer": "L1",
       "path": "docs/development/TENANT_STORE.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1159_integration_rs",
-      "label": "galaxy_horizon_s1159_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1159_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10498,13 +10176,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1169_integration_rs",
-      "label": "galaxy_horizon_s1169_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1169_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_tenant_api_contracts_integration_rs",
       "label": "tenant_api_contracts_integration.rs",
       "layer": "L3",
@@ -10523,13 +10194,6 @@
       "label": "TENANT_ADMIN_OPS.md",
       "layer": "L1",
       "path": "docs/development/TENANT_ADMIN_OPS.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1179_integration_rs",
-      "label": "galaxy_horizon_s1179_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1179_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10554,13 +10218,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1189_integration_rs",
-      "label": "galaxy_horizon_s1189_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1189_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_tenant_stand_smoke_integration_rs",
       "label": "tenant_stand_smoke_integration.rs",
       "layer": "L3",
@@ -10579,13 +10236,6 @@
       "label": "TENANT_LOC_AUDIT.md",
       "layer": "L1",
       "path": "docs/development/TENANT_LOC_AUDIT.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1199_integration_rs",
-      "label": "galaxy_horizon_s1199_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1199_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10610,13 +10260,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1209_integration_rs",
-      "label": "galaxy_horizon_s1209_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1209_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_tenant_docs_canon_integration_rs",
       "label": "tenant_docs_canon_integration.rs",
       "layer": "L3",
@@ -10635,13 +10278,6 @@
       "label": "TENANT_VISION_SYNC.md",
       "layer": "L1",
       "path": "docs/development/TENANT_VISION_SYNC.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1219_integration_rs",
-      "label": "galaxy_horizon_s1219_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1219_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10673,13 +10309,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1229_integration_rs",
-      "label": "galaxy_horizon_s1229_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1229_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_tenant_ratio_advisory_integration_rs",
       "label": "tenant_ratio_advisory_integration.rs",
       "layer": "L3",
@@ -10708,13 +10337,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1239_integration_rs",
-      "label": "galaxy_horizon_s1239_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1239_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_tenant_horizon_integration_rs",
       "label": "tenant_horizon_integration.rs",
       "layer": "L3",
@@ -10733,13 +10355,6 @@
       "label": "SSO_DEPTH.md",
       "layer": "L1",
       "path": "docs/development/SSO_DEPTH.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1249_integration_rs",
-      "label": "galaxy_horizon_s1249_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1249_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10771,13 +10386,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1259_integration_rs",
-      "label": "galaxy_horizon_s1259_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1259_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_sso_store_wire_integration_rs",
       "label": "sso_store_wire_integration.rs",
       "layer": "L3",
@@ -10796,13 +10404,6 @@
       "label": "SSO_API.md",
       "layer": "L1",
       "path": "docs/development/SSO_API.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1269_integration_rs",
-      "label": "galaxy_horizon_s1269_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1269_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10834,13 +10435,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1279_integration_rs",
-      "label": "galaxy_horizon_s1279_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1279_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_sso_admin_ops_integration_rs",
       "label": "sso_admin_ops_integration.rs",
       "layer": "L3",
@@ -10859,13 +10453,6 @@
       "label": "SSO_STAND_SMOKE.md",
       "layer": "L1",
       "path": "docs/development/SSO_STAND_SMOKE.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1289_integration_rs",
-      "label": "galaxy_horizon_s1289_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1289_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10890,13 +10477,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1299_integration_rs",
-      "label": "galaxy_horizon_s1299_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1299_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_sso_loc_audit_integration_rs",
       "label": "sso_loc_audit_integration.rs",
       "layer": "L3",
@@ -10915,13 +10495,6 @@
       "label": "SSO_DOCS_CANON.md",
       "layer": "L1",
       "path": "docs/development/SSO_DOCS_CANON.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1309_integration_rs",
-      "label": "galaxy_horizon_s1309_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1309_integration.rs"
     },
     {
       "auto_synced": true,
@@ -10946,13 +10519,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1319_integration_rs",
-      "label": "galaxy_horizon_s1319_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1319_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_sso_vision_sync_integration_rs",
       "label": "sso_vision_sync_integration.rs",
       "layer": "L3",
@@ -10974,13 +10540,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1329_integration_rs",
-      "label": "galaxy_horizon_s1329_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1329_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_sso_ratio_advisory_integration_rs",
       "label": "sso_ratio_advisory_integration.rs",
       "layer": "L3",
@@ -10999,13 +10558,6 @@
       "label": "SSO_HORIZON.md",
       "layer": "L1",
       "path": "docs/development/SSO_HORIZON.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1339_integration_rs",
-      "label": "galaxy_horizon_s1339_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1339_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11037,13 +10589,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1349_integration_rs",
-      "label": "galaxy_horizon_s1349_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1349_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_audit_store_depth_rs",
       "label": "audit_store_depth.rs",
       "layer": "L4",
@@ -11062,13 +10607,6 @@
       "label": "audit_store_wire_integration.rs",
       "layer": "L3",
       "path": "tests/audit_store_wire_integration.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1359_integration_rs",
-      "label": "galaxy_horizon_s1359_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1359_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11093,13 +10631,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1369_integration_rs",
-      "label": "galaxy_horizon_s1369_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1369_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_audit_admin_ops_depth_rs",
       "label": "audit_admin_ops_depth.rs",
       "layer": "L4",
@@ -11121,13 +10652,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1379_integration_rs",
-      "label": "galaxy_horizon_s1379_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1379_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_audit_stand_smoke_depth_rs",
       "label": "audit_stand_smoke_depth.rs",
       "layer": "L4",
@@ -11146,13 +10670,6 @@
       "label": "audit_stand_smoke_integration.rs",
       "layer": "L3",
       "path": "tests/audit_stand_smoke_integration.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1389_integration_rs",
-      "label": "galaxy_horizon_s1389_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1389_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11184,13 +10701,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1399_integration_rs",
-      "label": "galaxy_horizon_s1399_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1399_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_audit_docs_canon_depth_rs",
       "label": "audit_docs_canon_depth.rs",
       "layer": "L4",
@@ -11209,13 +10719,6 @@
       "label": "audit_docs_canon_integration.rs",
       "layer": "L3",
       "path": "tests/audit_docs_canon_integration.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1409_integration_rs",
-      "label": "galaxy_horizon_s1409_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1409_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11240,13 +10743,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1419_integration_rs",
-      "label": "galaxy_horizon_s1419_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1419_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_audit_ratio_advisory_depth_rs",
       "label": "audit_ratio_advisory_depth.rs",
       "layer": "L4",
@@ -11265,13 +10761,6 @@
       "label": "audit_ratio_advisory_integration.rs",
       "layer": "L3",
       "path": "tests/audit_ratio_advisory_integration.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1429_integration_rs",
-      "label": "galaxy_horizon_s1429_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1429_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11296,13 +10785,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1439_integration_rs",
-      "label": "galaxy_horizon_s1439_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1439_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_policy_depth_rs",
       "label": "policy_depth.rs",
       "layer": "L4",
@@ -11314,13 +10796,6 @@
       "label": "POLICIES_DEPTH.md",
       "layer": "L1",
       "path": "docs/development/POLICIES_DEPTH.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1449_integration_rs",
-      "label": "galaxy_horizon_s1449_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1449_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11352,13 +10827,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1459_integration_rs",
-      "label": "galaxy_horizon_s1459_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1459_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_policy_store_wire_integration_rs",
       "label": "policy_store_wire_integration.rs",
       "layer": "L3",
@@ -11377,13 +10845,6 @@
       "label": "POLICIES_API.md",
       "layer": "L1",
       "path": "docs/development/POLICIES_API.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1469_integration_rs",
-      "label": "galaxy_horizon_s1469_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1469_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11408,13 +10869,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1479_integration_rs",
-      "label": "galaxy_horizon_s1479_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1479_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_policy_admin_ops_integration_rs",
       "label": "policy_admin_ops_integration.rs",
       "layer": "L3",
@@ -11433,13 +10887,6 @@
       "label": "POLICIES_STAND_SMOKE.md",
       "layer": "L1",
       "path": "docs/development/POLICIES_STAND_SMOKE.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1489_integration_rs",
-      "label": "galaxy_horizon_s1489_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1489_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11485,13 +10932,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1499_integration_rs",
-      "label": "galaxy_horizon_s1499_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1499_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_policy_loc_audit_integration_rs",
       "label": "policy_loc_audit_integration.rs",
       "layer": "L3",
@@ -11520,13 +10960,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1509_integration_rs",
-      "label": "galaxy_horizon_s1509_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1509_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_policy_docs_canon_integration_rs",
       "label": "policy_docs_canon_integration.rs",
       "layer": "L3",
@@ -11545,13 +10978,6 @@
       "label": "POLICIES_VISION_SYNC.md",
       "layer": "L1",
       "path": "docs/development/POLICIES_VISION_SYNC.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1519_integration_rs",
-      "label": "galaxy_horizon_s1519_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1519_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11590,13 +11016,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1529_integration_rs",
-      "label": "galaxy_horizon_s1529_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1529_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_policy_ratio_advisory_integration_rs",
       "label": "policy_ratio_advisory_integration.rs",
       "layer": "L3",
@@ -11615,13 +11034,6 @@
       "label": "POLICIES_HORIZON.md",
       "layer": "L1",
       "path": "docs/development/POLICIES_HORIZON.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1539_integration_rs",
-      "label": "galaxy_horizon_s1539_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1539_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11646,13 +11058,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1549_integration_rs",
-      "label": "galaxy_horizon_s1549_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1549_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_monitoring_depth_audit_rs",
       "label": "monitoring_depth_audit.rs",
       "layer": "L3",
@@ -11671,13 +11076,6 @@
       "label": "MONITORING_STORE.md",
       "layer": "L1",
       "path": "docs/development/MONITORING_STORE.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1559_integration_rs",
-      "label": "galaxy_horizon_s1559_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1559_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11702,13 +11100,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1569_integration_rs",
-      "label": "galaxy_horizon_s1569_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1569_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_monitoring_api_contracts_integration_rs",
       "label": "monitoring_api_contracts_integration.rs",
       "layer": "L3",
@@ -11727,13 +11118,6 @@
       "label": "MONITORING_ADMIN_OPS.md",
       "layer": "L1",
       "path": "docs/development/MONITORING_ADMIN_OPS.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1579_integration_rs",
-      "label": "galaxy_horizon_s1579_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1579_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11758,13 +11142,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1589_integration_rs",
-      "label": "galaxy_horizon_s1589_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1589_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_monitoring_stand_smoke_integration_rs",
       "label": "monitoring_stand_smoke_integration.rs",
       "layer": "L3",
@@ -11786,13 +11163,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1599_integration_rs",
-      "label": "galaxy_horizon_s1599_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1599_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_monitoring_loc_audit_integration_rs",
       "label": "monitoring_loc_audit_integration.rs",
       "layer": "L3",
@@ -11811,13 +11181,6 @@
       "label": "MONITORING_DOCS_CANON.md",
       "layer": "L1",
       "path": "docs/development/MONITORING_DOCS_CANON.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1609_integration_rs",
-      "label": "galaxy_horizon_s1609_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1609_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11856,20 +11219,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1619_integration_rs",
-      "label": "galaxy_horizon_s1619_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1619_integration.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1629_integration_rs",
-      "label": "galaxy_horizon_s1629_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1629_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_monitoring_ratio_advisory_integration_rs",
       "label": "monitoring_ratio_advisory_integration.rs",
       "layer": "L3",
@@ -11895,13 +11244,6 @@
       "label": "MONITORING_HORIZON.md",
       "layer": "L1",
       "path": "docs/development/MONITORING_HORIZON.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1639_integration_rs",
-      "label": "galaxy_horizon_s1639_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1639_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11940,24 +11282,10 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1649_integration_rs",
-      "label": "galaxy_horizon_s1649_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1649_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_ratio96_depth_contracts_rs",
       "label": "ratio96_depth_contracts.rs",
       "layer": "L3",
       "path": "tests/ratio96_depth_contracts.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1669_integration_rs",
-      "label": "galaxy_horizon_s1669_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1669_integration.rs"
     },
     {
       "auto_synced": true,
@@ -11972,13 +11300,6 @@
       "label": "RATIO96_ADMIN_OPS.md",
       "layer": "L1",
       "path": "docs/development/RATIO96_ADMIN_OPS.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1679_integration_rs",
-      "label": "galaxy_horizon_s1679_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1679_integration.rs"
     },
     {
       "auto_synced": true,
@@ -12003,13 +11324,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1689_integration_rs",
-      "label": "galaxy_horizon_s1689_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1689_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_ratio96_loc_audit_depth_rs",
       "label": "ratio96_loc_audit_depth.rs",
       "layer": "L4",
@@ -12024,13 +11338,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1699_integration_rs",
-      "label": "galaxy_horizon_s1699_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1699_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_ratio96_docs_canon_depth_rs",
       "label": "ratio96_docs_canon_depth.rs",
       "layer": "L4",
@@ -12042,13 +11349,6 @@
       "label": "RATIO96_DOCS_CANON.md",
       "layer": "L1",
       "path": "docs/development/RATIO96_DOCS_CANON.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1709_integration_rs",
-      "label": "galaxy_horizon_s1709_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1709_integration.rs"
     },
     {
       "auto_synced": true,
@@ -12143,13 +11443,6 @@
     },
     {
       "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1859_integration_rs",
-      "label": "galaxy_horizon_s1859_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1859_integration.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_gpu_limits_integration_rs",
       "label": "gpu_limits_integration.rs",
       "layer": "L3",
@@ -12161,13 +11454,6 @@
       "label": "gpu_limits_api_depth.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/gpu_limits_api_depth.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1869_integration_rs",
-      "label": "galaxy_horizon_s1869_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1869_integration.rs"
     },
     {
       "auto_synced": true,
@@ -12189,13 +11475,6 @@
       "label": "GPU_LIMITS_ADMIN_OPS.md",
       "layer": "L1",
       "path": "docs/development/GPU_LIMITS_ADMIN_OPS.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_galaxy_horizon_s1879_integration_rs",
-      "label": "galaxy_horizon_s1879_integration.rs",
-      "layer": "L3",
-      "path": "tests/galaxy_horizon_s1879_integration.rs"
     },
     {
       "auto_synced": true,
@@ -12553,9 +11832,23 @@
       "label": "ES4_OPENRAFT_MIGRATION_DECISION_2026-12-13.md",
       "layer": "L1",
       "path": "docs/development/ES4_OPENRAFT_MIGRATION_DECISION_2026-12-13.md"
+    },
+    {
+      "auto_synced": true,
+      "id": "tests_galaxy_horizon_bands_01_rs",
+      "label": "galaxy_horizon_bands_01.rs",
+      "layer": "L3",
+      "path": "tests/galaxy_horizon_bands_01.rs"
+    },
+    {
+      "auto_synced": true,
+      "id": "tests_galaxy_horizon_bands_02_rs",
+      "label": "galaxy_horizon_bands_02.rs",
+      "layer": "L3",
+      "path": "tests/galaxy_horizon_bands_02.rs"
     }
   ],
-  "revision": 509,
+  "revision": 510,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",

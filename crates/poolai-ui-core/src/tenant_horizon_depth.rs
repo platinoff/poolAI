@@ -83,8 +83,8 @@ pub const TENANT_HORIZON_CRITERIA: &[(&str, &str, &str)] = &[
     ),
     (
         "band_close",
-        "galaxy_horizon_s1239_integration",
-        "tests/galaxy_horizon_s1239_integration.rs",
+        "galaxy_horizon_bands_02::galaxy_horizon_s1239_integration",
+        "tests/galaxy_horizon_bands_02::galaxy_horizon_s1239_integration.rs",
     ),
 ];
 

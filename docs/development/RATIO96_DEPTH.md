@@ -43,7 +43,7 @@ bash bin/run-poolai.sh quick --ratio96
 
 - ui-core: [`ratio96_depth.rs`](../../crates/poolai-ui-core/src/ratio96_depth.rs) · [`ratio96_store_depth.rs`](../../crates/poolai-ui-core/src/ratio96_store_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `ratio96_depth_contracts.rs`, `galaxy_horizon_s1649_integration.rs`
+- tests: `ratio96_depth_contracts.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1649_integration.rs`
 - stand-smoke export shape: `ratio96_band101_export_shape_ph_s1653`
 - advisory: [`RATIO96_RATIO_ADVISORY.md`](./RATIO96_RATIO_ADVISORY.md)
 - strategy: [`RUST_RATIO_STRATEGY_2026-06-13.md`](./RUST_RATIO_STRATEGY_2026-06-13.md) (phase F / stretch 96%)

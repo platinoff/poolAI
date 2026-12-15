@@ -39,7 +39,7 @@ bash bin/run-poolai.sh quick --sso-ratio-advisory
 
 - ui-core: [`sso_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/sso_ratio_advisory_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `sso_ratio_advisory_integration.rs`, `galaxy_horizon_s1329_integration.rs`
+- tests: `sso_ratio_advisory_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1329_integration.rs`
 - stand-smoke export shape: `sso_ratio_advisory_band69_export_shape_ph_s1333`
 - prior: [`SSO_VISION_SYNC.md`](./SSO_VISION_SYNC.md) · [`SSO_DOCS_CANON.md`](./SSO_DOCS_CANON.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)

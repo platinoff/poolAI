@@ -40,7 +40,7 @@ bash bin/run-poolai.sh quick --audit-horizon
 
 - ui-core: [`audit_horizon_depth.rs`](../../crates/poolai-ui-core/src/audit_horizon_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `audit_horizon_integration.rs`, `galaxy_horizon_s1439_integration.rs`
+- tests: `audit_horizon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1439_integration.rs`
 - stand-smoke export shape: `audit_horizon_band80_export_shape_ph_s1443`
 - prior: [`AUDIT_RATIO_ADVISORY.md`](./AUDIT_RATIO_ADVISORY.md) · [`AUDIT_VISION_SYNC.md`](./AUDIT_VISION_SYNC.md) · [`AUDIT_STORE.md`](./AUDIT_STORE.md)
 - roadmap: [`PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md`](./PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md)

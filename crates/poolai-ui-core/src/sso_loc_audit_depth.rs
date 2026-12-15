@@ -65,8 +65,8 @@ pub const SSO_LOC_AUDIT_CRITERIA: &[(&str, &str, &str)] = &[
     ),
     (
         "band_close",
-        "galaxy_horizon_s1299_integration",
-        "tests/galaxy_horizon_s1299_integration.rs",
+        "galaxy_horizon_bands_02::galaxy_horizon_s1299_integration",
+        "tests/galaxy_horizon_bands_02::galaxy_horizon_s1299_integration.rs",
     ),
 ];
 

@@ -38,7 +38,7 @@ bash bin/run-poolai.sh quick --tenant-docs-canon
 
 - ui-core: [`tenant_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/tenant_docs_canon_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `tenant_docs_canon_integration.rs`, `galaxy_horizon_s1209_integration.rs`
+- tests: `tenant_docs_canon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1209_integration.rs`
 - stand-smoke export shape: `tenant_docs_canon_band57_export_shape_ph_s1213`
 - prior: [`TENANT_LOC_AUDIT.md`](./TENANT_LOC_AUDIT.md) · [`TENANT_STAND_SMOKE.md`](./TENANT_STAND_SMOKE.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)

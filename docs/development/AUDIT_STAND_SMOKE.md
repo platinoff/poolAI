@@ -44,7 +44,7 @@ bash bin/run-poolai.sh quick --audit-stand-smoke
 
 - ui-core: [`audit_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/audit_stand_smoke_depth.rs)
 - live runners: [`poolai_http_stand_smoke.rs`](../../src/bin/poolai_http_stand_smoke.rs) (`smoke_audit_*`)
-- tests: `audit_stand_smoke_integration.rs`, `galaxy_horizon_s1389_integration.rs`
+- tests: `audit_stand_smoke_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1389_integration.rs`
 - admin/ops (band 74): [`AUDIT_ADMIN_OPS.md`](./AUDIT_ADMIN_OPS.md)
 - API contracts (band 73): [`AUDIT_API.md`](./AUDIT_API.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)

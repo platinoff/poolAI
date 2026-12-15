@@ -38,7 +38,7 @@ bash bin/run-poolai.sh quick --tenant-loc-audit
 
 - ui-core: [`tenant_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/tenant_loc_audit_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `tenant_loc_audit_integration.rs`, `galaxy_horizon_s1199_integration.rs`
+- tests: `tenant_loc_audit_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1199_integration.rs`
 - stand-smoke export shape: `tenant_loc_audit_band56_export_shape_ph_s1203`
 - prior: [`TENANT_STAND_SMOKE.md`](./TENANT_STAND_SMOKE.md) · [`TENANT_ADMIN_OPS.md`](./TENANT_ADMIN_OPS.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)

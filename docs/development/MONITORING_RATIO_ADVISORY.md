@@ -41,7 +41,7 @@ bash bin/run-poolai.sh quick --monitoring-ratio-advisory
 
 - ui-core: [`monitoring_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/monitoring_ratio_advisory_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `monitoring_ratio_advisory_integration.rs`, `galaxy_horizon_s1629_integration.rs`
+- tests: `monitoring_ratio_advisory_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1629_integration.rs`
 - stand-smoke export shape: `monitoring_ratio_advisory_band99_export_shape_ph_s1633`
 - prior: [`MONITORING_VISION_SYNC.md`](./MONITORING_VISION_SYNC.md) · [`MONITORING_DOCS_CANON.md`](./MONITORING_DOCS_CANON.md)
 - strategy: [`RUST_RATIO_STRATEGY_2026-06-13.md`](./RUST_RATIO_STRATEGY_2026-06-13.md) · [`rust_ratio.json`](./rust_ratio.json)

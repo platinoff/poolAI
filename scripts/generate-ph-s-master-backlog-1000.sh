@@ -85,7 +85,7 @@ emit_band_rows() {
 | **PH-S${s6}** | RUN_LOCAL.md band 51 ops sync | \`--tenant-persist\`, \`VERIFY_TENANT_PERSIST\` | **[ ]** |
 | **PH-S${s7}** | RUST_RATIO + GALAXY + enterprise roadmap sync | band 51 pointer | **[ ]** |
 | **PH-S${s8}** | \`TENANT_PERSIST.md\` canon docs | durable tenant store workflow | **[ ]** |
-| **PH-S${s9}** | Tenant persist band close | \`galaxy_horizon_s1149_integration\`; HANDOFF/NEXT | **[ ]** |
+| **PH-S${s9}** | Tenant persist band close | \`galaxy_horizon_bands_02::galaxy_horizon_s1149_integration\`; HANDOFF/NEXT | **[ ]** |
 EOF
     return
   fi

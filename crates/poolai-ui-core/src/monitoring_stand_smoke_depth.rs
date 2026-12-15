@@ -63,8 +63,8 @@ pub const MONITORING_STAND_SMOKE_CRITERIA: &[(&str, &str, &str)] = &[
     ("ratio_hold", "min-ratio", "docs/development/RUN_LOCAL.md"),
     (
         "band_close",
-        "galaxy_horizon_s1589_integration",
-        "tests/galaxy_horizon_s1589_integration.rs",
+        "galaxy_horizon_bands_02::galaxy_horizon_s1589_integration",
+        "tests/galaxy_horizon_bands_02::galaxy_horizon_s1589_integration.rs",
     ),
 ];
 

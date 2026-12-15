@@ -37,7 +37,7 @@ bash bin/run-poolai.sh quick --policy-admin-ops
 
 - ui-core: [`policy_admin_ops_depth.rs`](../../crates/poolai-ui-core/src/policy_admin_ops_depth.rs)
 - admin UI: [`security.rs`](../../src/ui/admin/security.rs)
-- tests: `policy_admin_ops_integration.rs`, `galaxy_horizon_s1479_integration.rs`
+- tests: `policy_admin_ops_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1479_integration.rs`
 - API contracts: [`POLICIES_API.md`](./POLICIES_API.md)
 - store wire: [`POLICIES_STORE.md`](./POLICIES_STORE.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)

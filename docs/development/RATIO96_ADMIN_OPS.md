@@ -41,7 +41,7 @@ bash bin/run-poolai.sh quick --ratio96-admin-ops
 - admin UI: [`dashboard.rs`](../../src/ui/admin/dashboard.rs) (`ratio96-store-badge` strip)
 - store wire: [`ratio96_store_depth.rs`](../../crates/poolai-ui-core/src/ratio96_store_depth.rs) (`ratio96_store_wire_json`)
 - ops API: [`ops.rs`](../../src/network/api/ops.rs) (`GET /api/v1/ops/ratio96`)
-- tests: `ratio96_admin_ops_integration.rs`, `galaxy_horizon_s1679_integration.rs`
+- tests: `ratio96_admin_ops_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1679_integration.rs`
 - store docs: [`RATIO96_DEPTH.md`](./RATIO96_DEPTH.md) · advisory: [`RATIO96_RATIO_ADVISORY.md`](./RATIO96_RATIO_ADVISORY.md)
 - roadmap: [`PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md`](./PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md)
 

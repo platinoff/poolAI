@@ -34,7 +34,7 @@ bash bin/run-poolai.sh quick --monitoring
 
 - ui-core: [`monitoring_depth.rs`](../../crates/poolai-ui-core/src/monitoring_depth.rs)
 - domain: [`monitoring.rs`](../../src/enterprise/monitoring.rs) — `POOLAI_MONITORING_DATA_DIR`, `monitoring_store_mode()`, field stub
-- tests: `monitoring_depth_audit.rs`, `galaxy_horizon_s1549_integration.rs`
+- tests: `monitoring_depth_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1549_integration.rs`
 - stand-smoke export shape: `monitoring_band91_export_shape_ph_s1553`
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)
 

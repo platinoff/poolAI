@@ -21,7 +21,7 @@ Enterprise horizon v2 (FM §5.14b / §5.17) · Project close extension (FM §5.1
 | **P0 open** | **PH-SVC34** re-verify GH · **PH-SVC35** OWNER |
 | **Completion pending** | **560** sprints PH-S1739…S2278 · [`PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md`](./PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md) |
 | **Horizon** | band 128 → **PH-S1919…S1928** |
-| **Vision** | rev **509** |
+| **Vision** | rev **510** |
 | **GSV** | окремий git **`S:\rust\GSV`** (bands 102+108…**127 VDT kit ✅**) · **точка входу** Cursor: `S:\rust\GSV` / `gsv.code-workspace` · канон `S:/rust/GSV/docs/gsv/GSV_VDT_KIT.md` · реєстр `PRODUCTS.md` · вказівник [`GSV/README.md`](../../GSV/README.md) |
 | **Cursor / GH** | local **3.13.21** · Auto-review · Router Balance/Intelligence · Actions `GITHUB_TOKEN` opaque/JWT · [`CURSOR_UPDATE_RESEARCH_2026-07-27.md`](./CURSOR_UPDATE_RESEARCH_2026-07-27.md) |
 
@@ -49,7 +49,7 @@ store strip (`src/ui/admin/dashboard.rs`, reads `GET /api/v1/gpu-limits`) + i18n
 (`VERIFY_GPU_LIMITS_ADMIN_OPS` + quick `--gpu-limits-admin-ops`) → stand smoke export shape
 (`gpu_limits_admin_ops_band124_export_shape_ph_s1883`) → loc-audit `--gpu-limits-admin-ops` →
 docs `GPU_LIMITS_ADMIN_OPS.md` canon → vision-sync → ratio hold advisory → band close
-(`galaxy_horizon_s1879_integration`, FM §5.105). Канон:
+(`galaxy_horizon_bands_02::galaxy_horizon_s1879_integration`, FM §5.105). Канон:
 [`GPU_LIMITS_ADMIN_OPS.md`](./GPU_LIMITS_ADMIN_OPS.md) · [`FUNCTION_MANAGEMENT.md §5.105`](../catalog/FUNCTION_MANAGEMENT.md).
 
 ## Band 128 (очікуваний фокус — project scan)
@@ -62,7 +62,7 @@ route (`src/network/api/system.rs`; durable store wire shape) → API contracts
 quick `--gpu-limits-api`) → stand smoke export shape
 (`gpu_limits_api_band123_export_shape_ph_s1869`) → loc-audit `--gpu-limits-api` →
 docs `GPU_LIMITS.md` band-123 canon → vision-sync → ratio hold advisory → band close
-(`galaxy_horizon_s1869_integration`, FM §5.104). Канон:
+(`galaxy_horizon_bands_02::galaxy_horizon_s1869_integration`, FM §5.104). Канон:
 [`GPU_LIMITS.md`](./GPU_LIMITS.md) · [`FUNCTION_MANAGEMENT.md §5.104`](../catalog/FUNCTION_MANAGEMENT.md).
 
 ## Band 128 (очікуваний фокус — project scan)
@@ -74,7 +74,7 @@ slice (`docs/development/gpu_limits.json` durable store) → API contracts
 (`gpu_limits_integration`) → admin/ops glue (`VERIFY_GPU_LIMITS` + quick
 `--gpu-limits`) → stand smoke export shape (`gpu_limits_band122_export_shape_ph_s1859`)
 → loc-audit `--gpu-limits` → docs `GPU_LIMITS.md` canon → vision-sync → ratio hold
-advisory → band close (`galaxy_horizon_s1859_integration`, FM §5.103). Канон:
+advisory → band close (`galaxy_horizon_bands_02::galaxy_horizon_s1859_integration`, FM §5.103). Канон:
 [`GPU_LIMITS.md`](./GPU_LIMITS.md) · [`FUNCTION_MANAGEMENT.md §5.103`](../catalog/FUNCTION_MANAGEMENT.md).
 
 ## GSV — Galaxy StarWalker Vision (bands 102–118, ✅ drained)

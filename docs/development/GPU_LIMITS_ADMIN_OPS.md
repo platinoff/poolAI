@@ -41,7 +41,7 @@ bash bin/run-poolai.sh quick --gpu-limits-admin-ops
 - admin UI: [`dashboard.rs`](../../src/ui/admin/dashboard.rs) (`gpu-limits-store-badge` strip)
 - store wire: [`gpu_limits_store.rs`](../../crates/poolai-ui-core/src/gpu_limits_store.rs) (`gpu_limits_store_wire_json`)
 - HTTP surface: [`system.rs`](../../src/network/api/system.rs) (`GET /api/v1/gpu-limits`)
-- tests: `gpu_limits_admin_ops_integration.rs`, `galaxy_horizon_s1879_integration.rs`
+- tests: `gpu_limits_admin_ops_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1879_integration.rs`
 - store docs: [`GPU_LIMITS.md`](./GPU_LIMITS.md) · canon: [`GPU_LIMITS_ADMIN_OPS.md`](./GPU_LIMITS_ADMIN_OPS.md)
 - roadmap: [`PH_S_MASTER_BACKLOG_1000.md`](./PH_S_MASTER_BACKLOG_1000.md)
 

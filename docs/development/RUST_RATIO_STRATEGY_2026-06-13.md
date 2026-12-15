@@ -305,7 +305,7 @@ flowchart TB
 | 196 | **PH-S926** | RUST_RATIO §5.13 charts band 27 row | docs canon | **✅** |
 | 197 | **PH-S927** | poolai-vision-sync drift gate | `--check` green | **✅** |
 | 198 | **PH-S928** | Ratio hold advisory snapshot | **94.80%** advisory | **✅** |
-| 199 | **PH-S929** | galaxy_horizon_s920_integration | charts wasm band close | **✅** |
+| 199 | **PH-S929** | galaxy_horizon_bands_02::galaxy_horizon_s920_integration | charts wasm band close | **✅** |
 | 200 | **PH-S930** | admin_common table init wasm-only | `admin_common_depth_stub`; slim toolbar/export/sort glue | **✅** |
 | 201 | **PH-S931** | admin_common empty state wasm-only | `emptyStateHtml` / `renderTableHtml` wasm-only | **✅** |
 | 202 | **PH-S932** | i18n_core mergeRustI18nPatch | no duplicate `poolaiT` in admin_common | **✅** |
@@ -315,7 +315,7 @@ flowchart TB
 | 206 | **PH-S936** | RUST_RATIO §5.13 band 28 row | docs canon | **✅** |
 | 207 | **PH-S937** | poolai-vision-sync drift gate | `--check` green | **✅** |
 | 208 | **PH-S938** | Ratio hold advisory snapshot | **94.88%** advisory | **✅** |
-| 209 | **PH-S939** | galaxy_horizon_s930_integration | admin_common ratio 95% band close | **✅** |
+| 209 | **PH-S939** | galaxy_horizon_bands_02::galaxy_horizon_s930_integration | admin_common ratio 95% band close | **✅** |
 | 210 | **PH-S940** | e2e scope audit — API-only removed | `tests/e2e_scope_audit.rs`; browser-only `test:ci` | **✅** |
 | 211 | **PH-S941** | e2e TS loc reduction | `jobs_raid` archived; `e2e_ts_loc_reduction` metric | **✅** |
 | 212 | **PH-S942** | ratio 96% stretch spirit gate | `stretch_spirit_gate_met` in loc-audit | **✅** |
@@ -325,7 +325,7 @@ flowchart TB
 | 216 | **PH-S946** | RUST_RATIO §5.13 band 29 row | docs canon | **✅** |
 | 217 | **PH-S947** | poolai-vision-sync drift gate | `--check` green | **✅** |
 | 218 | **PH-S948** | Ratio stretch advisory snapshot | **94.91%** stretch note | **✅** |
-| 219 | **PH-S949** | galaxy_horizon_s940_integration | e2e stretch band close | **✅** |
+| 219 | **PH-S949** | galaxy_horizon_bands_02::galaxy_horizon_s940_integration | e2e stretch band close | **✅** |
 | 220 | **PH-S950** | FUNCTIONALITY_DIGEST grid section sync | all src/grid modules listed | **✅** |
 | 221 | **PH-S951** | FUNCTIONALITY_DIGEST job/lease sync | src/job rows | **✅** |
 | 222 | **PH-S952** | FUNCTIONALITY_DIGEST ui/wasm sync | crates rows | **✅** |
@@ -335,7 +335,7 @@ flowchart TB
 | 226 | **PH-S956** | file_list.csv catalog sync | key paths | **✅** |
 | 227 | **PH-S957** | poolai-vision-sync drift gate | `--check` green | **✅** |
 | 228 | **PH-S958** | Ratio hold advisory snapshot | **94.91%** digest band hold | **✅** |
-| 229 | **PH-S959** | galaxy_horizon_s950_integration | digest band close | **✅** |
+| 229 | **PH-S959** | galaxy_horizon_bands_02::galaxy_horizon_s950_integration | digest band close | **✅** |
 | 230 | **PH-S960** | DOCS_LEGACY_AUDIT remaining rows triage | table update | **✅** |
 | 231 | **PH-S961** | stale banners on flat docs/*.md | pointer to INDEX/archive | **✅** |
 | 232 | **PH-S962** | concept root de-hype pass | poolAI_concept_root.txt zriz | **✅** |
@@ -345,7 +345,7 @@ flowchart TB
 | 236 | **PH-S966** | INDEX step 12 FM pointer | docs | **✅** |
 | 237 | **PH-S967** | poolai-vision-sync drift gate | `--check` green | **✅** |
 | 238 | **PH-S968** | Ratio hold advisory snapshot | **94.91%** docs legacy hold | **✅** |
-| 239 | **PH-S969** | galaxy_horizon_s960_integration | DOCS_LEGACY close | **✅** |
+| 239 | **PH-S969** | galaxy_horizon_bands_02::galaxy_horizon_s960_integration | DOCS_LEGACY close | **✅** |
 | 240 | **PH-S970** | Galaxy §1–3 implemented markers | POOLAI_GALAXY_GRID.md | **✅** |
 | 241 | **PH-S971** | Galaxy §4–6 implemented markers | same | **✅** |
 | 242 | **PH-S972** | Galaxy §7–9 implemented markers | same | **✅** |
@@ -355,7 +355,7 @@ flowchart TB
 | 246 | **PH-S976** | concept cross-links INDEX | docs | **✅** |
 | 247 | **PH-S977** | poolai-vision-sync drift gate | `--check` green | **✅** |
 | 248 | **PH-S978** | Ratio hold advisory snapshot | **94.92%** concept band hold | **✅** |
-| 249 | **PH-S979** | galaxy_horizon_s970_integration | concept markers close | **✅** |
+| 249 | **PH-S979** | galaxy_horizon_bands_02::galaxy_horizon_s970_integration | concept markers close | **✅** |
 | 250 | **PH-S980** | STABLE_STATE product-complete draft | development complete section | **✅** |
 | 251 | **PH-S981** | INDEX product-complete zriz | step 1–12 final | **✅** |
 | 252 | **PH-S982** | README Next Focus → maintenance | root README | **✅** |
@@ -365,7 +365,7 @@ flowchart TB
 | 256 | **PH-S986** | FM §5.15 draft product-complete | FM catalog | **✅** |
 | 257 | **PH-S987** | poolai-vision-sync drift gate | `--check` green | **✅** |
 | 258 | **PH-S988** | Ratio hold advisory snapshot | **94.92%** STABLE band hold | **✅** |
-| 259 | **PH-S989** | galaxy_horizon_s980_integration | STABLE band close | **✅** |
+| 259 | **PH-S989** | galaxy_horizon_bands_02::galaxy_horizon_s980_integration | STABLE band close | **✅** |
 
 *(PH-S149 — portable deploy matrix docs — закрито sync у PH-S147 §2.)*
 

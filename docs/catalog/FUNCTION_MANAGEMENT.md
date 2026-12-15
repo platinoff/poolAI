@@ -166,6 +166,7 @@ FM-xxx (з таблиці нижче)
 | **MODULE-P62-RAID** | P6.2 / tests | Raid tests, module 2 (2026-11-30): FM-007/008 wire-shape contracts `P62-RAID-01…03` (direction wire names + canonical response fields/conflict); additive slice, canonical positive suite untouched | **Implemented (additive) / CI green** | `tests/p62_raid_wire_contracts.rs`; kept `tests/distributed_raid_wire_integration.rs`; plan §1.2; GitHub Actions run **1720** success for module 2 HEAD |
 | **MODULE-P62-DISC** | P6.2 / tests | Discovery tests, module 3 (2026-11-30): additive canonical negative contracts `P62-DISC-01…02` (register-remote / heartbeat-remote reject blank `peer_id` before state access); existing `discovery_*` suites kept 1:1 | **Implemented (additive) / CI-authoritative** | `tests/p62_discovery_negative_contracts.rs`; plan §1.3; full `cargo test-ci` on CI only |
 | **MODULE-P62-UIADMIN** | P6.2 / tests | UI-admin tests, module 4 (2026-11-30): FM-013/014/015 wire contracts `P62-UIADM-01…02` — `GET /users` shape + never-leak (no `password`/`secret`/`token` keys in any response) and `GET /topology/nodes` stable node-resource fields; additive slice, `admin_ui_api_contracts.rs` / `sso_*` / `tenant_*` / `ui_components_integration.rs` kept 1:1 | **Implemented (additive) / CI green** | `tests/p62_ui_admin_wire_contracts.rs`; plan §1.4; GitHub Actions run **1722** `success` (14 ✅ / 0 ❌ / 2 path-filter skips: Pa11y WCAG + Playwright E2E; Test Suite ubuntu+windows green), completed 2026-11-30T23:30:14Z |
+| **MODULE-P62-COLLAPSE** | P6.2 / tests | galaxy_horizon ceremony collapse (2026-12-15): 103 assert-preserving merges — each former `galaxy_horizon_s*_integration.rs` is now a verbatim `mod` inside `tests/galaxy_horizon_bands_01.rs` (10) or `tests/galaxy_horizon_bands_02.rs` (93); all FM-S asserts unchanged by construction; 24 env-mutating suites kept separate (process-global env). Local green: bands_01 10/10 (default features), bands_02 93/93 (`--features ml,enterprise,cloud,test-utils,job-store-sqlite,prometheus -- --test-threads=1`) | **Implemented / local green (CI pending)** | merged files; 103 test targets deleted; `file_list.csv` + vision regenerated |
 
 ### 5.1 Пріоритезовані наступні кроки (зведення FM-* і Architect-плану)
 Vision rev 488.
@@ -294,7 +295,7 @@ Vision rev 490.
 
 **VDT:** §5.12 = **журнал PH-S*** (≤10 відкритих). Якщо **< 10** — **`абракадабра`** / project scan **всього проєкту**: concept → FM **§5.1** → roadmaps → architect → DOCS_LEGACY → code → §5.13 fallback. Канон: [`.cursor/rules/poolai-session-iteration.mdc`](../../.cursor/rules/poolai-session-iteration.mdc) § «Project scan». **Rust-first:** API → `tests/`; Playwright лише browser scope.
 
-**Відкритих у §5.12:** **0** (band 127 ✅ · §5.108 PH-S1909…S1918 — GSV VDT kit). **Master horizon:** PH-S1919…S1928 (band 128). Vision rev **509**.
+**Відкритих у §5.12:** **0** (band 127 ✅ · §5.108 PH-S1909…S1918 — GSV VDT kit). **Master horizon:** PH-S1919…S1928 (band 128). Vision rev **510**.
 
 **Историчний research backlog (PH-S65+):**
 
@@ -705,7 +706,7 @@ Vision rev 490.
 | 403 | **PH-S468** | Protocol negotiation accepted metric | Galaxy §9.3 | `poolai_protocol_negotiation_accepted_total` on register-remote Accepted | **✅** |
 | 404 | **PH-S469** | Co-access graph env config | Galaxy §5.5 | `POOLAI_GALAXY_CO_ACCESS_GRAPH_JSON` + `co_access_graph_from_env`; unit tests | **✅** |
 | 405 | **PH-S470** | Monitoring dashboards panel wasm | RUST_RATIO §5.13 | `renderMonitoringDashboardsPanel` wasm; slim `monitoring.rs` | **✅** |
-| 406 | **PH-S471** | Galaxy horizon wire integration band | PH-S464…S469 | `galaxy_horizon_s464_integration` + `/metrics` shape | **✅** |
+| 406 | **PH-S471** | Galaxy horizon wire integration band | PH-S464…S469 | `galaxy_horizon_bands_02::galaxy_horizon_s464_integration` + `/metrics` shape | **✅** |
 | 407 | **PH-S472** | Stand smoke S464–S471 band | PH-S464…S467 | `/metrics` + `grid/payout-batch` smoke | **✅** |
 | 408 | **PH-S473** | Ops close band: loc-audit + vision-sync | §5.12 fallback | `rust_ratio.json`; FM/HANDOFF/NEXT; `--check` green | **✅** |
 | 409 | **PH-S474** | Prefetch egress guardrail gate | Galaxy §8.1 | `lan_only` cross-region block + `galaxy_prefetch_egress_blocked_total`; unit tests | **✅** |
@@ -734,7 +735,7 @@ Vision rev 490.
 | 432 | **PH-S497** | Network profile read API | Galaxy §8.1 | `GET /api/v1/grid/network-profiles/{peer_id}`; OpenAPI + tests | **✅** |
 | 433 | **PH-S498** | Register-remote profile hydrate | PH-S489 | load persisted `network_profile` when metadata absent | **✅** |
 | 434 | **PH-S499** | VM admin panel wasm | RUST_RATIO §5.13 | `renderVmPanel` wasm; slim `vm.rs` | **✅** |
-| 435 | **PH-S500** | Horizon wire integration band S494–S499 | PH-S494…S499 | `galaxy_horizon_s494_integration` + `/metrics` shape | **✅** |
+| 435 | **PH-S500** | Horizon wire integration band S494–S499 | PH-S494…S499 | `galaxy_horizon_bands_02::galaxy_horizon_s494_integration` + `/metrics` shape | **✅** |
 | 436 | **PH-S501** | Stand smoke S494–S499 band | PH-S494…S498 | `/metrics` + checker tasks + network profile API smoke | **✅** |
 | 437 | **PH-S502** | Ops close band: loc-audit | §5.12 fallback | `rust_ratio.json` **94.41%**; FM/HANDOFF/NEXT | **✅** |
 | 438 | **PH-S503** | Ops close band: vision-sync | §5.12 fallback | `poolai-vision-sync` + `--check` green | **✅** |
@@ -747,7 +748,7 @@ Vision rev 490.
 | 445 | **PH-S510** | Payout wallet rebind cooldown | Galaxy §3.2 | 409 `wallet_rebind_cooldown`; env cooldown secs | **✅** |
 | 446 | **PH-S511** | Non-deterministic `semantic_hash` stub | Galaxy §6.2 | semantic_hash match/mismatch on grid result path | **✅** |
 | 447 | **PH-S512** | Admin grid verification-checker panel | PH-S494 | `/ui/admin/grid-verification`; wasm table renderer | **✅** |
-| 448 | **PH-S513** | Horizon close band S504–S512 | §5.12 fallback | `galaxy_horizon_s504_integration` + stand smoke + loc-audit + vision-sync | **✅** |
+| 448 | **PH-S513** | Horizon close band S504–S512 | §5.12 fallback | `galaxy_horizon_bands_02::galaxy_horizon_s504_integration` + stand smoke + loc-audit + vision-sync | **✅** |
 | 449 | **PH-S514** | tgbot `/status` → telegram-seats snapshot | Galaxy §3.1 | `fetch_telegram_seats`; `tgbot_coordinator_bridge_integration` | **✅** |
 | 450 | **PH-S515** | tgbot `/stop` → unbind edge worker | Galaxy §3.2 | `DELETE .../telegram/bindings/{id}` client; integration test | **✅** |
 | 451 | **PH-S516** | Galaxy DTO `capabilities` + `seed_inventory` | Galaxy §2.3 | virtual-nodes list round-trip; `galaxy_worker_dto_integration` | **✅** |
@@ -757,7 +758,7 @@ Vision rev 490.
 | 455 | **PH-S520** | `build_id` allowlist on register-remote | Galaxy §9.3 | `POOLAI_ALLOWED_BUILD_IDS`; 403 `build_id_rejected` | **✅** |
 | 456 | **PH-S521** | Payout batch fee-split ledger fields | Galaxy §8.2 | `PayoutBatchLedgerEntry` split fields; payout-batch GET test | **✅** |
 | 457 | **PH-S522** | Heartbeat miss → worker unhealthy metric | Galaxy §4.3.3 | `galaxy_worker_health`; `/metrics` gauge | **✅** |
-| 458 | **PH-S523** | Horizon close band S514–S522 | §5.12 fallback | `galaxy_horizon_s514_integration` + stand smoke + loc-audit + vision-sync | **✅** |
+| 458 | **PH-S523** | Horizon close band S514–S522 | §5.12 fallback | `galaxy_horizon_bands_02::galaxy_horizon_s514_integration` + stand smoke + loc-audit + vision-sync | **✅** |
 | 459 | **PH-S524** | Worker-unhealthy → lease failover requeue | Galaxy §4.3.3 | `fail_reason=worker-unhealthy`; `jobs_worker_unhealthy_failover_integration` | **✅** |
 | 460 | **PH-S525** | Scheduler bind skips unhealthy peers | Galaxy §4.3.3 | `pick_worker` + grid peer bind; `jobs_scheduler_unhealthy_integration` | **✅** |
 | 461 | **PH-S526** | `max_total_runtime` job lifecycle cap | Galaxy §4.3.3 | `POOLAI_JOB_MAX_TOTAL_RUNTIME_SECS`; unit tests in `lease_failover.rs` | **✅** |
@@ -767,7 +768,7 @@ Vision rev 490.
 | 465 | **PH-S530** | `queue_starvation` failover stub | Galaxy §4.3.3 | `POOLAI_JOB_QUEUE_STARVATION_SECS` + `leased_at`; unit tests | **✅** |
 | 466 | **PH-S531** | Offline settlement mode on payout-batch wire | Galaxy §8.2 | `GET /api/v1/grid/payout-batch` → `settlement_mode: offline_batch` | **✅** |
 | 467 | **PH-S532** | `admin_charts.js` wasm slim band | RUST_RATIO §5.13 | line/sparkline JS fallbacks removed; wasm-first chart glue | **✅** |
-| 468 | **PH-S533** | Horizon close band S524–S532 | §5.12 fallback | `galaxy_horizon_s524_integration` + stand smoke + loc-audit + vision-sync | **✅** |
+| 468 | **PH-S533** | Horizon close band S524–S532 | §5.12 fallback | `galaxy_horizon_bands_02::galaxy_horizon_s524_integration` + stand smoke + loc-audit + vision-sync | **✅** |
 | 469 | **PH-S534** | Verification checker shadow job submit | Galaxy §6.2 | `submit_shadow_verification_checker_job` → JobStore; `galaxy_verification_checker_job_submit_total` | **✅** |
 | 470 | **PH-S535** | Replay verification job enqueue | Galaxy §6.3 | `submit_replay_verification_job` on mismatch; JobStore `Verifying` row | **✅** |
 | 471 | **PH-S536** | Replication parallel executor fan-out | Galaxy §6.4 | `enqueue_replication_executor_jobs` M parallel strict-tier jobs | **✅** |
@@ -913,7 +914,7 @@ Vision rev 490.
 | 611 | **PH-S676** | Docs INDEX canon sync | docs canon | INDEX + HANDOFF + NEXT + STABLE + GALAXY sync | **✅** |
 | 612 | **PH-S677** | poolai-vision-sync drift gate | ops | `poolai-vision-sync --check` green | **✅** |
 | 613 | **PH-S678** | Ratio hold advisory snapshot | PH-S351 pattern | `--min-ratio 0.95 --advisory` **94.72%** | **✅** |
-| 614 | **PH-S679** | Horizon close band S670–S678 | §5.12 fallback | `galaxy_horizon_s670_integration` + docs sync | **✅** |
+| 614 | **PH-S679** | Horizon close band S670–S678 | §5.12 fallback | `galaxy_horizon_bands_02::galaxy_horizon_s670_integration` + docs sync | **✅** |
 | 615 | **PH-S680** | Galaxy settlement metric HTTP wire | Galaxy settlement/trust band 3 | `GET /api/v1/grid/settlement-metrics`; integration test | **✅** |
 | 616 | **PH-S681** | Galaxy trust metric HTTP wire | Galaxy settlement/trust band 3 | `GET /api/v1/grid/trust-metrics`; integration test | **✅** |
 | 617 | **PH-S682** | Admin panel wasm glue | poolai-ui-core + payout_batch | `parsePrometheusGauge` + settlement/trust JSON; admin test | **✅** |
@@ -923,7 +924,7 @@ Vision rev 490.
 | 621 | **PH-S686** | Docs INDEX canon sync | docs canon | INDEX + HANDOFF + NEXT + STABLE + GALAXY sync | **✅** |
 | 622 | **PH-S687** | poolai-vision-sync drift gate | ops | `poolai-vision-sync --check` green | **✅** |
 | 623 | **PH-S688** | Ratio hold advisory snapshot | PH-S351 pattern | `--min-ratio 0.95 --advisory` **94.73%** | **✅** |
-| 624 | **PH-S689** | Horizon close band S680–S688 | §5.12 fallback | `galaxy_horizon_s680_integration` + docs sync | **✅** |
+| 624 | **PH-S689** | Horizon close band S680–S688 | §5.12 fallback | `galaxy_horizon_bands_02::galaxy_horizon_s680_integration` + docs sync | **✅** |
 | 625 | **PH-S690** | Galaxy replication metric HTTP wire | Galaxy §6.4 replication | `GET /api/v1/grid/replication-metrics`; integration test | **✅** |
 | 626 | **PH-S691** | Galaxy pricing metric HTTP wire | Galaxy §4.2 oracle snapshot | `GET /api/v1/grid/pricing-metrics`; integration test | **✅** |
 | 627 | **PH-S692** | Admin panel wasm glue | replication/pricing admin panels | `parsePrometheusGauge` + JSON metrics fetch; admin test | **✅** |
@@ -933,7 +934,7 @@ Vision rev 490.
 | 631 | **PH-S696** | Docs INDEX canon sync | docs canon | INDEX + HANDOFF + NEXT + STABLE + GALAXY sync | **✅** |
 | 632 | **PH-S697** | poolai-vision-sync drift gate | ops | `poolai-vision-sync --check` green | **✅** |
 | 633 | **PH-S698** | Ratio hold advisory snapshot | PH-S351 pattern | `--min-ratio 0.95 --advisory` **94.67%** | **✅** |
-| 634 | **PH-S699** | Horizon close band S690–S698 | §5.12 fallback | `galaxy_horizon_s690_integration` + docs sync | **✅** |
+| 634 | **PH-S699** | Horizon close band S690–S698 | §5.12 fallback | `galaxy_horizon_bands_02::galaxy_horizon_s690_integration` + docs sync | **✅** |
 | 635 | **PH-S700** | Admin wasm slim panel #1 | ui-core → poolai-ui-wasm | `render_grid_replication_pricing_panel_html` + wasm export | **✅** |
 | 636 | **PH-S701** | Admin wasm slim panel #2 | admin_charts canvas glue → wasm | ML/chart JS fallbacks removed; `poolaiRenderGridReplicationPricingPanel` | **✅** |
 | 637 | **PH-S702** | Admin wasm glue regression | admin/mod.rs wasm render | parsePrometheusGauge + wasm slim regression tests | **✅** |
@@ -943,7 +944,7 @@ Vision rev 490.
 | 641 | **PH-S706** | Docs INDEX canon sync | docs canon | INDEX + HANDOFF + NEXT + STABLE + GALAXY sync | **✅** |
 | 642 | **PH-S707** | poolai-vision-sync drift gate | ops | `poolai-vision-sync --check` green | **✅** |
 | 643 | **PH-S708** | Ratio hold advisory snapshot | PH-S351 pattern | `--min-ratio 0.95 --advisory` **94.75%** | **✅** |
-| 644 | **PH-S709** | Horizon close band S700–S708 | §5.12 fallback | `galaxy_horizon_s700_integration` + docs sync | **✅** |
+| 644 | **PH-S709** | Horizon close band S700–S708 | §5.12 fallback | `galaxy_horizon_bands_02::galaxy_horizon_s700_integration` + docs sync | **✅** |
 | 645 | **PH-S710** | Stand smoke JSON metric API #1 | band 6 stand smoke | verification/replay JSON export shape parity tests | **✅** |
 | 646 | **PH-S711** | Stand smoke JSON metric API #2 | band 6 stand smoke | settlement/trust/replication/pricing JSON export shape | **✅** |
 | 647 | **PH-S712** | Admin panel wasm glue | poolai-ui-core | verification-metrics JSON + `renderGridVerificationMetricsStrip` | **✅** |
@@ -953,7 +954,7 @@ Vision rev 490.
 | 651 | **PH-S716** | Docs INDEX canon sync | docs canon | INDEX + HANDOFF + NEXT + STABLE + GALAXY sync | **✅** |
 | 652 | **PH-S717** | poolai-vision-sync drift gate | ops | `poolai-vision-sync --check` green | **✅** |
 | 653 | **PH-S718** | Ratio hold advisory snapshot | PH-S351 pattern | `--min-ratio 0.95 --advisory` **94.76%** | **✅** |
-| 654 | **PH-S719** | Horizon close band S710–S718 | §5.12 fallback | `galaxy_horizon_s710_integration` + docs sync | **✅** |
+| 654 | **PH-S719** | Horizon close band S710–S718 | §5.12 fallback | `galaxy_horizon_bands_02::galaxy_horizon_s710_integration` + docs sync | **✅** |
 | 655 | **PH-S720** | `re_migrate_policy_depth_stub` | Galaxy **§4.3** | unit test; dispatch/scheduler hook | **✅** |
 | 656 | **PH-S721** | `routing_policy_locality_gate` | Galaxy **§4.1** | strict routing helper + unit test | **✅** |
 | 657 | **PH-S722** | Admin settlement/trust metrics wasm strip | poolai-ui-core | fetch JSON metrics + wasm render | **✅** |
@@ -963,7 +964,7 @@ Vision rev 490.
 | 661 | **PH-S726** | Docs INDEX canon sync | docs canon | INDEX + HANDOFF + NEXT + STABLE + GALAXY + completion roadmap | **✅** |
 | 662 | **PH-S727** | poolai-vision-sync drift gate | ops | `poolai-vision-sync --check` green | **✅** |
 | 663 | **PH-S728** | Ratio hold advisory snapshot | PH-S351 pattern | `--min-ratio 0.95 --advisory` **94.55%** | **✅** |
-| 664 | **PH-S729** | Horizon close band S720–S728 | Galaxy **§4** routing | `galaxy_horizon_s720_integration` + docs sync | **✅** |
+| 664 | **PH-S729** | Horizon close band S720–S728 | Galaxy **§4** routing | `galaxy_horizon_bands_02::galaxy_horizon_s720_integration` + docs sync | **✅** |
 | 665 | **PH-S730** | `network_profile_store` persist read | Galaxy **§8.1** | GET profile survives restart stub + integration test | **✅** |
 | 666 | **PH-S731** | `network_profile_store` persist write | Galaxy **§8.1** | PUT + heartbeat merge persist + test | **✅** |
 | 667 | **PH-S732** | Admin network-profile panel wasm glue | poolai-ui-core | fetch `/grid/network-profiles` + wasm render | **✅** |
@@ -1023,7 +1024,7 @@ Vision rev 490.
 | 721 | **PH-S786** | concept §1.2 implemented | docs canon | docs canon | **✅** |
 | 722 | **PH-S787** | poolai-vision-sync drift gate | ops | `poolai-vision-sync --check` green | **✅** |
 | 723 | **PH-S788** | Ratio hold advisory snapshot | PH-S351 pattern | `--min-ratio 0.95 --advisory` | **✅** |
-| 724 | **PH-S789** | Horizon close band S780–S788 | Galaxy **§1.2** fee | `galaxy_horizon_s780_integration` + docs sync | **✅** |
+| 724 | **PH-S789** | Horizon close band S780–S788 | Galaxy **§1.2** fee | `galaxy_horizon_bands_02::galaxy_horizon_s780_integration` + docs sync | **✅** |
 | 725 | **PH-S790** | update policy env stub wire | Galaxy **§9.5** | `galaxy_update_policy` HTTP read + test | **✅** |
 | 726 | **PH-S791** | security advisory metric/export shape | Galaxy **§9.6** | stand smoke or unit test | **✅** |
 | 727 | **PH-S792** | admin updates-compat governance extend | poolai-ui-core | wasm panel | **✅** |
@@ -1043,7 +1044,7 @@ Vision rev 490.
 | 741 | **PH-S806** | docs canon sync | HANDOFF/NEXT/STABLE | docs canon | **✅** |
 | 742 | **PH-S807** | poolai-vision-sync drift gate | ops | `poolai-vision-sync --check` green | **✅** |
 | 743 | **PH-S808** | Ratio hold advisory snapshot | PH-S351 pattern | `--min-ratio 0.95 --advisory` | **✅** |
-| 744 | **PH-S809** | Horizon close band S800–S808 | wasm monitoring | `galaxy_horizon_s800_integration` + docs sync | **✅** |
+| 744 | **PH-S809** | Horizon close band S800–S808 | wasm monitoring | `galaxy_horizon_bands_02::galaxy_horizon_s800_integration` + docs sync | **✅** |
 | 745 | **PH-S810** | wasm slim security panel glue | poolai-ui-wasm | secret rotation strip wasm | **✅** |
 | 746 | **PH-S811** | wasm slim topology panel glue | poolai-ui-core | topology timestamp wasm | **✅** |
 | 747 | **PH-S812** | admin/mod.rs regression PH-S810/S811 | admin tests | wasm glue tests | **✅** |
@@ -1053,7 +1054,7 @@ Vision rev 490.
 | 751 | **PH-S816** | docs canon sync | HANDOFF/NEXT/STABLE | docs canon | **✅** |
 | 752 | **PH-S817** | poolai-vision-sync drift gate | ops | `poolai-vision-sync --check` green | **✅** |
 | 753 | **PH-S818** | Ratio hold advisory snapshot | PH-S351 pattern | `--min-ratio 0.95 --advisory` | **✅** |
-| 754 | **PH-S819** | Horizon close band S810–S818 | wasm security/topology | `galaxy_horizon_s810_integration` + docs sync | **✅** |
+| 754 | **PH-S819** | Horizon close band S810–S818 | wasm security/topology | `galaxy_horizon_bands_02::galaxy_horizon_s810_integration` + docs sync | **✅** |
 | 755 | **PH-S820** | wasm slim vm panel glue | poolai-ui-wasm | vm admin wasm render | **✅** |
 | 756 | **PH-S821** | wasm slim workers/libs panels | poolai-ui-core | ui-core → wasm | **✅** |
 | 757 | **PH-S822** | admin/mod.rs regression PH-S820/S821 | admin tests | wasm glue tests | **✅** |
@@ -1063,7 +1064,7 @@ Vision rev 490.
 | 761 | **PH-S826** | docs canon sync | HANDOFF/NEXT/STABLE | docs canon | **✅** |
 | 762 | **PH-S827** | poolai-vision-sync drift gate | ops | `poolai-vision-sync --check` green | **✅** |
 | 763 | **PH-S828** | Ratio hold advisory snapshot | PH-S351 pattern | `--min-ratio 0.95 --advisory` | **✅** |
-| 764 | **PH-S829** | Horizon close band S820–S828 | wasm vm/workers | `galaxy_horizon_s820_integration` + docs sync | **✅** |
+| 764 | **PH-S829** | Horizon close band S820–S828 | wasm vm/workers | `galaxy_horizon_bands_02::galaxy_horizon_s820_integration` + docs sync | **✅** |
 | 765 | **PH-S830** | stand_smoke_metrics_parity all 6 APIs | stand smoke v2 | validate_band6 extend v2 | **✅** |
 | 766 | **PH-S831** | stand smoke prefetch/locality parity | JSON↔Prom | unit tests | **✅** |
 | 767 | **PH-S832** | stand smoke governance/fee parity | grid metrics | unit tests | **✅** |
@@ -1073,7 +1074,7 @@ Vision rev 490.
 | 771 | **PH-S836** | PROMETHEUS_METRICS.md stand smoke sync | docs | docs | **✅** |
 | 772 | **PH-S837** | poolai-vision-sync drift gate | ops | `poolai-vision-sync --check` green | **✅** |
 | 773 | **PH-S838** | Ratio hold advisory snapshot | PH-S351 pattern | `--min-ratio 0.95 --advisory` | **✅** |
-| 774 | **PH-S839** | Horizon close band S830–S838 | stand smoke v2 | `galaxy_horizon_s830_integration` + docs sync | **✅** |
+| 774 | **PH-S839** | Horizon close band S830–S838 | stand smoke v2 | `galaxy_horizon_bands_02::galaxy_horizon_s830_integration` + docs sync | **✅** |
 | 775 | **PH-S840** | openapi.yaml sync band APIs | OpenAPI gap | routes match grid.rs | **✅** |
 | 776 | **PH-S841** | poolai-openapi-gap-audit 0 | CI gate | gap-audit 0 | **✅** |
 | 777 | **PH-S842** | contract test band top routes | tests/*_contracts.rs | extend | **✅** |
@@ -1083,7 +1084,7 @@ Vision rev 490.
 | 781 | **PH-S846** | OPENAPI_GAP_AUDIT doc sync | docs | docs canon | **✅** |
 | 782 | **PH-S847** | poolai-vision-sync drift gate | ops | `poolai-vision-sync --check` green | **✅** |
 | 783 | **PH-S848** | Ratio hold advisory snapshot | PH-S351 pattern | `--min-ratio 0.95 --advisory` | **✅** |
-| 784 | **PH-S849** | Horizon close band S840–S848 | OpenAPI gap | `galaxy_horizon_s840_integration` + docs sync | **✅** |
+| 784 | **PH-S849** | Horizon close band S840–S848 | OpenAPI gap | `galaxy_horizon_bands_02::galaxy_horizon_s840_integration` + docs sync | **✅** |
 | 785 | **PH-S850** | job store RAID restart persistence | Job store RAID | integration test like PH-S52 | **✅** |
 | 786 | **PH-S851** | verify-dev-stand RAID jobs path | ops | bin script green | **✅** |
 | 787 | **PH-S852** | admin jobs store_backend badge wire | UI wasm glue | admin jobs panel | **✅** |
@@ -1093,7 +1094,7 @@ Vision rev 490.
 | 791 | **PH-S856** | RUN_LOCAL.md RAID jobs preset | docs | docs | **✅** |
 | 792 | **PH-S857** | poolai-vision-sync drift gate | ops | `--check` green | **✅** |
 | 793 | **PH-S858** | Ratio hold advisory | ops | `--min-ratio 0.95 --advisory` | **✅** |
-| 794 | **PH-S859** | Horizon close band S850–S858 | Job RAID | `galaxy_horizon_s850_integration` | **✅** |
+| 794 | **PH-S859** | Horizon close band S850–S858 | Job RAID | `galaxy_horizon_bands_02::galaxy_horizon_s850_integration` | **✅** |
 | 795 | **PH-S860** | memory shard persist stub | Memory shard persist | MemoryShardStore persist + test | **✅** |
 | 796 | **PH-S861** | seed-inventory HTTP depth | Galaxy §5.5 | GET /grid/seed-inventory extend | **✅** |
 | 797 | **PH-S862** | admin memory/seed wasm glue | UI wasm glue | ui-core helper | **✅** |
@@ -1103,7 +1104,7 @@ Vision rev 490.
 | 801 | **PH-S866** | POOLAI_MEMORY_LAYER.md sync | docs | docs ✅ | **✅** |
 | 802 | **PH-S867** | poolai-vision-sync drift gate | ops | `--check` green | **✅** |
 | 803 | **PH-S868** | Ratio hold advisory | ops | `--min-ratio 0.95 --advisory` | **✅** |
-| 804 | **PH-S869** | Horizon close band S860–S868 | Memory shard | `galaxy_horizon_s860_integration` | **✅** |
+| 804 | **PH-S869** | Horizon close band S860–S868 | Memory shard | `galaxy_horizon_bands_02::galaxy_horizon_s860_integration` | **✅** |
 | 805 | **PH-S870** | on-chain cleared mock RPC depth | Solana §8 | POOLAI_SETTLEMENT_ON_CHAIN test | **✅** |
 | 806 | **PH-S871** | solana-adapter event schema v1 | crate | crate test | **✅** |
 | 807 | **PH-S872** | job onchain events NDJSON persist | domain_events | domain_events test | **✅** |
@@ -1143,7 +1144,7 @@ Vision rev 490.
 | 841 | **PH-S906** | Galaxy §4.2 live fetch ✅ docs | docs | docs canon | **✅** |
 | 842 | **PH-S907** | poolai-vision-sync --check | ops | `--check` green | **✅** |
 | 843 | **PH-S908** | Ratio hold advisory | ops | `--min-ratio 0.95 --advisory` | **✅** |
-| 844 | **PH-S909** | Horizon close band S900–S908 | Pricing | `galaxy_horizon_s900_integration` | **✅** |
+| 844 | **PH-S909** | Horizon close band S900–S908 | Pricing | `galaxy_horizon_bands_02::galaxy_horizon_s900_integration` | **✅** |
 | 845 | **PH-S910** | trust score SQLite persist | Galaxy §6.5 | galaxy_trust_score_store wire | **✅** |
 | 846 | **PH-S911** | trust payout gate integration | Galaxy §6.5 | low trust → held metric | **✅** |
 | 847 | **PH-S912** | admin trust metrics wasm strip | ui-core | trust metrics strip | **✅** |
@@ -1163,7 +1164,7 @@ Vision rev 490.
 | 861 | **PH-S926** | RUST_RATIO §5.13 charts row | docs | docs canon | **✅** |
 | 862 | **PH-S927** | poolai-vision-sync --check | ops | `--check` green | **✅** |
 | 863 | **PH-S928** | Ratio hold advisory | ops | `--min-ratio 0.95 --advisory` | **✅** |
-| 864 | **PH-S929** | Horizon close band S920–S928 | Charts | `galaxy_horizon_s920_integration` | **✅** |
+| 864 | **PH-S929** | Horizon close band S920–S928 | Charts | `galaxy_horizon_bands_02::galaxy_horizon_s920_integration` | **✅** |
 | 865 | **PH-S930** | admin_common.js table init slim | ui-core | delegate to ui-core where possible | **✅** |
 | 866 | **PH-S931** | admin_common.js empty state slim | ui-core | wasm/html from ui-core | **✅** |
 | 867 | **PH-S932** | i18n_core.js audit — no duplicate logic | ui-core | rg audit + fix | **✅** |
@@ -1173,7 +1174,7 @@ Vision rev 490.
 | 871 | **PH-S936** | RUST_RATIO_STRATEGY band 28 note | docs | docs canon | **✅** |
 | 872 | **PH-S937** | poolai-vision-sync --check | ops | `--check` green | **✅** |
 | 873 | **PH-S938** | Ratio hold advisory | ops | `--min-ratio 0.95` meets or hold | **✅** |
-| 874 | **PH-S939** | galaxy_horizon_s930_integration | Ratio | ratio 95% band close | **✅** |
+| 874 | **PH-S939** | galaxy_horizon_bands_02::galaxy_horizon_s930_integration | Ratio | ratio 95% band close | **✅** |
 | 875 | **PH-S940** | e2e scope audit — API-only removed | e2e | no duplicate Rust tests | **✅** |
 | 876 | **PH-S941** | e2e TS loc reduction plan executed | e2e | shrink legacy API specs | **✅** |
 | 877 | **PH-S942** | ratio 96% stretch spirit check | §5.13 | loc-audit stretch flag | **✅** |
@@ -1183,7 +1184,7 @@ Vision rev 490.
 | 881 | **PH-S946** | RUST_RATIO 96% spirit docs | docs | docs canon | **✅** |
 | 882 | **PH-S947** | poolai-vision-sync --check | ops | `--check` green | **✅** |
 | 883 | **PH-S948** | Ratio hold advisory | ops | stretch note | **✅** |
-| 884 | **PH-S949** | galaxy_horizon_s940_integration | Ratio | ratio stretch close | **✅** |
+| 884 | **PH-S949** | galaxy_horizon_bands_02::galaxy_horizon_s940_integration | Ratio | ratio stretch close | **✅** |
 | 885 | **PH-S950** | FUNCTIONALITY_DIGEST grid section sync | docs | all src/grid modules listed | **✅** |
 | 886 | **PH-S951** | FUNCTIONALITY_DIGEST job/lease sync | docs | src/job rows | **✅** |
 | 887 | **PH-S952** | FUNCTIONALITY_DIGEST ui/wasm sync | docs | crates rows | **✅** |
@@ -1193,7 +1194,7 @@ Vision rev 490.
 | 891 | **PH-S956** | file_list.csv catalog sync | docs | key paths | **✅** |
 | 892 | **PH-S957** | poolai-vision-sync --check | ops | `--check` green | **✅** |
 | 893 | **PH-S958** | Ratio hold advisory | ops | hold | **✅** |
-| 894 | **PH-S959** | galaxy_horizon_s950_integration | docs | digest band close | **✅** |
+| 894 | **PH-S959** | galaxy_horizon_bands_02::galaxy_horizon_s950_integration | docs | digest band close | **✅** |
 | 895 | **PH-S960** | DOCS_LEGACY_AUDIT remaining rows triage | docs | table update | **✅** |
 | 896 | **PH-S961** | stale banners on flat docs/*.md | docs | pointer to INDEX/archive | **✅** |
 | 897 | **PH-S962** | concept root de-hype pass | docs | poolAI_concept_root.txt zriz | **✅** |
@@ -1203,7 +1204,7 @@ Vision rev 490.
 | 901 | **PH-S966** | INDEX step 12 FM pointer | docs | docs | **✅** |
 | 902 | **PH-S967** | poolai-vision-sync --check | ops | `--check` green | **✅** |
 | 903 | **PH-S968** | Ratio hold advisory | ops | hold | **✅** |
-| 904 | **PH-S969** | galaxy_horizon_s960_integration | docs | DOCS_LEGACY close | **✅** |
+| 904 | **PH-S969** | galaxy_horizon_bands_02::galaxy_horizon_s960_integration | docs | DOCS_LEGACY close | **✅** |
 | 905 | **PH-S970** | Galaxy §1–3 implemented markers | docs | POOLAI_GALAXY_GRID.md | **✅** |
 | 906 | **PH-S971** | Galaxy §4–6 implemented markers | docs | same | **✅** |
 | 907 | **PH-S972** | Galaxy §7–9 implemented markers | docs | same | **✅** |
@@ -1213,7 +1214,7 @@ Vision rev 490.
 | 911 | **PH-S976** | concept cross-links INDEX | docs | docs | **✅** |
 | 912 | **PH-S977** | poolai-vision-sync --check | ops | `--check` green | **✅** |
 | 913 | **PH-S978** | Ratio hold advisory | ops | hold | **✅** |
-| 914 | **PH-S979** | galaxy_horizon_s970_integration | docs | concept markers close | **✅** |
+| 914 | **PH-S979** | galaxy_horizon_bands_02::galaxy_horizon_s970_integration | docs | concept markers close | **✅** |
 | 915 | **PH-S980** | STABLE_STATE product-complete draft | docs | development complete section | **✅** |
 | 916 | **PH-S981** | INDEX product-complete zriz | docs | step 1–12 final | **✅** |
 | 917 | **PH-S982** | README Next Focus → maintenance | docs | root README | **✅** |
@@ -1223,7 +1224,7 @@ Vision rev 490.
 | 921 | **PH-S986** | FM §5.15 draft product-complete | docs | FM catalog | **✅** |
 | 922 | **PH-S987** | poolai-vision-sync --check | ops | `--check` green | **✅** |
 | 923 | **PH-S988** | Ratio hold advisory | ops | final hold | **✅** |
-| 924 | **PH-S989** | galaxy_horizon_s980_integration | docs | STABLE band close | **✅** |
+| 924 | **PH-S989** | galaxy_horizon_bands_02::galaxy_horizon_s980_integration | docs | STABLE band close | **✅** |
 | 925 | **PH-S990** | integration gap: telegram wallet | tests | tests/* if missing | **✅** |
 | 926 | **PH-S991** | integration gap: grid job lease | tests | extend if gap | **✅** |
 | 927 | **PH-S992** | integration gap: protocol middleware | tests | extend if gap | **✅** |
@@ -1233,7 +1234,7 @@ Vision rev 490.
 | 931 | **PH-S996** | poolai-testing-policy gap note | docs | docs | **✅** |
 | 932 | **PH-S997** | poolai-vision-sync --check | ops | `--check` green | **✅** |
 | 933 | **PH-S998** | Ratio hold advisory | ops | hold | **✅** |
-| 934 | **PH-S999** | galaxy_horizon_s990_integration | tests | integration gap close | **✅** |
+| 934 | **PH-S999** | galaxy_horizon_bands_02::galaxy_horizon_s990_integration | tests | integration gap close | **✅** |
 | 935 | **PH-S1000** | multi-module wire smoke harness | tests | top 5 grid APIs one test | **✅** |
 | 936 | **PH-S1001** | multi-module admin wasm regression | tests | ui-core full test gate | **✅** |
 | 937 | **PH-S1002** | multi-module stand smoke full suite | ops | bin --json all green | **✅** |
@@ -1243,7 +1244,7 @@ Vision rev 490.
 | 941 | **PH-S1006** | vision manifest final sprint_queue | ops | poolai-vision-sync | **✅** |
 | 942 | **PH-S1007** | poolai-vision-sync --check | ops | `--check` green | **✅** |
 | 943 | **PH-S1008** | Ratio hold advisory | ops | final pre-S1010 | **✅** |
-| 944 | **PH-S1009** | galaxy_horizon_s1000_integration | tests | final code band close | **✅** |
+| 944 | **PH-S1009** | galaxy_horizon_bands_01::galaxy_horizon_s1000_integration | tests | final code band close | **✅** |
 | 945 | **PH-S1010** | FM §5.15 product-complete closure | docs | STABLE maintenance mode | **✅** |
 | 946 | **PH-S1011** | Light compile profile | ops `RUN_LOCAL.md` | `--light` minimal-features build | **✅** |
 | 947 | **PH-S1012** | Light full-stack launch preset | `bin/run-poolai.*` | preset `quick` + health wait | **✅** |
@@ -1252,7 +1253,7 @@ Vision rev 490.
 | 950 | **PH-S1015** | PoolAI admin power panel UI | `src/ui/admin` | toolbar modal Виключити/Перезавантажити | **✅** |
 | 951 | **PH-S1016** | PoolAI power ops wire | `POST /api/v1/ops/power` | shutdown/reboot dev-safe; integration test | **✅** |
 | 952 | **PH-S1017** | Vision poweroff/reset controls | `docs/vision/index.html` | power menu; localStorage; soft/hard reload | **✅** |
-| 953 | **PH-S1018** | Ops power band close | tests/docs band 37 | `galaxy_horizon_s1011_integration`; RUN_LOCAL sync | **✅** |
+| 953 | **PH-S1018** | Ops power band close | tests/docs band 37 | `galaxy_horizon_bands_01::galaxy_horizon_s1011_integration`; RUN_LOCAL sync | **✅** |
 
 **Відкритих у §5.12:** **0** (band 106 PH-S1699…S1708 ✅). **Master horizon:** PH-S1709…S1718 (band 107). **Completion pending:** PH-S1679…S2278 = **580** · [`PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md`](../development/PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md). Vision rev **487**. **Наступна сесія:** **`абракадабра`** — project scan → band 107 (PH-S1709…S1718).
 Vision rev 488.
@@ -1272,7 +1273,7 @@ Vision rev 488.
 | 1620 | **PH-S1685** | Docs canon sync | master backlog | `RATIO96_ADMIN_OPS.md`; RUN_LOCAL/README; verify-dev-stand + run-poolai hooks | **[x]** |
 | 1621 | **PH-S1686** | poolai-vision-sync --check | master backlog | drift gate green | **[x]** |
 | 1622 | **PH-S1687** | Ratio hold advisory | master backlog | `--ratio96-admin-ops --advisory --min-ratio 0.95` | **[x]** |
-| 1623 | **PH-S1688** | galaxy_horizon_s1679_integration | band close | `galaxy_horizon_s1679_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
+| 1623 | **PH-S1688** | galaxy_horizon_bands_02::galaxy_horizon_s1679_integration | band close | `galaxy_horizon_bands_02::galaxy_horizon_s1679_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
 Vision rev 488.
 
 ### 5.86 Ratio96 stand smoke queue — band 105 (PH-S1689…S1698, 2026-08-02) · **✅**
@@ -1290,7 +1291,7 @@ Vision rev 488.
 | 1630 | **PH-S1695** | Docs canon sync | master backlog | `RATIO96_STAND_SMOKE.md`; RUN_LOCAL/README; verify-dev-stand + run-poolai hooks | **[x]** |
 | 1631 | **PH-S1696** | poolai-vision-sync --check | master backlog | drift gate green | **[x]** |
 | 1632 | **PH-S1697** | Ratio hold advisory | master backlog | `--ratio96-stand-smoke --advisory --min-ratio 0.95` | **[x]** |
-| 1633 | **PH-S1698** | galaxy_horizon_s1689_integration | band close | `galaxy_horizon_s1689_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
+| 1633 | **PH-S1698** | galaxy_horizon_bands_02::galaxy_horizon_s1689_integration | band close | `galaxy_horizon_bands_02::galaxy_horizon_s1689_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
 Vision rev 488.
 
 ### 5.87 Ratio96 loc-audit queue — band 106 (PH-S1699…S1708, 2026-08-02) · **✅**
@@ -1307,7 +1308,7 @@ Vision rev 488.
 | 1639 | **PH-S1704** | Docs canon sync | master backlog | `RATIO96_LOC_AUDIT.md`; RUN_LOCAL/README; verify-dev-stand + run-poolai hooks | **[x]** |
 | 1640 | **PH-S1705** | poolai-vision-sync --check | master backlog | drift gate green | **[x]** |
 | 1641 | **PH-S1706** | Ratio hold advisory | master backlog | `--ratio96-loc-audit --advisory --min-ratio 0.95` | **[x]** |
-| 1642 | **PH-S1707** | galaxy_horizon_s1699_integration | band close | `galaxy_horizon_s1699_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
+| 1642 | **PH-S1707** | galaxy_horizon_bands_02::galaxy_horizon_s1699_integration | band close | `galaxy_horizon_bands_02::galaxy_horizon_s1699_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
 Vision rev 488.
 | 1643 | **PH-S1708** | Project scan replenish | band close | Replenish §5.12 from master horizon | **[x]** |
 
@@ -1623,7 +1624,7 @@ Vision rev 487.
 | 1798 | **PH-S1866** | vision-sync --check | vision | drift gate green (rev bump) | **[x]** |
 Vision rev 488.
 | 1799 | **PH-S1867** | Ratio hold advisory | loc-audit | `--gpu-limits --advisory --min-ratio 0.95` | **[x]** |
-| 1800 | **PH-S1868** | GPULimits band close | tests/docs | `galaxy_horizon_s1859_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
+| 1800 | **PH-S1868** | GPULimits band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1859_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
 Vision rev 487.
 
 ### 5.104 GPULimits API contracts queue — band 123 (PH-S1869…S1878, 2026-08-11) · **✅**
@@ -1642,7 +1643,7 @@ Vision rev 487.
 Vision rev 488.
 | 1808 | **PH-S1876** | vision-sync --check | vision | drift gate green (rev bump) | **[x]** |
 | 1809 | **PH-S1877** | Ratio hold advisory | loc-audit | `--gpu-limits-api --advisory --min-ratio 0.95` | **[x]** |
-| 1810 | **PH-S1878** | GPULimits API band close | tests/docs | `galaxy_horizon_s1869_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
+| 1810 | **PH-S1878** | GPULimits API band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1869_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
 Vision rev 487.
 
 ### 5.105 GPULimits admin/ops glue queue — band 124 (PH-S1879…S1888, 2026-08-11) · **✅**
@@ -1661,7 +1662,7 @@ Vision rev 487.
 Vision rev 488.
 | 1818 | **PH-S1886** | poolai-vision-sync --check | vision | drift gate green | **[x]** |
 | 1819 | **PH-S1887** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **[x]** |
-| 1820 | **PH-S1888** | galaxy_horizon_s1879_integration | tests/docs | band close | **[x]** |
+| 1820 | **PH-S1888** | galaxy_horizon_bands_02::galaxy_horizon_s1879_integration | tests/docs | band close | **[x]** |
 
 ### 5.106 GSV Vision/UI polish queue — band 125 (PH-S1889…S1898, 2026-08-15) · **✅**
 
@@ -1730,7 +1731,7 @@ Vision rev 488.
 Vision rev 488.
 | 1651 | **PH-S1716** | vision-sync --check | vision | drift gate green | **[x]** |
 | 1652 | **PH-S1717** | Ratio hold advisory | loc-audit | `--ratio96-docs-canon --advisory --min-ratio 0.95` | **[x]** |
-| 1653 | **PH-S1718** | Ratio96 docs-canon band close | tests/docs | `galaxy_horizon_s1709_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
+| 1653 | **PH-S1718** | Ratio96 docs-canon band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1709_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
 
 ### 5.84 Lint/diagnostics cleanup queue — band 103 (PH-S1669…S1678, 2026-08-02) · **✅**
 
@@ -1748,7 +1749,7 @@ Vision rev 488.
 | 1611 | **PH-S1676** | Verify re-scan + residuals | rust_diagnostics | clippy (CI set) target ≤ 20 warnings; residuals fixed | **[x]** |
 Vision rev 488.
 | 1612 | **PH-S1677** | loc-audit + vision-sync + record diagnostics | ops | `--ratio96` zriz; vision `--check` green; `record-rust-diagnostics.sh` | **[x]** |
-| 1613 | **PH-S1678** | Band close | tests/docs | `galaxy_horizon_s1669_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
+| 1613 | **PH-S1678** | Band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1669_integration`; FM ✅ · HANDOFF · NEXT_SESSION | **[x]** |
 
 ### 5.83 GSV migration queue — band 102 (PH-S1659…S1668, 2026-08-01) · **✅**
 
@@ -1786,9 +1787,9 @@ Vision rev 488.
 | 1591 | **PH-S1656** | vision-sync --check | ops | drift gate green | **✅** |
 | 1592 | **PH-S1657** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
 Vision rev 488.
-| 1593 | **PH-S1658** | Band close | tests/docs | `galaxy_horizon_s1649_integration` | **✅** |
+| 1593 | **PH-S1658** | Band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1649_integration` | **✅** |
 
-**PH-S1658 ✅ (2026-08-01):** `ratio96_depth.rs`; `RATIO96_PHASE_F_SLICES`; `ratio96_store_depth.rs`; `ratio96_depth_contracts.rs`; `VERIFY_RATIO96`; `ratio96_band101_export_shape`; `--ratio96`; `RATIO96_DEPTH.md` + `RATIO96_RATIO_ADVISORY.md`; `galaxy_horizon_s1649_integration`. Phase F Ratio96 depth scaffold closed.
+**PH-S1658 ✅ (2026-08-01):** `ratio96_depth.rs`; `RATIO96_PHASE_F_SLICES`; `ratio96_store_depth.rs`; `ratio96_depth_contracts.rs`; `VERIFY_RATIO96`; `ratio96_band101_export_shape`; `--ratio96`; `RATIO96_DEPTH.md` + `RATIO96_RATIO_ADVISORY.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1649_integration`. Phase F Ratio96 depth scaffold closed.
 
 ### 5.81 Monitoring horizon close queue — band 100 (PH-S1639…S1648, 2026-08-01) · **✅**
 
@@ -1806,7 +1807,7 @@ Vision rev 488.
 | 1580 | **PH-S1645** | Docs canon sync | docs | `MONITORING_HORIZON.md` + canon | **✅** |
 | 1581 | **PH-S1646** | vision-sync --check | ops | drift gate green | **✅** |
 | 1582 | **PH-S1647** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1583 | **PH-S1648** | Band close | tests/docs | `galaxy_horizon_s1639_integration` | **✅** |
+| 1583 | **PH-S1648** | Band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1639_integration` | **✅** |
 
 ### 5.80 Monitoring ratio advisory queue — band 99 (PH-S1629…S1638, 2026-08-01) · **✅**
 
@@ -1824,7 +1825,7 @@ Vision rev 488.
 | 1570 | **PH-S1635** | Docs canon sync | docs | `MONITORING_RATIO_ADVISORY.md` + canon | **✅** |
 | 1571 | **PH-S1636** | vision-sync --check | ops | drift gate green | **✅** |
 | 1572 | **PH-S1637** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1573 | **PH-S1638** | Band close | tests/docs | `galaxy_horizon_s1629_integration` | **✅** |
+| 1573 | **PH-S1638** | Band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1629_integration` | **✅** |
 
 ### 5.79 Monitoring vision sync queue — band 98 (PH-S1619…S1628, 2026-07-29) · **✅**
 
@@ -1842,7 +1843,7 @@ Vision rev 488.
 | 1560 | **PH-S1625** | Docs canon sync | docs | `MONITORING_VISION_SYNC.md` + canon | **✅** |
 | 1561 | **PH-S1626** | vision-sync --check | ops | drift gate green | **✅** |
 | 1562 | **PH-S1627** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1563 | **PH-S1628** | Band close | tests/docs | `galaxy_horizon_s1619_integration` | **✅** |
+| 1563 | **PH-S1628** | Band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1619_integration` | **✅** |
 
 ### 5.78 Monitoring docs canon queue — band 97 (PH-S1609…S1618, 2026-07-29) · **✅**
 
@@ -1860,7 +1861,7 @@ Vision rev 488.
 | 1550 | **PH-S1615** | Docs canon sync | docs | `MONITORING_DOCS_CANON.md` + canon | **✅** |
 | 1551 | **PH-S1616** | vision-sync --check | ops | drift gate green | **✅** |
 | 1552 | **PH-S1617** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1553 | **PH-S1618** | Band close | tests/docs | `galaxy_horizon_s1609_integration` | **✅** |
+| 1553 | **PH-S1618** | Band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1609_integration` | **✅** |
 
 ### 5.77 Monitoring loc-audit queue — band 96 (PH-S1599…S1608, 2026-07-28) · **✅**
 
@@ -1878,9 +1879,9 @@ Vision rev 488.
 | 1541 | **PH-S1606** | vision-sync --check + Sprint Queue UX | `vision.js` / sync | empty drained queue ≠ “run sync”; drift gate green | **✅** |
 Vision rev 488.
 | 1542 | **PH-S1607** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1543 | **PH-S1608** | Monitoring loc-audit band close | tests/docs | `galaxy_horizon_s1599_integration`; HANDOFF/NEXT | **✅** |
+| 1543 | **PH-S1608** | Monitoring loc-audit band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1599_integration`; HANDOFF/NEXT | **✅** |
 
-**PH-S1608 ✅ (2026-07-28):** `monitoring_loc_audit_depth.rs`; `MONITORING_LOC_AUDIT_SLICES`; `--monitoring-loc-audit`; `VERIFY_MONITORING_LOC_AUDIT`; `MONITORING_LOC_AUDIT.md`; Vision Sprint Queue drained-empty UX; `galaxy_horizon_s1599_integration`. Phase E Monitoring loc-audit aggregate closed.
+**PH-S1608 ✅ (2026-07-28):** `monitoring_loc_audit_depth.rs`; `MONITORING_LOC_AUDIT_SLICES`; `--monitoring-loc-audit`; `VERIFY_MONITORING_LOC_AUDIT`; `MONITORING_LOC_AUDIT.md`; Vision Sprint Queue drained-empty UX; `galaxy_horizon_bands_02::galaxy_horizon_s1599_integration`. Phase E Monitoring loc-audit aggregate closed.
 
 ### 5.76 Monitoring stand smoke queue — band 95 (PH-S1589…S1598, 2026-07-28) · **✅**
 
@@ -1898,9 +1899,9 @@ Vision rev 488.
 | 1531 | **PH-S1596** | Docs `MONITORING_STAND_SMOKE.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | stand matrix | **✅** |
 Vision rev 488.
 | 1532 | **PH-S1597** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1533 | **PH-S1598** | Monitoring stand smoke band close | tests/docs | `galaxy_horizon_s1589_integration`; HANDOFF/NEXT | **✅** |
+| 1533 | **PH-S1598** | Monitoring stand smoke band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1589_integration`; HANDOFF/NEXT | **✅** |
 
-**PH-S1598 ✅ (2026-07-28):** `monitoring_stand_smoke_depth.rs`; `smoke_monitoring_store_wire` / `alerts_query` / `field_fixtures`; `--monitoring-stand-smoke`; `VERIFY_MONITORING_STAND_SMOKE`; `MONITORING_STAND_SMOKE.md`; `galaxy_horizon_s1589_integration`. Phase E Monitoring stand smoke closed.
+**PH-S1598 ✅ (2026-07-28):** `monitoring_stand_smoke_depth.rs`; `smoke_monitoring_store_wire` / `alerts_query` / `field_fixtures`; `--monitoring-stand-smoke`; `VERIFY_MONITORING_STAND_SMOKE`; `MONITORING_STAND_SMOKE.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1589_integration`. Phase E Monitoring stand smoke closed.
 
 ### 5.75 Monitoring admin/ops glue queue — band 94 (PH-S1579…S1588, 2026-07-28) · **✅**
 
@@ -1918,9 +1919,9 @@ Vision rev 488.
 | 1521 | **PH-S1586** | Docs `MONITORING_ADMIN_OPS.md` + canon | RUN_LOCAL/INDEX | HANDOFF/NEXT sync | **✅** |
 Vision rev 488.
 | 1522 | **PH-S1587** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1523 | **PH-S1588** | galaxy_horizon_s1579_integration | tests/docs | band close | **✅** |
+| 1523 | **PH-S1588** | galaxy_horizon_bands_02::galaxy_horizon_s1579_integration | tests/docs | band close | **✅** |
 
-**PH-S1588 ✅ (2026-07-28):** `monitoring_admin_ops_depth.rs`; `#monitoring-store-badge` ← `GET /monitoring/store`; `refreshMonitoring`; `--monitoring-admin-ops`; `VERIFY_MONITORING_ADMIN_OPS`; `MONITORING_ADMIN_OPS.md`; `galaxy_horizon_s1579_integration`. Phase E Monitoring admin/ops glue closed.
+**PH-S1588 ✅ (2026-07-28):** `monitoring_admin_ops_depth.rs`; `#monitoring-store-badge` ← `GET /monitoring/store`; `refreshMonitoring`; `--monitoring-admin-ops`; `VERIFY_MONITORING_ADMIN_OPS`; `MONITORING_ADMIN_OPS.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1579_integration`. Phase E Monitoring admin/ops glue closed.
 
 ### 5.74 Monitoring API contracts queue — band 93 (PH-S1569…S1578, 2026-07-28) · **✅**
 
@@ -1938,9 +1939,9 @@ Vision rev 488.
 Vision rev 488.
 | 1511 | **PH-S1576** | Docs `MONITORING_API.md` + canon | RUN_LOCAL/INDEX | HANDOFF/NEXT sync | **✅** |
 | 1512 | **PH-S1577** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1513 | **PH-S1578** | galaxy_horizon_s1569_integration | tests/docs | band close | **✅** |
+| 1513 | **PH-S1578** | galaxy_horizon_bands_02::galaxy_horizon_s1569_integration | tests/docs | band close | **✅** |
 
-**PH-S1578 ✅ (2026-07-28):** `monitoring_api_contracts_depth.rs`; `GET /monitoring/store`; `POST /monitoring/alert-rules/validate`; `--monitoring-api`; `VERIFY_MONITORING_API`; `MONITORING_API.md`; `galaxy_horizon_s1569_integration`. Phase E Monitoring API contracts closed.
+**PH-S1578 ✅ (2026-07-28):** `monitoring_api_contracts_depth.rs`; `GET /monitoring/store`; `POST /monitoring/alert-rules/validate`; `--monitoring-api`; `VERIFY_MONITORING_API`; `MONITORING_API.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1569_integration`. Phase E Monitoring API contracts closed.
 
 ### 5.73 Monitoring store wire queue — band 92 (PH-S1559…S1568, 2026-07-28) · **✅**
 
@@ -1958,9 +1959,9 @@ Vision rev 488.
 Vision rev 488.
 | 1501 | **PH-S1566** | poolai-vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1502 | **PH-S1567** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1503 | **PH-S1568** | galaxy_horizon_s1559_integration | tests/docs | band close | **✅** |
+| 1503 | **PH-S1568** | galaxy_horizon_bands_02::galaxy_horizon_s1559_integration | tests/docs | band close | **✅** |
 
-**PH-S1568 ✅ (2026-07-28):** `monitoring_store_depth.rs`; `monitoring_store_wire()`; `POOLAI_MONITORING_STORE`; `--monitoring-store`; `VERIFY_MONITORING_STORE`; `MONITORING_STORE.md`; `galaxy_horizon_s1559_integration`. Phase E Monitoring store wire closed.
+**PH-S1568 ✅ (2026-07-28):** `monitoring_store_depth.rs`; `monitoring_store_wire()`; `POOLAI_MONITORING_STORE`; `--monitoring-store`; `VERIFY_MONITORING_STORE`; `MONITORING_STORE.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1559_integration`. Phase E Monitoring store wire closed.
 
 ### 5.72 Monitoring depth scaffold queue — band 91 (PH-S1549…S1558, 2026-07-28) · **✅**
 
@@ -1978,9 +1979,9 @@ Vision rev 488.
 | 1490 | **PH-S1555** | Docs canon sync | RUN_LOCAL/INDEX | HANDOFF/NEXT sync | **✅** |
 | 1491 | **PH-S1556** | poolai-vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1492 | **PH-S1557** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1493 | **PH-S1558** | galaxy_horizon_s1549_integration | tests/docs | band close | **✅** |
+| 1493 | **PH-S1558** | galaxy_horizon_bands_02::galaxy_horizon_s1549_integration | tests/docs | band close | **✅** |
 
-**PH-S1558 ✅ (2026-07-28):** `monitoring_depth.rs`; `POOLAI_MONITORING_DATA_DIR`; `--monitoring`; `VERIFY_MONITORING`; `MONITORING_DEPTH.md`; `galaxy_horizon_s1549_integration`. Phase E Monitoring depth scaffold closed.
+**PH-S1558 ✅ (2026-07-28):** `monitoring_depth.rs`; `POOLAI_MONITORING_DATA_DIR`; `--monitoring`; `VERIFY_MONITORING`; `MONITORING_DEPTH.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1549_integration`. Phase E Monitoring depth scaffold closed.
 
 ### 5.71 Policies horizon close queue — band 90 (PH-S1539…S1548, 2026-07-28) · **✅**
 
@@ -1998,7 +1999,7 @@ Vision rev 488.
 | 1480 | **PH-S1545** | Docs `POLICIES_HORIZON.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | horizon matrix | **✅** |
 | 1481 | **PH-S1546** | vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1482 | **PH-S1547** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1483 | **PH-S1548** | Policies horizon band close | tests/docs | `galaxy_horizon_s1539_integration`; HANDOFF/NEXT | **✅** |
+| 1483 | **PH-S1548** | Policies horizon band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1539_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.70 Policies ratio advisory queue — band 89 (PH-S1529…S1538, 2026-07-27) · **✅**
 
@@ -2016,9 +2017,9 @@ Vision rev 488.
 Vision rev 488.
 | 1471 | **PH-S1536** | vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1472 | **PH-S1537** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1473 | **PH-S1538** | Policies ratio-advisory band close | tests/docs | `galaxy_horizon_s1529_integration`; HANDOFF/NEXT | **✅** |
+| 1473 | **PH-S1538** | Policies ratio-advisory band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1529_integration`; HANDOFF/NEXT | **✅** |
 
-**PH-S1538 ✅ (2026-07-27):** `policy_ratio_advisory_depth.rs`; `POLICY_RATIO_ADVISORY_SLICES`; `--policy-ratio-advisory`; `VERIFY_POLICY_RATIO_ADVISORY`; `POLICIES_RATIO_ADVISORY.md`; `galaxy_horizon_s1529_integration`. Phase D Policies ratio-advisory closed.
+**PH-S1538 ✅ (2026-07-27):** `policy_ratio_advisory_depth.rs`; `POLICY_RATIO_ADVISORY_SLICES`; `--policy-ratio-advisory`; `VERIFY_POLICY_RATIO_ADVISORY`; `POLICIES_RATIO_ADVISORY.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1529_integration`. Phase D Policies ratio-advisory closed.
 
 ### 5.69 Policies vision sync queue — band 88 (PH-S1519…S1528, 2026-07-27) · **✅**
 
@@ -2036,9 +2037,9 @@ Vision rev 488.
 Vision rev 488.
 | 1461 | **PH-S1526** | vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1462 | **PH-S1527** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1463 | **PH-S1528** | Policies vision-sync band close | tests/docs | `galaxy_horizon_s1519_integration`; HANDOFF/NEXT | **✅** |
+| 1463 | **PH-S1528** | Policies vision-sync band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1519_integration`; HANDOFF/NEXT | **✅** |
 
-**PH-S1528 ✅ (2026-07-27):** `policy_vision_sync_depth.rs`; `POLICY_VISION_SYNC_SLICES`; `--policy-vision-sync`; `VERIFY_POLICY_VISION_SYNC`; `POLICIES_VISION_SYNC.md`; `galaxy_horizon_s1519_integration`. Phase D Policies vision-sync closed.
+**PH-S1528 ✅ (2026-07-27):** `policy_vision_sync_depth.rs`; `POLICY_VISION_SYNC_SLICES`; `--policy-vision-sync`; `VERIFY_POLICY_VISION_SYNC`; `POLICIES_VISION_SYNC.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1519_integration`. Phase D Policies vision-sync closed.
 
 ### 5.68 Policies docs canon queue — band 87 (PH-S1509…S1518, 2026-07-27) · **✅**
 
@@ -2056,9 +2057,9 @@ Vision rev 488.
 Vision rev 488.
 | 1451 | **PH-S1516** | vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1452 | **PH-S1517** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1453 | **PH-S1518** | Policies docs-canon band close | tests/docs | `galaxy_horizon_s1509_integration`; HANDOFF/NEXT | **✅** |
+| 1453 | **PH-S1518** | Policies docs-canon band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1509_integration`; HANDOFF/NEXT | **✅** |
 
-**PH-S1518 ✅ (2026-07-27):** `policy_docs_canon_depth.rs`; `POLICY_DOCS_CANON_SLICES`; `--policy-docs-canon`; `VERIFY_POLICY_DOCS_CANON`; `POLICIES_DOCS_CANON.md`; `galaxy_horizon_s1509_integration`. Phase D Policies docs-canon closed.
+**PH-S1518 ✅ (2026-07-27):** `policy_docs_canon_depth.rs`; `POLICY_DOCS_CANON_SLICES`; `--policy-docs-canon`; `VERIFY_POLICY_DOCS_CANON`; `POLICIES_DOCS_CANON.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1509_integration`. Phase D Policies docs-canon closed.
 
 ### 5.67 Policies loc-audit aggregate queue — band 86 (PH-S1499…S1508, 2026-07-27) · **✅**
 
@@ -2076,7 +2077,7 @@ Vision rev 488.
 | 1440 | **PH-S1505** | Docs `POLICIES_LOC_AUDIT.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | aggregate matrix | **✅** |
 | 1441 | **PH-S1506** | vision-sync --check | vision | drift gate green | **✅** |
 | 1442 | **PH-S1507** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1443 | **PH-S1508** | Policies loc-audit band close | tests/docs | `galaxy_horizon_s1499_integration`; HANDOFF/NEXT | **✅** |
+| 1443 | **PH-S1508** | Policies loc-audit band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1499_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.66 Policies stand smoke queue — band 85 (PH-S1489…S1498) · **✅**
 
@@ -2094,7 +2095,7 @@ Vision rev 488.
 | 1430 | **PH-S1495** | `VERIFY_POLICY_STAND_SMOKE` | verify-dev-stand | live + loc-audit verify | **✅** |
 | 1431 | **PH-S1496** | Docs `POLICIES_STAND_SMOKE.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | stand matrix | **✅** |
 | 1432 | **PH-S1497** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1433 | **PH-S1498** | Policies stand smoke band close | tests/docs | `galaxy_horizon_s1489_integration`; HANDOFF/NEXT | **✅** |
+| 1433 | **PH-S1498** | Policies stand smoke band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1489_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.65 Policies admin/ops glue queue — band 84 (PH-S1479…S1488) · **✅**
 
@@ -2112,9 +2113,9 @@ Vision rev 488.
 Vision rev 488.
 | 1421 | **PH-S1486** | Docs `POLICIES_ADMIN_OPS.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | ops matrix | **✅** |
 | 1422 | **PH-S1487** | vision-sync --check + ratio hold | vision / loc-audit | drift + `--min-ratio 0.95 --advisory` | **✅** |
-| 1423 | **PH-S1488** | Policies admin/ops band close | tests/docs | `galaxy_horizon_s1479_integration`; HANDOFF/NEXT | **✅** |
+| 1423 | **PH-S1488** | Policies admin/ops band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1479_integration`; HANDOFF/NEXT | **✅** |
 
-**PH-S1488 ✅ (2026-07-25):** `policy_admin_ops_depth.rs`; `#policy-store-badge` ← `GET /policy/store`; `refreshSecurityPolicies`; `--policy-admin-ops`; `VERIFY_POLICY_ADMIN_OPS`; `POLICIES_ADMIN_OPS.md`; `galaxy_horizon_s1479_integration`. Phase D Policies admin/ops glue closed.
+**PH-S1488 ✅ (2026-07-25):** `policy_admin_ops_depth.rs`; `#policy-store-badge` ← `GET /policy/store`; `refreshSecurityPolicies`; `--policy-admin-ops`; `VERIFY_POLICY_ADMIN_OPS`; `POLICIES_ADMIN_OPS.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1479_integration`. Phase D Policies admin/ops glue closed.
 
 ### 5.64 Policies API contracts queue — band 83 (PH-S1469…S1478) · **✅**
 
@@ -2132,9 +2133,9 @@ Vision rev 488.
 Vision rev 488.
 | 1411 | **PH-S1476** | Docs `POLICIES_API.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | HTTP contract matrix | **✅** |
 | 1412 | **PH-S1477** | vision-sync --check + ratio hold | vision / loc-audit | drift + `--min-ratio 0.95 --advisory` | **✅** |
-| 1413 | **PH-S1478** | Policies API band close | tests/docs | `galaxy_horizon_s1469_integration`; HANDOFF/NEXT | **✅** |
+| 1413 | **PH-S1478** | Policies API band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1469_integration`; HANDOFF/NEXT | **✅** |
 
-**PH-S1478 ✅ (2026-07-25):** `policy_api_contracts_depth.rs`; `GET /policy/store`; query filters + validate fixtures; `--policy-api`; `VERIFY_POLICY_API`; `POLICIES_API.md`; `galaxy_horizon_s1469_integration`. Phase D Policies API contracts closed.
+**PH-S1478 ✅ (2026-07-25):** `policy_api_contracts_depth.rs`; `GET /policy/store`; query filters + validate fixtures; `--policy-api`; `VERIFY_POLICY_API`; `POLICIES_API.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1469_integration`. Phase D Policies API contracts closed.
 
 ### 5.63 Policies store wire queue — band 82 (PH-S1459…S1468) · **✅**
 
@@ -2152,9 +2153,9 @@ Vision rev 488.
 | 1400 | **PH-S1465** | Docs `POLICIES_STORE.md` + canon | RUN_LOCAL/INDEX | docs matrix | **✅** |
 | 1401 | **PH-S1466** | vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1402 | **PH-S1467** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1403 | **PH-S1468** | galaxy_horizon_s1459_integration | tests/docs | band close | **✅** |
+| 1403 | **PH-S1468** | galaxy_horizon_bands_02::galaxy_horizon_s1459_integration | tests/docs | band close | **✅** |
 
-**PH-S1468 ✅ (2026-07-25):** `policy_store_depth.rs`; `POOLAI_POLICY_DATA_DIR`; `policy_store_wire()`; `--policy-store`; `VERIFY_POLICY_STORE`; `POLICIES_STORE.md`; `galaxy_horizon_s1459_integration`. Phase D Policies store wire closed.
+**PH-S1468 ✅ (2026-07-25):** `policy_store_depth.rs`; `POOLAI_POLICY_DATA_DIR`; `policy_store_wire()`; `--policy-store`; `VERIFY_POLICY_STORE`; `POLICIES_STORE.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1459_integration`. Phase D Policies store wire closed.
 
 ### 5.62 Policies depth scaffold queue — band 81 (PH-S1449…S1458, 2026-07-24) · **✅**
 
@@ -2172,9 +2173,9 @@ Vision rev 488.
 | 1390 | **PH-S1455** | Docs canon sync | RUN_LOCAL/INDEX | HANDOFF/NEXT sync | **✅** |
 | 1391 | **PH-S1456** | poolai-vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1392 | **PH-S1457** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1393 | **PH-S1458** | galaxy_horizon_s1449_integration | tests/docs | band close | **✅** |
+| 1393 | **PH-S1458** | galaxy_horizon_bands_02::galaxy_horizon_s1449_integration | tests/docs | band close | **✅** |
 
-**PH-S1458 ✅ (2026-07-24):** `policy_depth.rs`; `POOLAI_POLICY_STORE`; `--policy`; `VERIFY_POLICY`; `POLICIES_DEPTH.md`; `galaxy_horizon_s1449_integration`. Phase D Policies depth scaffold closed.
+**PH-S1458 ✅ (2026-07-24):** `policy_depth.rs`; `POOLAI_POLICY_STORE`; `--policy`; `VERIFY_POLICY`; `POLICIES_DEPTH.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1449_integration`. Phase D Policies depth scaffold closed.
 
 ### 5.61 Audit horizon close queue — band 80 (PH-S1439…S1448, 2026-07-24) · **✅**
 
@@ -2192,9 +2193,9 @@ Vision rev 488.
 | 1380 | **PH-S1445** | Docs `AUDIT_HORIZON.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | horizon matrix | **✅** |
 | 1381 | **PH-S1446** | vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1382 | **PH-S1447** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1383 | **PH-S1448** | Audit horizon band close | tests/docs | `galaxy_horizon_s1439_integration`; HANDOFF/NEXT | **✅** |
+| 1383 | **PH-S1448** | Audit horizon band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1439_integration`; HANDOFF/NEXT | **✅** |
 
-**PH-S1448 ✅ (2026-07-24):** `audit_horizon_depth.rs`; `AUDIT_HORIZON_SLICES`; `--audit-horizon`; `VERIFY_AUDIT_HORIZON`; `AUDIT_HORIZON.md`; `galaxy_horizon_s1439_integration`. Phase C Audit horizon closed.
+**PH-S1448 ✅ (2026-07-24):** `audit_horizon_depth.rs`; `AUDIT_HORIZON_SLICES`; `--audit-horizon`; `VERIFY_AUDIT_HORIZON`; `AUDIT_HORIZON.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1439_integration`. Phase C Audit horizon closed.
 
 ### 5.60 Audit ratio advisory queue — band 79 (PH-S1429…S1438, 2026-07-24) · **✅**
 
@@ -2212,9 +2213,9 @@ Vision rev 488.
 | 1370 | **PH-S1435** | Docs `AUDIT_RATIO_ADVISORY.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | ratio-advisory matrix | **✅** |
 | 1371 | **PH-S1436** | vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1372 | **PH-S1437** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1373 | **PH-S1438** | Audit ratio-advisory band close | tests/docs | `galaxy_horizon_s1429_integration`; HANDOFF/NEXT | **✅** |
+| 1373 | **PH-S1438** | Audit ratio-advisory band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1429_integration`; HANDOFF/NEXT | **✅** |
 
-**PH-S1438 ✅ (2026-07-24):** `audit_ratio_advisory_depth.rs`; `AUDIT_RATIO_ADVISORY_SLICES`; `--audit-ratio-advisory`; `VERIFY_AUDIT_RATIO_ADVISORY`; `AUDIT_RATIO_ADVISORY.md`; `galaxy_horizon_s1429_integration`. Phase C Audit ratio-advisory closed.
+**PH-S1438 ✅ (2026-07-24):** `audit_ratio_advisory_depth.rs`; `AUDIT_RATIO_ADVISORY_SLICES`; `--audit-ratio-advisory`; `VERIFY_AUDIT_RATIO_ADVISORY`; `AUDIT_RATIO_ADVISORY.md`; `galaxy_horizon_bands_02::galaxy_horizon_s1429_integration`. Phase C Audit ratio-advisory closed.
 
 ### 5.59 Audit vision sync queue — band 78 (PH-S1419…S1428, 2026-07-24) · **✅**
 
@@ -2232,7 +2233,7 @@ Vision rev 488.
 | 1360 | **PH-S1425** | Docs `AUDIT_VISION_SYNC.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | vision-sync matrix | **✅** |
 | 1361 | **PH-S1426** | vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1362 | **PH-S1427** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1363 | **PH-S1428** | Audit vision-sync band close | tests/docs | `galaxy_horizon_s1419_integration`; HANDOFF/NEXT | **✅** |
+| 1363 | **PH-S1428** | Audit vision-sync band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1419_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.58 Audit docs canon queue — band 77 (PH-S1409…S1418, 2026-07-24) · **✅**
 
@@ -2250,7 +2251,7 @@ Vision rev 488.
 | 1350 | **PH-S1415** | Docs `AUDIT_DOCS_CANON.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | docs-canon matrix | **✅** |
 | 1351 | **PH-S1416** | vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1352 | **PH-S1417** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1353 | **PH-S1418** | Audit docs-canon band close | tests/docs | `galaxy_horizon_s1409_integration`; HANDOFF/NEXT | **✅** |
+| 1353 | **PH-S1418** | Audit docs-canon band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1409_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.57 Audit loc-audit aggregate queue — band 76 (PH-S1399…S1408, 2026-07-24) · **✅**
 
@@ -2268,7 +2269,7 @@ Vision rev 488.
 | 1340 | **PH-S1405** | Docs `AUDIT_LOC_AUDIT.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | aggregate matrix | **✅** |
 | 1341 | **PH-S1406** | vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1342 | **PH-S1407** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1343 | **PH-S1408** | Audit loc-audit band close | tests/docs | `galaxy_horizon_s1399_integration`; HANDOFF/NEXT | **✅** |
+| 1343 | **PH-S1408** | Audit loc-audit band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1399_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.56 Audit stand smoke queue — band 75 (PH-S1389…S1398, 2026-07-23) · **✅**
 
@@ -2286,7 +2287,7 @@ Vision rev 488.
 | 1330 | **PH-S1395** | `VERIFY_AUDIT_STAND_SMOKE` | verify-dev-stand | live + loc-audit verify | **✅** |
 | 1331 | **PH-S1396** | Docs `AUDIT_STAND_SMOKE.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | stand matrix | **✅** |
 | 1332 | **PH-S1397** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1333 | **PH-S1398** | Audit stand smoke band close | tests/docs | `galaxy_horizon_s1389_integration`; HANDOFF/NEXT | **✅** |
+| 1333 | **PH-S1398** | Audit stand smoke band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1389_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.55 Audit admin/ops glue queue — band 74 (PH-S1379…S1388, 2026-07-23) · **✅**
 
@@ -2304,7 +2305,7 @@ Vision rev 488.
 | 1320 | **PH-S1385** | Stand smoke + `poolai-loc-audit --audit-admin-ops` | stand smoke / loc-audit | export shape + `rust_ratio.json` fields | **✅** |
 | 1321 | **PH-S1386** | Docs `AUDIT_ADMIN_OPS.md` + canon sync | RUN_LOCAL/INDEX/HANDOFF/NEXT | ops matrix + backlog override | **✅** |
 | 1322 | **PH-S1387** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1323 | **PH-S1388** | Audit admin/ops band close | tests/docs | `galaxy_horizon_s1379_integration`; HANDOFF/NEXT | **✅** |
+| 1323 | **PH-S1388** | Audit admin/ops band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1379_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.54 Audit API contracts queue — band 73 (PH-S1369…S1378, 2026-07-23) · **✅**
 
@@ -2322,7 +2323,7 @@ Vision rev 488.
 | 1310 | **PH-S1375** | Stand smoke + `poolai-loc-audit --audit-api` | stand smoke / loc-audit | export shape + rust_ratio fields | **✅** |
 | 1311 | **PH-S1376** | Docs `AUDIT_API.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | HTTP contract matrix | **✅** |
 | 1312 | **PH-S1377** | vision-sync --check + ratio hold | vision / loc-audit | drift + `--min-ratio 0.95 --advisory` | **✅** |
-| 1313 | **PH-S1378** | Audit API band close | tests/docs | `galaxy_horizon_s1369_integration`; HANDOFF/NEXT | **✅** |
+| 1313 | **PH-S1378** | Audit API band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1369_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.53 Audit store wire queue — band 72 (PH-S1359…S1368, 2026-07-23) · **✅**
 
@@ -2340,7 +2341,7 @@ Vision rev 488.
 | 1300 | **PH-S1365** | Docs `AUDIT_STORE.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | docs matrix | **✅** |
 | 1301 | **PH-S1366** | vision-sync --check | vision | drift gate green | **✅** |
 | 1302 | **PH-S1367** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1303 | **PH-S1368** | Audit store band close | tests/docs | `galaxy_horizon_s1359_integration`; HANDOFF/NEXT | **✅** |
+| 1303 | **PH-S1368** | Audit store band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1359_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.52 Audit depth scaffold queue — band 71 (PH-S1349…S1358, 2026-07-23) · **✅**
 
@@ -2358,7 +2359,7 @@ Vision rev 488.
 | 1290 | **PH-S1355** | Docs `AUDIT_DEPTH.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | docs matrix | **✅** |
 | 1291 | **PH-S1356** | vision-sync --check | vision | drift gate green | **✅** |
 | 1292 | **PH-S1357** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1293 | **PH-S1358** | Audit depth band close | tests/docs | `galaxy_horizon_s1349_integration`; HANDOFF/NEXT | **✅** |
+| 1293 | **PH-S1358** | Audit depth band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1349_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.51 SSO horizon close queue — band 70 (PH-S1339…S1348, 2026-07-23) · **✅**
 
@@ -2376,7 +2377,7 @@ Vision rev 488.
 | 1280 | **PH-S1345** | Docs `SSO_HORIZON.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | docs matrix | **✅** |
 | 1281 | **PH-S1346** | vision-sync --check | vision | drift gate green | **✅** |
 | 1282 | **PH-S1347** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1283 | **PH-S1348** | SSO horizon band close | tests/docs | `galaxy_horizon_s1339_integration`; HANDOFF/NEXT | **✅** |
+| 1283 | **PH-S1348** | SSO horizon band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1339_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.50 SSO ratio advisory queue — band 69 (PH-S1329…S1338, 2026-07-23) · **✅**
 
@@ -2394,7 +2395,7 @@ Vision rev 488.
 | 1270 | **PH-S1335** | Docs `SSO_RATIO_ADVISORY.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | docs matrix | **✅** |
 | 1271 | **PH-S1336** | vision-sync --check | vision | drift gate green | **✅** |
 | 1272 | **PH-S1337** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1273 | **PH-S1338** | SSO ratio-advisory band close | tests/docs | `galaxy_horizon_s1329_integration`; HANDOFF/NEXT | **✅** |
+| 1273 | **PH-S1338** | SSO ratio-advisory band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1329_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.49 SSO vision sync queue — band 68 (PH-S1319…S1328, 2026-07-23) · **✅**
 
@@ -2412,7 +2413,7 @@ Vision rev 488.
 | 1260 | **PH-S1325** | Docs `SSO_VISION_SYNC.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | docs matrix | **✅** |
 | 1261 | **PH-S1326** | vision-sync --check | vision | drift gate green | **✅** |
 | 1262 | **PH-S1327** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1263 | **PH-S1328** | SSO vision-sync band close | tests/docs | `galaxy_horizon_s1319_integration`; HANDOFF/NEXT | **✅** |
+| 1263 | **PH-S1328** | SSO vision-sync band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1319_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.48 SSO docs canon queue — band 67 (PH-S1309…S1318, 2026-07-23) · **✅**
 
@@ -2430,7 +2431,7 @@ Vision rev 488.
 | 1250 | **PH-S1315** | Docs `SSO_DOCS_CANON.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | docs matrix | **✅** |
 | 1251 | **PH-S1316** | vision-sync --check | vision | drift gate green | **✅** |
 | 1252 | **PH-S1317** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1253 | **PH-S1318** | SSO docs-canon band close | tests/docs | `galaxy_horizon_s1309_integration`; HANDOFF/NEXT | **✅** |
+| 1253 | **PH-S1318** | SSO docs-canon band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1309_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.47 SSO loc-audit aggregate queue — band 66 (PH-S1299…S1308, 2026-07-23) · **✅**
 
@@ -2448,7 +2449,7 @@ Vision rev 488.
 | 1240 | **PH-S1305** | Docs `SSO_LOC_AUDIT.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | aggregate matrix | **✅** |
 | 1241 | **PH-S1306** | vision-sync --check | vision | drift gate green | **✅** |
 | 1242 | **PH-S1307** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1243 | **PH-S1308** | SSO loc-audit band close | tests/docs | `galaxy_horizon_s1299_integration`; HANDOFF/NEXT | **✅** |
+| 1243 | **PH-S1308** | SSO loc-audit band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1299_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.46 SSO stand smoke queue — band 65 (PH-S1289…S1298, 2026-07-22) · **✅**
 
@@ -2466,7 +2467,7 @@ Vision rev 488.
 | 1230 | **PH-S1295** | `VERIFY_SSO_STAND_SMOKE` | verify-dev-stand | live + loc-audit verify | **✅** |
 | 1231 | **PH-S1296** | Docs `SSO_STAND_SMOKE.md` + canon | RUN_LOCAL/INDEX/HANDOFF/NEXT | stand matrix | **✅** |
 | 1232 | **PH-S1297** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1233 | **PH-S1298** | SSO stand smoke band close | tests/docs | `galaxy_horizon_s1289_integration`; HANDOFF/NEXT | **✅** |
+| 1233 | **PH-S1298** | SSO stand smoke band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1289_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.45 SSO admin/ops glue queue — band 64 (PH-S1279…S1288, 2026-07-22) · **✅**
 
@@ -2484,7 +2485,7 @@ Vision rev 488.
 | 1220 | **PH-S1285** | Stand smoke + `poolai-loc-audit --sso-admin-ops` | stand smoke / loc-audit | export shape + `rust_ratio.json` fields | **✅** |
 | 1221 | **PH-S1286** | Docs `SSO_ADMIN_OPS.md` + canon sync | RUN_LOCAL/INDEX/HANDOFF/NEXT | ops matrix + backlog override | **✅** |
 | 1222 | **PH-S1287** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1223 | **PH-S1288** | SSO admin/ops band close | tests/docs | `galaxy_horizon_s1279_integration`; HANDOFF/NEXT | **✅** |
+| 1223 | **PH-S1288** | SSO admin/ops band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1279_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.44 SSO API contracts queue — band 63 (PH-S1269…S1278, 2026-07-22)
 
@@ -2502,7 +2503,7 @@ Vision rev 488.
 | 1210 | **PH-S1275** | `verify-dev-stand` / quick `--sso-api` | `bin/verify-dev-stand.sh` | `VERIFY_SSO_API=1` + `--sso-api` | **✅** |
 | 1211 | **PH-S1276** | Stand smoke + `poolai-loc-audit --sso-api` | stand smoke / loc-audit | export shape + `rust_ratio.json` sso_api fields | **✅** |
 | 1212 | **PH-S1277** | Docs `SSO_API.md` + canon sync | RUN_LOCAL/INDEX/HANDOFF/NEXT | HTTP contract matrix + master backlog override | **✅** |
-| 1213 | **PH-S1278** | SSO API band close | tests/docs | `galaxy_horizon_s1269_integration`; HANDOFF/NEXT | **✅** |
+| 1213 | **PH-S1278** | SSO API band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1269_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.43 SSO store wire queue — band 62 (PH-S1259…S1268, 2026-07-22)
 
@@ -2520,7 +2521,7 @@ Vision rev 488.
 | 1200 | **PH-S1265** | Docs `SSO_STORE.md` + canon sync | DOCS_LEGACY maintain | matrix + RUN_LOCAL/INDEX/HANDOFF/NEXT | **✅** |
 | 1201 | **PH-S1266** | `poolai-vision-sync --check` | docs-vision | drift gate green after band 62 | **✅** |
 | 1202 | **PH-S1267** | Ratio hold advisory + roadmap zriz | RUST_RATIO stretch | `--min-ratio 0.95 --advisory`; roadmap → band 63 | **✅** |
-| 1203 | **PH-S1268** | SSO store band close | Enterprise band 62 | `galaxy_horizon_s1259_integration`; HANDOFF/NEXT → band 63 | **✅** |
+| 1203 | **PH-S1268** | SSO store band close | Enterprise band 62 | `galaxy_horizon_bands_02::galaxy_horizon_s1259_integration`; HANDOFF/NEXT → band 63 | **✅** |
 
 ### 5.42 SSO depth scaffold queue — band 61 (PH-S1249…S1258, 2026-07-21)
 
@@ -2538,7 +2539,7 @@ Vision rev 488.
 | 1190 | **PH-S1255** | Docs `SSO_DEPTH.md` + canon sync | DOCS_LEGACY maintain | matrix + RUN_LOCAL/INDEX/HANDOFF/NEXT | **✅** |
 | 1191 | **PH-S1256** | `poolai-vision-sync --check` | docs-vision | drift gate green after band 61 | **✅** |
 | 1192 | **PH-S1257** | Ratio hold advisory + roadmap zriz | RUST_RATIO stretch | `--min-ratio 0.95 --advisory`; roadmap → band 62 | **✅** |
-| 1193 | **PH-S1258** | SSO depth band close | Enterprise band 61 | `galaxy_horizon_s1249_integration`; HANDOFF/NEXT → band 62 | **✅** |
+| 1193 | **PH-S1258** | SSO depth band close | Enterprise band 61 | `galaxy_horizon_bands_02::galaxy_horizon_s1249_integration`; HANDOFF/NEXT → band 62 | **✅** |
 
 ### 5.41 Tenant horizon close queue — band 60 (PH-S1239…S1248, 2026-07-21)
 
@@ -2556,7 +2557,7 @@ Vision rev 488.
 | 1180 | **PH-S1245** | Docs `TENANT_HORIZON.md` + canon sync | DOCS_LEGACY maintain | matrix + RUN_LOCAL/INDEX/HANDOFF/NEXT | **✅** |
 | 1181 | **PH-S1246** | `poolai-vision-sync --check` | docs-vision | drift gate green after band 60 | **✅** |
 | 1182 | **PH-S1247** | Ratio hold advisory + roadmap zriz | RUST_RATIO stretch | `--min-ratio 0.95 --advisory`; roadmap → band 61 | **✅** |
-| 1183 | **PH-S1248** | Tenant horizon band close | Enterprise band 60 | `galaxy_horizon_s1239_integration`; HANDOFF/NEXT → band 61 | **✅** |
+| 1183 | **PH-S1248** | Tenant horizon band close | Enterprise band 60 | `galaxy_horizon_bands_02::galaxy_horizon_s1239_integration`; HANDOFF/NEXT → band 61 | **✅** |
 
 ### 5.40 Tenant ratio advisory queue — band 59 (PH-S1229…S1238, 2026-07-21)
 
@@ -2574,7 +2575,7 @@ Vision rev 488.
 | 1170 | **PH-S1235** | Docs `TENANT_RATIO_ADVISORY.md` + canon sync | DOCS_LEGACY maintain | matrix + RUN_LOCAL/INDEX/HANDOFF/NEXT | **✅** |
 | 1171 | **PH-S1236** | `poolai-vision-sync --check` | docs-vision | drift gate green after band 59 | **✅** |
 | 1172 | **PH-S1237** | Ratio hold advisory + roadmap zriz | RUST_RATIO stretch | `--min-ratio 0.95 --advisory`; roadmap pointer | **✅** |
-| 1173 | **PH-S1238** | Tenant ratio-advisory band close | Enterprise band 59 | `galaxy_horizon_s1229_integration`; HANDOFF/NEXT → band 60 | **✅** |
+| 1173 | **PH-S1238** | Tenant ratio-advisory band close | Enterprise band 59 | `galaxy_horizon_bands_02::galaxy_horizon_s1229_integration`; HANDOFF/NEXT → band 60 | **✅** |
 
 ### 5.39 Tenant vision sync queue — band 58 (PH-S1219…S1228, 2026-07-21)
 
@@ -2592,7 +2593,7 @@ Vision rev 488.
 | 1160 | **PH-S1225** | Docs `TENANT_VISION_SYNC.md` + canon sync | DOCS_LEGACY maintain | matrix + RUN_LOCAL/INDEX/HANDOFF/NEXT | **✅** |
 | 1161 | **PH-S1226** | `poolai-vision-sync --check` | docs-vision | drift gate green after band 58 | **✅** |
 | 1162 | **PH-S1227** | Ratio hold advisory + roadmap zriz | RUST_RATIO stretch | `--min-ratio 0.95 --advisory`; roadmap pointer | **✅** |
-| 1163 | **PH-S1228** | Tenant vision-sync band close | Enterprise band 58 | `galaxy_horizon_s1219_integration`; HANDOFF/NEXT → band 59 | **✅** |
+| 1163 | **PH-S1228** | Tenant vision-sync band close | Enterprise band 58 | `galaxy_horizon_bands_02::galaxy_horizon_s1219_integration`; HANDOFF/NEXT → band 59 | **✅** |
 
 ### 5.38 Tenant docs canon queue — band 57 (PH-S1209…S1218, 2026-07-21)
 
@@ -2610,7 +2611,7 @@ Vision rev 488.
 | 1150 | **PH-S1215** | Docs `TENANT_DOCS_CANON.md` + canon sync | DOCS_LEGACY maintain | matrix + RUN_LOCAL/INDEX/HANDOFF/NEXT | **✅** |
 | 1151 | **PH-S1216** | `poolai-vision-sync --check` | docs-vision | drift gate green after band 57 | **✅** |
 | 1152 | **PH-S1217** | Ratio hold advisory + roadmap zriz | RUST_RATIO stretch | `--min-ratio 0.95 --advisory`; roadmap pointer | **✅** |
-| 1153 | **PH-S1218** | Tenant docs-canon band close | Enterprise band 57 | `galaxy_horizon_s1209_integration`; HANDOFF/NEXT → band 58 | **✅** |
+| 1153 | **PH-S1218** | Tenant docs-canon band close | Enterprise band 57 | `galaxy_horizon_bands_02::galaxy_horizon_s1209_integration`; HANDOFF/NEXT → band 58 | **✅** |
 
 ### 5.37 Tenant loc-audit aggregate queue — band 56 (PH-S1199…S1208, 2026-07-21)
 
@@ -2628,7 +2629,7 @@ Vision rev 488.
 | 1140 | **PH-S1205** | Docs `TENANT_LOC_AUDIT.md` + canon sync | DOCS_LEGACY maintain | matrix + RUN_LOCAL/INDEX/HANDOFF/NEXT | **✅** |
 | 1141 | **PH-S1206** | `poolai-vision-sync --check` | docs-vision | drift gate green after band 56 | **✅** |
 | 1142 | **PH-S1207** | Ratio hold advisory + roadmap zriz | RUST_RATIO stretch | `--min-ratio 0.95 --advisory`; roadmap pointer | **✅** |
-| 1143 | **PH-S1208** | Tenant loc-audit band close | Enterprise band 56 | `galaxy_horizon_s1199_integration`; HANDOFF/NEXT → band 57 | **✅** |
+| 1143 | **PH-S1208** | Tenant loc-audit band close | Enterprise band 56 | `galaxy_horizon_bands_02::galaxy_horizon_s1199_integration`; HANDOFF/NEXT → band 57 | **✅** |
 
 ### 5.36 Tenant stand smoke queue — band 55 (PH-S1189…S1198, 2026-07-21)
 
@@ -2646,7 +2647,7 @@ Vision rev 488.
 | 1130 | **PH-S1195** | `VERIFY_TENANT_STAND_SMOKE` + quick flag | RUN_LOCAL / verify-dev-stand | live smoke + loc-audit gate | **✅** |
 | 1131 | **PH-S1196** | Docs `TENANT_STAND_SMOKE.md` + canon sync | DOCS_LEGACY maintain | matrix + RUN_LOCAL/INDEX/HANDOFF/NEXT | **✅** |
 | 1132 | **PH-S1197** | Ratio hold advisory + roadmap zriz | RUST_RATIO stretch | `--min-ratio 0.95 --advisory`; roadmap pointer | **✅** |
-| 1133 | **PH-S1198** | Tenant stand-smoke band close | Enterprise band 55 | `galaxy_horizon_s1189_integration`; HANDOFF/NEXT → band 56 | **✅** |
+| 1133 | **PH-S1198** | Tenant stand-smoke band close | Enterprise band 55 | `galaxy_horizon_bands_02::galaxy_horizon_s1189_integration`; HANDOFF/NEXT → band 56 | **✅** |
 
 ### 5.35 Tenant admin/ops glue queue — band 54 (PH-S1179…S1188, 2026-07-20)
 
@@ -2664,7 +2665,7 @@ Vision rev 488.
 | 1120 | **PH-S1185** | Stand smoke + `poolai-loc-audit --tenant-admin-ops` | stand smoke / loc-audit | export shape + `rust_ratio.json` fields | **✅** |
 | 1121 | **PH-S1186** | Docs `TENANT_ADMIN_OPS.md` + canon sync | RUN_LOCAL/INDEX/HANDOFF/NEXT | ops matrix + master backlog override | **✅** |
 | 1122 | **PH-S1187** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1123 | **PH-S1188** | Tenant admin/ops band close | tests/docs | `galaxy_horizon_s1179_integration`; HANDOFF/NEXT | **✅** |
+| 1123 | **PH-S1188** | Tenant admin/ops band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1179_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.34 Tenant API contracts queue — band 53 (PH-S1169…S1178, 2026-07-20)
 
@@ -2682,7 +2683,7 @@ Vision rev 488.
 | 1110 | **PH-S1175** | `verify-dev-stand` / quick `--tenant-api` | `bin/verify-dev-stand.sh` | `VERIFY_TENANT_API=1` + `--tenant-api` | **✅** |
 | 1111 | **PH-S1176** | Stand smoke + `poolai-loc-audit --tenant-api` | stand smoke / loc-audit | export shape + `rust_ratio.json` tenant_api fields | **✅** |
 | 1112 | **PH-S1177** | Docs `TENANT_API.md` + canon sync | RUN_LOCAL/INDEX/HANDOFF/NEXT | HTTP contract matrix + master backlog override | **✅** |
-| 1113 | **PH-S1178** | Tenant API band close | tests/docs | `galaxy_horizon_s1169_integration`; HANDOFF/NEXT | **✅** |
+| 1113 | **PH-S1178** | Tenant API band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1169_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.33 Tenant store wire queue — band 52 (PH-S1159…S1168, 2026-07-20)
 
@@ -2700,7 +2701,7 @@ Vision rev 488.
 | 1100 | **PH-S1165** | Docs canon sync | RUN_LOCAL/INDEX/HANDOFF/NEXT | band 52 ops + `TENANT_STORE.md` | **✅** |
 | 1101 | **PH-S1166** | poolai-vision-sync --check | docs/vision | drift gate green | **✅** |
 | 1102 | **PH-S1167** | Ratio hold advisory | loc-audit | `--min-ratio 0.95 --advisory` | **✅** |
-| 1103 | **PH-S1168** | Tenant store band close | tests/docs | `galaxy_horizon_s1159_integration`; HANDOFF/NEXT | **✅** |
+| 1103 | **PH-S1168** | Tenant store band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1159_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.32 Tenant persistence queue — band 51 (PH-S1149…S1158, 2026-07-19)
 
@@ -2716,7 +2717,7 @@ Vision rev 488.
 | 1090 | **PH-S1155** | Stand smoke tenant persist export shape | `poolai_http_stand_smoke.rs` | export shape unit test | **✅** |
 | 1091 | **PH-S1156** | RUN_LOCAL + RUST_RATIO + GALAXY sync | docs | band 51 ops + enterprise roadmap pointer | **✅** |
 | 1092 | **PH-S1157** | `TENANT_PERSIST.md` + master backlog 1000 | docs/scripts | durable tenant workflow + PH-S1149…S2148 registry | **✅** |
-| 1093 | **PH-S1158** | Tenant persist band close | tests/docs | `galaxy_horizon_s1149_integration`; HANDOFF/NEXT | **✅** |
+| 1093 | **PH-S1158** | Tenant persist band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1149_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.31 CI canon gate queue — band 50 (PH-S1139…S1148, 2026-07-19)
 
@@ -2732,7 +2733,7 @@ Vision rev 488.
 | 1080 | **PH-S1145** | RUN_LOCAL.md band 50 ops sync | docs | `--ci-canon`, `VERIFY_CI_CANON` | **✅** |
 | 1081 | **PH-S1146** | RUST_RATIO + GALAXY_GRID_ROADMAP band 50 sync | docs | `--ci-canon` pointer + loc-audit flag | **✅** |
 | 1082 | **PH-S1147** | `CI_CANON.md` canon gate docs | docs | local dual-gate workflow doc | **✅** |
-| 1083 | **PH-S1148** | CI canon gate band close | tests/docs | `galaxy_horizon_s1139_integration`; HANDOFF/NEXT | **✅** |
+| 1083 | **PH-S1148** | CI canon gate band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1139_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.30 Pre-push vision canon gate queue — band 49 (PH-S1129…S1138, 2026-07-19)
 
@@ -2748,7 +2749,7 @@ Vision rev 488.
 | 1070 | **PH-S1135** | RUN_LOCAL.md band 49 ops sync | docs | `--pre-push-canon`, `VERIFY_PRE_PUSH_CANON` | **✅** |
 | 1071 | **PH-S1136** | RUST_RATIO + GALAXY_GRID_ROADMAP band 49 sync | docs | pre-push canon pointer + loc-audit flag | **✅** |
 | 1072 | **PH-S1137** | PRE_PUSH_HOOK.md canon gate docs | docs | install hook + vision sync + fmt workflow | **✅** |
-| 1073 | **PH-S1138** | Pre-push canon gate band close | tests/docs | `galaxy_horizon_s1129_integration`; HANDOFF/NEXT | **✅** |
+| 1073 | **PH-S1138** | Pre-push canon gate band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1129_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.29 Galaxy edge verification horizon queue — band 48 (PH-S1119…S1128, 2026-07-18)
 
@@ -2764,7 +2765,7 @@ Vision rev 488.
 | 1060 | **PH-S1125** | `verify-dev-stand` + `quick` edge-verification hooks | `bin/verify-dev-stand.sh`, `bin/run-poolai.*` | `VERIFY_EDGE_VERIFICATION=1`; `quick --edge-verification` | **✅** |
 | 1061 | **PH-S1126** | RUN_LOCAL.md band 48 ops sync | docs | `--edge-verification`, `VERIFY_EDGE_VERIFICATION` | **✅** |
 | 1062 | **PH-S1127** | RUST_RATIO + GALAXY_GRID_ROADMAP band 48 sync | docs | edge-verification pointer + loc-audit flag | **✅** |
-| 1063 | **PH-S1128** | Edge verification horizon band close | tests/docs | `galaxy_horizon_s1119_integration`; HANDOFF/NEXT | **✅** |
+| 1063 | **PH-S1128** | Edge verification horizon band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1119_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.28 STABLE touch-up queue — band 47 (PH-S1109…S1118, 2026-07-18)
 
@@ -2779,7 +2780,7 @@ Vision rev 488.
 | 1050 | **PH-S1115** | RUN_LOCAL.md band 47 ops sync | docs | `--stable-touchup`, `VERIFY_STABLE_TOUCHUP` | **✅** |
 | 1051 | **PH-S1116** | RUST_RATIO_STRATEGY band 47 sync | docs | STABLE touch-up pointer + loc-audit flag | **✅** |
 | 1052 | **PH-S1117** | GALAXY_GRID_ROADMAP + STABLE touch-up | docs + loc-audit | band 47 closed row; maintenance criteria | **✅** |
-| 1053 | **PH-S1118** | STABLE touch-up band close | tests/docs | `galaxy_horizon_s1109_integration`; HANDOFF/NEXT | **✅** |
+| 1053 | **PH-S1118** | STABLE touch-up band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1109_integration`; HANDOFF/NEXT | **✅** |
 
 | 1034 | **PH-S1099** | `rust_migration_advisory_depth` ui-core module | `rust_migration_advisory_depth.rs` | depth enum + ui_js/e2e registry constants | **✅** |
 | 1035 | **PH-S1100** | `poolai-loc-audit --migration-advisory` | `poolai_loc_audit.rs` | migration fields in `rust_ratio.json` | **✅** |
@@ -2790,7 +2791,7 @@ Vision rev 488.
 | 1040 | **PH-S1105** | RUN_LOCAL.md band 46 ops sync | docs | `--migration-advisory`, `VERIFY_MIGRATION_ADVISORY` | **✅** |
 | 1041 | **PH-S1106** | RUST_RATIO_STRATEGY band 46 sync | docs | migration advisory pointer + loc-audit flag | **✅** |
 | 1042 | **PH-S1107** | GALAXY_GRID_ROADMAP + rust ratio | docs + loc-audit | band 46 closed row; stretch 96% hold | **✅** |
-| 1043 | **PH-S1108** | Ratio migration advisory band close | tests/docs | `galaxy_horizon_s1099_integration`; HANDOFF/NEXT | **✅** |
+| 1043 | **PH-S1108** | Ratio migration advisory band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1099_integration`; HANDOFF/NEXT | **✅** |
 
 | 1024 | **PH-S1089** | RUN_LOCAL health export shape | `stand_smoke_run_local_depth.rs` | `RUN_LOCAL_HEALTH_KEYS` + enhanced `smoke_health` | **✅** |
 | 1025 | **PH-S1090** | Monitoring alerts stand smoke | `poolai_http_stand_smoke.rs` | GET `/api/enterprise/monitoring/alerts` array | **✅** |
@@ -2801,7 +2802,7 @@ Vision rev 488.
 | 1030 | **PH-S1095** | `run-poolai quick --stand-smoke` | `bin/run-poolai.*` | post-health `--run-local-smoke` | **✅** |
 | 1031 | **PH-S1096** | RUN_LOCAL.md band 45 ops sync | docs | `--run-local-smoke`, `VERIFY_STAND_SMOKE`, `--stand-smoke` | **✅** |
 | 1032 | **PH-S1097** | GALAXY_GRID_ROADMAP + rust ratio advisory | docs | band 45 closed row; ratio hold → band 46 | **✅** |
-| 1033 | **PH-S1098** | Stand smoke RUN_LOCAL band close | tests/docs | `galaxy_horizon_s1089_integration`; HANDOFF/NEXT | **✅** |
+| 1033 | **PH-S1098** | Stand smoke RUN_LOCAL band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1089_integration`; HANDOFF/NEXT | **✅** |
 
 | 1014 | **PH-S1079** | Monitoring alerts wasm slim depth | `admin_wasm_slim_depth.rs` | `MonitoringAlertsPanel` flag + renderer smoke | **✅** |
 | 1015 | **PH-S1080** | Monitoring dashboards wasm slim depth | `admin_wasm_slim_depth.rs` | `MonitoringDashboardsPanel` flag + renderer smoke | **✅** |
@@ -2812,7 +2813,7 @@ Vision rev 488.
 | 1020 | **PH-S1085** | `admin/mod.rs` wasm glue regression | `src/ui/admin/mod.rs` | band-44 `poolaiRender*` / `render*` asserts | **✅** |
 | 1021 | **PH-S1086** | `admin_wasm_slim_depth` ui-core module | `admin_wasm_slim_depth.rs` | extract from `grid_replication_pricing` + FM band 44 | **✅** |
 | 1022 | **PH-S1087** | GALAXY_GRID_ROADMAP + rust ratio | docs + loc-audit | band 44 closed row; `rust_ratio.json` zriz | **✅** |
-| 1023 | **PH-S1088** | Admin wasm slim band close | tests/docs | `galaxy_horizon_s1079_integration`; HANDOFF/NEXT | **✅** |
+| 1023 | **PH-S1088** | Admin wasm slim band close | tests/docs | `galaxy_horizon_bands_01::galaxy_horizon_s1079_integration`; HANDOFF/NEXT | **✅** |
 
 | 1004 | **PH-S1069** | Verification extended parity | `stand_smoke_metrics_parity.rs` | `VERIFICATION_EXTENDED_PARITY` mismatch/match JSON↔Prom | **✅** |
 | 1005 | **PH-S1070** | Replication extended parity | `stand_smoke_metrics_parity.rs` | `REPLICATION_EXTENDED_PARITY` executor/rate-cap | **✅** |
@@ -2823,7 +2824,7 @@ Vision rev 488.
 | 1010 | **PH-S1075** | PROMETHEUS_METRICS band 43 sync | `PROMETHEUS_METRICS.md` | v3 extended parity pointer | **✅** |
 | 1011 | **PH-S1076** | GALAXY_GRID_ROADMAP + concept markers | roadmap §4 | band 43 closed row | **✅** |
 | 1012 | **PH-S1077** | `grid_metrics_parity_depth` ui-core stub | `grid_metrics_parity_depth.rs` | depth enum + FM band 43 markers | **✅** |
-| 1013 | **PH-S1078** | Grid metrics parity band close | tests/docs | `galaxy_horizon_s1069_integration`; HANDOFF/NEXT | **✅** |
+| 1013 | **PH-S1078** | Grid metrics parity band close | tests/docs | `galaxy_horizon_bands_01::galaxy_horizon_s1069_integration`; HANDOFF/NEXT | **✅** |
 
 | 994 | **PH-S1059** | OpenAPI gap audit regression gate | `poolai-openapi-gap-audit` | exit 0; no missing Axum routes | **✅** |
 | 995 | **PH-S1060** | Grid OpenAPI contract extend | `grid_openapi_contracts.rs` | seed-inventory, verification-replay, checker tasks shape | **✅** |
@@ -2834,7 +2835,7 @@ Vision rev 488.
 | 1000 | **PH-S1065** | GALAXY_GRID_ROADMAP maintenance rows | roadmap §4 | bands 38–41 closed; band 42 in progress row | **✅** |
 | 1001 | **PH-S1066** | DIGEST + DOCS_LEGACY + INDEX refresh | docs canon | bands 38–42 zriz; openapi audit + ops power | **✅** |
 | 1002 | **PH-S1067** | `openapi_wire_depth` stub | `openapi_wire_depth.rs` | depth enum + FM band 42 markers | **✅** |
-| 1003 | **PH-S1068** | OpenAPI wire band close | tests/docs | `galaxy_horizon_s1059_integration`; HANDOFF/NEXT | **✅** |
+| 1003 | **PH-S1068** | OpenAPI wire band close | tests/docs | `galaxy_horizon_bands_01::galaxy_horizon_s1059_integration`; HANDOFF/NEXT | **✅** |
 
 | 984 | **PH-S1049** | Visual parity tier-1 | `e2e/tests/visual.spec.ts` | config + jobs snapshots | **✅** |
 | 985 | **PH-S1050** | Visual parity tier-2 grid panels | `visual.spec.ts` | updates-compat, seed, advisories | **✅** |
@@ -2845,7 +2846,7 @@ Vision rev 488.
 | 990 | **PH-S1055** | e2e scope visual/axe parity | `tests/e2e_scope_audit.rs` | tier1/tier2 routes + baseline PNG gate | **✅** |
 | 991 | **PH-S1056** | rust_ratio loc-audit | `rust_ratio.json` | poolai-loc-audit band 41 zriz | **✅** |
 | 992 | **PH-S1057** | ui-core depth stub | `e2e_visual_axe_depth.rs` | depth enum + FM band 41 markers | **✅** |
-| 993 | **PH-S1058** | E2E visual/axe band close | tests/docs | `galaxy_horizon_s1049_integration`; HANDOFF/NEXT | **✅** |
+| 993 | **PH-S1058** | E2E visual/axe band close | tests/docs | `galaxy_horizon_bands_01::galaxy_horizon_s1049_integration`; HANDOFF/NEXT | **✅** |
 Vision rev 488.
 
 | 974 | **PH-S1039** | Skip links + landmarks | `docs/vision/index.html` | skip to map/queue/preview; `role="main"` | **✅** |
@@ -2857,7 +2858,7 @@ Vision rev 488.
 | 980 | **PH-S1045** | Background tab perf | `vision.js` | pause starfield + orbit on `visibilitychange` | **✅** |
 | 981 | **PH-S1046** | ui-core depth stub | `vision_map_depth.rs` | depth enum + FM band 40 markers | **✅** |
 | 982 | **PH-S1047** | Vision Playwright smoke | `e2e/tests/vision.spec.ts` | skip-link focus; `#map-scene-3d`; tree role | **✅** |
-| 983 | **PH-S1048** | Vision map band close | tests/docs | `galaxy_horizon_s1039_integration`; HANDOFF/NEXT | **✅** |
+| 983 | **PH-S1048** | Vision map band close | tests/docs | `galaxy_horizon_bands_01::galaxy_horizon_s1039_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.27 Ratio/rust migration advisory queue — band 46 (PH-S1099…S1108, 2026-07-18)
 
@@ -2873,7 +2874,7 @@ Vision rev 488.
 | 1040 | **PH-S1105** | RUN_LOCAL.md band 46 ops sync | docs | `--migration-advisory`, `VERIFY_MIGRATION_ADVISORY` | **✅** |
 | 1041 | **PH-S1106** | RUST_RATIO_STRATEGY band 46 sync | docs | migration advisory pointer + loc-audit flag | **✅** |
 | 1042 | **PH-S1107** | GALAXY_GRID_ROADMAP + rust ratio | docs + loc-audit | band 46 closed row; stretch 96% hold | **✅** |
-| 1043 | **PH-S1108** | Ratio migration advisory band close | tests/docs | `galaxy_horizon_s1099_integration`; HANDOFF/NEXT | **✅** |
+| 1043 | **PH-S1108** | Ratio migration advisory band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1099_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.26 Stand smoke + RUN_LOCAL ops queue — band 45 (PH-S1089…S1098, 2026-07-18)
 
@@ -2889,7 +2890,7 @@ Vision rev 488.
 | 1030 | **PH-S1095** | `run-poolai quick --stand-smoke` | `bin/run-poolai.*` | post-health `--run-local-smoke` | **✅** |
 | 1031 | **PH-S1096** | RUN_LOCAL.md band 45 ops sync | docs | `--run-local-smoke`, `VERIFY_STAND_SMOKE`, `--stand-smoke` | **✅** |
 | 1032 | **PH-S1097** | GALAXY_GRID_ROADMAP + rust ratio advisory | docs | band 45 closed row; ratio hold → band 46 | **✅** |
-| 1033 | **PH-S1098** | Stand smoke RUN_LOCAL band close | tests/docs | `galaxy_horizon_s1089_integration`; HANDOFF/NEXT | **✅** |
+| 1033 | **PH-S1098** | Stand smoke RUN_LOCAL band close | tests/docs | `galaxy_horizon_bands_02::galaxy_horizon_s1089_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.25 Admin wasm slim panels queue — band 44 (PH-S1079…S1088, 2026-07-18)
 
@@ -2908,7 +2909,7 @@ Vision rev 488.
 | 1020 | **PH-S1085** | `admin/mod.rs` wasm glue regression | `src/ui/admin/mod.rs` | band-44 `poolaiRender*` / `render*` asserts | **✅** |
 | 1021 | **PH-S1086** | `admin_wasm_slim_depth` ui-core module | `admin_wasm_slim_depth.rs` | extract from `grid_replication_pricing` + FM band 44 | **✅** |
 | 1022 | **PH-S1087** | GALAXY_GRID_ROADMAP + rust ratio | docs + loc-audit | band 44 closed row; `rust_ratio.json` zriz | **✅** |
-| 1023 | **PH-S1088** | Admin wasm slim band close | tests/docs | `galaxy_horizon_s1079_integration`; HANDOFF/NEXT | **✅** |
+| 1023 | **PH-S1088** | Admin wasm slim band close | tests/docs | `galaxy_horizon_bands_01::galaxy_horizon_s1079_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.24 Grid metrics parity hardening queue — band 43 (PH-S1069…S1078, 2026-07-18)
 
@@ -2936,7 +2937,7 @@ Vision rev 488.
 | 970 | **PH-S1035** | Modal form a11y | tenants/workers/vm/libs/security | `aria-required` + `aria-hidden` on `*` | **✅** |
 | 971 | **PH-S1036** | Config + dashboard forms/tables | config/dashboard | `aria-required` on required fields; dashboard empty states | **✅** |
 | 972 | **PH-S1037** | ui-core depth stub + docs | `admin_tables_forms_depth.rs` | depth enum + FM band 39 markers | **✅** |
-| 973 | **PH-S1038** | Tables/forms band close | tests/docs | `galaxy_horizon_s1029_integration`; HANDOFF/NEXT | **✅** |
+| 973 | **PH-S1038** | Tables/forms band close | tests/docs | `galaxy_horizon_bands_01::galaxy_horizon_s1029_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.20 Admin tables/forms polish queue — band 39 (PH-S1029…S1038, 2026-07-18)
 Vision rev 488.
@@ -2954,7 +2955,7 @@ Vision rev 488.
 | 960 | **PH-S1025** | Design tokens audit stub | UI_UX plan | `design_tokens` parity note + unit gate | **✅** |
 | 961 | **PH-S1026** | Ops power feedback UX | admin+vision | toast/announce on power action; save last_run | **✅** |
 | 962 | **PH-S1027** | poolai-msys.ps1 hardening | `bin/` | `-lc` + approved verbs; RUN_LOCAL note | **✅** |
-| 963 | **PH-S1028** | UI debug band close | tests/docs | `galaxy_horizon_s1019_integration`; HANDOFF/NEXT | **✅** |
+| 963 | **PH-S1028** | UI debug band close | tests/docs | `galaxy_horizon_bands_01::galaxy_horizon_s1019_integration`; HANDOFF/NEXT | **✅** |
 
 ### 5.18 UI/debug polish queue — band 38 (PH-S1019…S1028, 2026-07-18)
 

@@ -80,8 +80,8 @@ pub const MONITORING_RATIO_ADVISORY_CRITERIA: &[(&str, &str, &str)] = &[
     ),
     (
         "band_close",
-        "galaxy_horizon_s1629_integration",
-        "tests/galaxy_horizon_s1629_integration.rs",
+        "galaxy_horizon_bands_02::galaxy_horizon_s1629_integration",
+        "tests/galaxy_horizon_bands_02::galaxy_horizon_s1629_integration.rs",
     ),
 ];
 

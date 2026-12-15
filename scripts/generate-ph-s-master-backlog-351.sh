@@ -60,7 +60,7 @@ emit_band_rows() {
 | **PH-S726** | INDEX/HANDOFF/NEXT/STABLE/GALAXY sync | active band pointers |
 | **PH-S727** | poolai-vision-sync --check | drift gate green |
 | **PH-S728** | Ratio hold advisory | `--min-ratio 0.95 --advisory` |
-| **PH-S729** | galaxy_horizon_s720_integration | §4 routing band close |
+| **PH-S729** | galaxy_horizon_bands_02::galaxy_horizon_s720_integration | §4 routing band close |
 EOF
     ;;
     8) cat <<'EOF'
@@ -138,7 +138,7 @@ EOF
 | **PH-S786** | concept §1.2 implemented | docs canon |
 | **PH-S787** | poolai-vision-sync --check | green |
 | **PH-S788** | Ratio hold advisory | hold |
-| **PH-S789** | galaxy_horizon_s780_integration | fee band close |
+| **PH-S789** | galaxy_horizon_bands_02::galaxy_horizon_s780_integration | fee band close |
 EOF
     ;;
     14) cat <<'EOF'
@@ -164,7 +164,7 @@ EOF
 | **PH-S806** | docs canon sync | HANDOFF/NEXT/STABLE |
 | **PH-S807** | poolai-vision-sync --check | green |
 | **PH-S808** | Ratio hold advisory | hold |
-| **PH-S809** | galaxy_horizon_s800_integration | wasm monitoring band close |
+| **PH-S809** | galaxy_horizon_bands_02::galaxy_horizon_s800_integration | wasm monitoring band close |
 EOF
     ;;
     16) cat <<'EOF'
@@ -177,7 +177,7 @@ EOF
 | **PH-S816** | docs canon sync | INDEX §7 |
 | **PH-S817** | poolai-vision-sync --check | green |
 | **PH-S818** | Ratio hold advisory | hold |
-| **PH-S819** | galaxy_horizon_s810_integration | security/topology wasm close |
+| **PH-S819** | galaxy_horizon_bands_02::galaxy_horizon_s810_integration | security/topology wasm close |
 EOF
     ;;
     17) cat <<'EOF'
@@ -190,7 +190,7 @@ EOF
 | **PH-S826** | docs canon sync | HANDOFF/NEXT |
 | **PH-S827** | poolai-vision-sync --check | green |
 | **PH-S828** | Ratio hold advisory | hold |
-| **PH-S829** | galaxy_horizon_s820_integration | vm/workers wasm close |
+| **PH-S829** | galaxy_horizon_bands_02::galaxy_horizon_s820_integration | vm/workers wasm close |
 EOF
     ;;
     18) cat <<'EOF'
@@ -203,7 +203,7 @@ EOF
 | **PH-S836** | PROMETHEUS_METRICS.md stand smoke sync | docs |
 | **PH-S837** | poolai-vision-sync --check | green |
 | **PH-S838** | Ratio hold advisory | hold |
-| **PH-S839** | galaxy_horizon_s830_integration | stand smoke v2 close |
+| **PH-S839** | galaxy_horizon_bands_02::galaxy_horizon_s830_integration | stand smoke v2 close |
 EOF
     ;;
     19) cat <<'EOF'
@@ -216,7 +216,7 @@ EOF
 | **PH-S846** | OPENAPI_GAP_AUDIT doc sync | docs canon |
 | **PH-S847** | poolai-vision-sync --check | green |
 | **PH-S848** | Ratio hold advisory | hold |
-| **PH-S849** | galaxy_horizon_s840_integration | OpenAPI band close |
+| **PH-S849** | galaxy_horizon_bands_02::galaxy_horizon_s840_integration | OpenAPI band close |
 EOF
     ;;
     20) cat <<'EOF'
@@ -229,7 +229,7 @@ EOF
 | **PH-S856** | RUN_LOCAL.md RAID jobs preset | docs |
 | **PH-S857** | poolai-vision-sync --check | green |
 | **PH-S858** | Ratio hold advisory | hold |
-| **PH-S859** | galaxy_horizon_s850_integration | job RAID band close |
+| **PH-S859** | galaxy_horizon_bands_02::galaxy_horizon_s850_integration | job RAID band close |
 EOF
     ;;
     21) cat <<'EOF'
@@ -242,7 +242,7 @@ EOF
 | **PH-S866** | POOLAI_MEMORY_LAYER.md sync | docs ✅ |
 | **PH-S867** | poolai-vision-sync --check | green |
 | **PH-S868** | Ratio hold advisory | hold |
-| **PH-S869** | galaxy_horizon_s860_integration | memory band close |
+| **PH-S869** | galaxy_horizon_bands_02::galaxy_horizon_s860_integration | memory band close |
 EOF
     ;;
     22) cat <<'EOF'
@@ -294,7 +294,7 @@ EOF
 | **PH-S906** | Galaxy §4.2 live fetch ✅ docs | docs canon |
 | **PH-S907** | poolai-vision-sync --check | green |
 | **PH-S908** | Ratio hold advisory | hold |
-| **PH-S909** | galaxy_horizon_s900_integration | pricing band close |
+| **PH-S909** | galaxy_horizon_bands_02::galaxy_horizon_s900_integration | pricing band close |
 EOF
     ;;
     26) cat <<'EOF'
@@ -320,7 +320,7 @@ EOF
 | **PH-S926** | RUST_RATIO §5.13 charts row | docs |
 | **PH-S927** | poolai-vision-sync --check | green |
 | **PH-S928** | Ratio hold advisory | hold |
-| **PH-S929** | galaxy_horizon_s920_integration | charts wasm close |
+| **PH-S929** | galaxy_horizon_bands_02::galaxy_horizon_s920_integration | charts wasm close |
 EOF
     ;;
     28) cat <<'EOF'
@@ -333,7 +333,7 @@ EOF
 | **PH-S936** | RUST_RATIO_STRATEGY band 28 note | docs |
 | **PH-S937** | poolai-vision-sync --check | green |
 | **PH-S938** | Ratio hold advisory | `--min-ratio 0.95` meets or hold |
-| **PH-S939** | galaxy_horizon_s930_integration | ratio 95% band close |
+| **PH-S939** | galaxy_horizon_bands_02::galaxy_horizon_s930_integration | ratio 95% band close |
 EOF
     ;;
     29) cat <<'EOF'
@@ -346,7 +346,7 @@ EOF
 | **PH-S946** | RUST_RATIO 96% spirit docs | docs |
 | **PH-S947** | poolai-vision-sync --check | green |
 | **PH-S948** | Ratio hold advisory | stretch note |
-| **PH-S949** | galaxy_horizon_s940_integration | ratio stretch close |
+| **PH-S949** | galaxy_horizon_bands_02::galaxy_horizon_s940_integration | ratio stretch close |
 EOF
     ;;
     30) cat <<'EOF'
@@ -359,7 +359,7 @@ EOF
 | **PH-S956** | file_list.csv catalog sync | key paths |
 | **PH-S957** | poolai-vision-sync --check | green |
 | **PH-S958** | Ratio hold advisory | hold |
-| **PH-S959** | galaxy_horizon_s950_integration | DIGEST band close |
+| **PH-S959** | galaxy_horizon_bands_02::galaxy_horizon_s950_integration | DIGEST band close |
 EOF
     ;;
     31) cat <<'EOF'
@@ -372,7 +372,7 @@ EOF
 | **PH-S966** | INDEX step 12 FM pointer | docs |
 | **PH-S967** | poolai-vision-sync --check | green |
 | **PH-S968** | Ratio hold advisory | hold |
-| **PH-S969** | galaxy_horizon_s960_integration | DOCS_LEGACY close |
+| **PH-S969** | galaxy_horizon_bands_02::galaxy_horizon_s960_integration | DOCS_LEGACY close |
 EOF
     ;;
     32) cat <<'EOF'
@@ -385,7 +385,7 @@ EOF
 | **PH-S976** | concept cross-links INDEX | docs |
 | **PH-S977** | poolai-vision-sync --check | green |
 | **PH-S978** | Ratio hold advisory | hold |
-| **PH-S979** | galaxy_horizon_s970_integration | concept markers close |
+| **PH-S979** | galaxy_horizon_bands_02::galaxy_horizon_s970_integration | concept markers close |
 EOF
     ;;
     33) cat <<'EOF'
@@ -398,7 +398,7 @@ EOF
 | **PH-S986** | FM §5.15 draft product-complete | FM catalog |
 | **PH-S987** | poolai-vision-sync --check | green |
 | **PH-S988** | Ratio hold advisory | final hold |
-| **PH-S989** | galaxy_horizon_s980_integration | STABLE band close |
+| **PH-S989** | galaxy_horizon_bands_02::galaxy_horizon_s980_integration | STABLE band close |
 EOF
     ;;
     34) cat <<'EOF'
@@ -411,7 +411,7 @@ EOF
 | **PH-S996** | poolai-testing-policy gap note | docs |
 | **PH-S997** | poolai-vision-sync --check | green |
 | **PH-S998** | Ratio hold advisory | hold |
-| **PH-S999** | galaxy_horizon_s990_integration | integration gap close |
+| **PH-S999** | galaxy_horizon_bands_02::galaxy_horizon_s990_integration | integration gap close |
 EOF
     ;;
     35) cat <<'EOF'
@@ -424,7 +424,7 @@ EOF
 | **PH-S1006** | vision manifest final sprint_queue | poolai-vision-sync |
 | **PH-S1007** | poolai-vision-sync --check | green |
 | **PH-S1008** | Ratio hold advisory | final pre-S1010 |
-| **PH-S1009** | galaxy_horizon_s1000_integration | final code band close |
+| **PH-S1009** | galaxy_horizon_bands_01::galaxy_horizon_s1000_integration | final code band close |
 EOF
     ;;
   esac
@@ -498,7 +498,7 @@ B1
 | **PH-S676** | docs canon | INDEX/HANDOFF/NEXT |
 | **PH-S677** | vision-sync --check | green |
 | **PH-S678** | ratio advisory | hold |
-| **PH-S679** | galaxy_horizon_s670_integration | band close |
+| **PH-S679** | galaxy_horizon_bands_02::galaxy_horizon_s670_integration | band close |
 EOF
         ;;
         3) cat <<EOF
@@ -511,7 +511,7 @@ EOF
 | **PH-S686** | docs canon | sync |
 | **PH-S687** | vision-sync --check | green |
 | **PH-S688** | ratio advisory | hold |
-| **PH-S689** | galaxy_horizon_s680_integration | band close |
+| **PH-S689** | galaxy_horizon_bands_02::galaxy_horizon_s680_integration | band close |
 EOF
         ;;
         4) cat <<EOF
@@ -524,7 +524,7 @@ EOF
 | **PH-S696** | docs canon | sync |
 | **PH-S697** | vision-sync --check | green |
 | **PH-S698** | ratio advisory | hold |
-| **PH-S699** | galaxy_horizon_s690_integration | band close |
+| **PH-S699** | galaxy_horizon_bands_02::galaxy_horizon_s690_integration | band close |
 EOF
         ;;
         5) cat <<EOF
@@ -537,7 +537,7 @@ EOF
 | **PH-S706** | docs canon | sync |
 | **PH-S707** | vision-sync --check | green |
 | **PH-S708** | ratio advisory | hold |
-| **PH-S709** | galaxy_horizon_s700_integration | band close |
+| **PH-S709** | galaxy_horizon_bands_02::galaxy_horizon_s700_integration | band close |
 EOF
         ;;
         6) cat <<EOF
@@ -550,7 +550,7 @@ EOF
 | **PH-S716** | docs canon | sync |
 | **PH-S717** | vision-sync --check | green rev 272 |
 | **PH-S718** | ratio advisory | hold |
-| **PH-S719** | galaxy_horizon_s710_integration | band close |
+| **PH-S719** | galaxy_horizon_bands_02::galaxy_horizon_s710_integration | band close |
 EOF
         ;;
       esac

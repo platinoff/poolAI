@@ -40,7 +40,7 @@ VERIFY_MONITORING_DOCS_CANON=1 bash bin/verify-dev-stand.sh
 
 - ui-core: [`monitoring_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/monitoring_docs_canon_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `monitoring_docs_canon_integration.rs`, `galaxy_horizon_s1609_integration.rs`
+- tests: `monitoring_docs_canon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1609_integration.rs`
 - stand-smoke export shape: `monitoring_docs_canon_band97_export_shape_ph_s1613`
 - slices: `MONITORING_DEPTH.md` · `MONITORING_STORE.md` · `MONITORING_API.md` · `MONITORING_ADMIN_OPS.md` · `MONITORING_STAND_SMOKE.md` · `MONITORING_LOC_AUDIT.md`
 - roadmap: [`PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md`](./PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md)

@@ -39,5 +39,5 @@ bash bin/run-poolai.sh quick --monitoring-loc-audit
 - ui-core: [`monitoring_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/monitoring_loc_audit_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
 - verify: `VERIFY_MONITORING_LOC_AUDIT` in [`verify-dev-stand.sh`](../../bin/verify-dev-stand.sh)
-- tests: `monitoring_loc_audit_integration.rs`, `galaxy_horizon_s1599_integration.rs`
+- tests: `monitoring_loc_audit_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1599_integration.rs`
 - FM: §5.77 PH-S1599…S1608

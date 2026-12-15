@@ -43,7 +43,7 @@ bash bin/run-poolai.sh quick --tenant-stand-smoke
 
 - ui-core: [`tenant_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/tenant_stand_smoke_depth.rs)
 - live runners: [`poolai_http_stand_smoke.rs`](../../src/bin/poolai_http_stand_smoke.rs) (`smoke_tenants_*`)
-- tests: `tenant_stand_smoke_integration.rs`, `galaxy_horizon_s1189_integration.rs`
+- tests: `tenant_stand_smoke_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1189_integration.rs`
 - admin/ops (band 54): [`TENANT_ADMIN_OPS.md`](./TENANT_ADMIN_OPS.md)
 - API contracts (band 53): [`TENANT_API.md`](./TENANT_API.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)

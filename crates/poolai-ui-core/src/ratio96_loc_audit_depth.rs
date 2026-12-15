@@ -71,8 +71,8 @@ pub const RATIO96_LOC_AUDIT_CRITERIA: &[(&str, &str, &str)] = &[
     ),
     (
         "band_close",
-        "galaxy_horizon_s1699_integration",
-        "tests/galaxy_horizon_s1699_integration.rs",
+        "galaxy_horizon_bands_02::galaxy_horizon_s1699_integration",
+        "tests/galaxy_horizon_bands_02::galaxy_horizon_s1699_integration.rs",
     ),
 ];
 

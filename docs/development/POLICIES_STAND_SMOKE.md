@@ -44,7 +44,7 @@ bash bin/run-poolai.sh quick --policy-stand-smoke
 
 - ui-core: [`policy_stand_smoke_depth.rs`](../../crates/poolai-ui-core/src/policy_stand_smoke_depth.rs)
 - live runners: [`poolai_http_stand_smoke.rs`](../../src/bin/poolai_http_stand_smoke.rs) (`smoke_policy_*`)
-- tests: `policy_stand_smoke_integration.rs`, `galaxy_horizon_s1489_integration.rs`
+- tests: `policy_stand_smoke_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1489_integration.rs`
 - admin/ops (band 84): [`POLICIES_ADMIN_OPS.md`](./POLICIES_ADMIN_OPS.md)
 - API contracts (band 83): [`POLICIES_API.md`](./POLICIES_API.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)

@@ -75,7 +75,7 @@
 | **§4.2 pricing live fetch hardening** | Galaxy **§4.2** | band 25 ✅ PH-S900…S909 |
 | **Galaxy concept implemented markers** | POOLAI_GALAXY_GRID **§1–9** | band 32 ✅ PH-S970…S979 |
 | **Integration test gap fill** | archived API-smoke → Rust wire | band 34 ✅ PH-S990…S999 · `integration_gap_audit.rs` · `telegram_wallet_integration.rs` · `grid_envelope_lease_integration.rs` · `protocol_middleware_integration.rs` · `job_store_raid_persistence.rs` · `vm_api_contracts.rs` |
-| **Final multi-module horizon** | wire + wasm + stand smoke | band 35 ✅ PH-S1000…S1009 · `multi_module_wire_smoke.rs` · `multi_module_admin_wasm_regression.rs` · `multi_module_stand_smoke_audit.rs` · `multi_module_depth.rs` · `galaxy_horizon_s1000_integration.rs` |
+| **Final multi-module horizon** | wire + wasm + stand smoke | band 35 ✅ PH-S1000…S1009 · `multi_module_wire_smoke.rs` · `multi_module_admin_wasm_regression.rs` · `multi_module_stand_smoke_audit.rs` · `multi_module_depth.rs` · `galaxy_horizon_bands_01::galaxy_horizon_s1000_integration.rs` |
 | **Power UX + ui-core hygiene** | owner ops + clippy | band 38 ✅ PH-S1019…S1028 · `POST /api/v1/ops/power` · `owner_ops_depth.rs` |
 | **Admin tables/forms FM-019** | empty states + aria | band 39 ✅ PH-S1029…S1038 · `admin_tables_forms_depth.rs` |
 | **Vision map/a11y/perf** | skip links + tree keyboard | band 40 ✅ PH-S1039…S1048 · `vision_map_depth.rs` |

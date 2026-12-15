@@ -77,7 +77,7 @@
 | **PH-S676** | docs canon | INDEX/HANDOFF/NEXT |
 | **PH-S677** | vision-sync --check | green |
 | **PH-S678** | ratio advisory | hold |
-| **PH-S679** | galaxy_horizon_s670_integration | band close |
+| **PH-S679** | galaxy_horizon_bands_02::galaxy_horizon_s670_integration | band close |
 
 ## Band 3 — PH-S680…S689 (Galaxy settlement/trust wire depth (drained)) (drained ✅)
 
@@ -92,7 +92,7 @@
 | **PH-S686** | docs canon | sync |
 | **PH-S687** | vision-sync --check | green |
 | **PH-S688** | ratio advisory | hold |
-| **PH-S689** | galaxy_horizon_s680_integration | band close |
+| **PH-S689** | galaxy_horizon_bands_02::galaxy_horizon_s680_integration | band close |
 
 ## Band 4 — PH-S690…S699 (Galaxy replication/pricing wire depth (drained)) (drained ✅)
 
@@ -107,7 +107,7 @@
 | **PH-S696** | docs canon | sync |
 | **PH-S697** | vision-sync --check | green |
 | **PH-S698** | ratio advisory | hold |
-| **PH-S699** | galaxy_horizon_s690_integration | band close |
+| **PH-S699** | galaxy_horizon_bands_02::galaxy_horizon_s690_integration | band close |
 
 ## Band 5 — PH-S700…S709 (Admin wasm slim ui-core (drained)) (drained ✅)
 
@@ -122,7 +122,7 @@
 | **PH-S706** | docs canon | sync |
 | **PH-S707** | vision-sync --check | green |
 | **PH-S708** | ratio advisory | hold |
-| **PH-S709** | galaxy_horizon_s700_integration | band close |
+| **PH-S709** | galaxy_horizon_bands_02::galaxy_horizon_s700_integration | band close |
 
 ## Band 6 — PH-S710…S719 (Stand smoke metrics parity (drained)) (drained ✅)
 
@@ -137,7 +137,7 @@
 | **PH-S716** | docs canon | sync |
 | **PH-S717** | vision-sync --check | green rev 272 |
 | **PH-S718** | ratio advisory | hold |
-| **PH-S719** | galaxy_horizon_s710_integration | band close |
+| **PH-S719** | galaxy_horizon_bands_02::galaxy_horizon_s710_integration | band close |
 
 ## Band 7 — PH-S720…S729 (Galaxy §4 routing / re-migrate depth) · **✅ drained**
 
@@ -152,7 +152,7 @@
 | **PH-S726** | INDEX/HANDOFF/NEXT/STABLE/GALAXY sync | active band pointers |
 | **PH-S727** | poolai-vision-sync --check | drift gate green |
 | **PH-S728** | Ratio hold advisory | `--min-ratio 0.95 --advisory` |
-| **PH-S729** | galaxy_horizon_s720_integration | §4 routing band close |
+| **PH-S729** | galaxy_horizon_bands_02::galaxy_horizon_s720_integration | §4 routing band close |
 
 ## Band 8 — PH-S730…S739 (Galaxy §8.1 network_profile full persist) · **✅ drained**
 
@@ -242,7 +242,7 @@
 | **PH-S786** | concept §1.2 implemented | docs canon |
 | **PH-S787** | poolai-vision-sync --check | green |
 | **PH-S788** | Ratio hold advisory | hold |
-| **PH-S789** | galaxy_horizon_s780_integration | fee band close |
+| **PH-S789** | galaxy_horizon_bands_02::galaxy_horizon_s780_integration | fee band close |
 
 ## Band 14 — PH-S790…S799 (Galaxy §9.5–9.6 governance ops)
 
@@ -272,7 +272,7 @@
 | **PH-S806** | docs canon sync | HANDOFF/NEXT/STABLE |
 | **PH-S807** | poolai-vision-sync --check | green |
 | **PH-S808** | Ratio hold advisory | hold |
-| **PH-S809** | galaxy_horizon_s800_integration | wasm monitoring band close |
+| **PH-S809** | galaxy_horizon_bands_02::galaxy_horizon_s800_integration | wasm monitoring band close |
 
 ## Band 16 — PH-S810…S819 (Admin wasm slim: security + topology)
 
@@ -287,7 +287,7 @@
 | **PH-S816** | docs canon sync | INDEX §7 |
 | **PH-S817** | poolai-vision-sync --check | green |
 | **PH-S818** | Ratio hold advisory | hold |
-| **PH-S819** | galaxy_horizon_s810_integration | security/topology wasm close |
+| **PH-S819** | galaxy_horizon_bands_02::galaxy_horizon_s810_integration | security/topology wasm close |
 
 ## Band 17 — PH-S820…S829 (Admin wasm slim: vm + workers + libs)
 
@@ -302,7 +302,7 @@
 | **PH-S826** | docs canon sync | HANDOFF/NEXT |
 | **PH-S827** | poolai-vision-sync --check | green |
 | **PH-S828** | Ratio hold advisory | hold |
-| **PH-S829** | galaxy_horizon_s820_integration | vm/workers wasm close |
+| **PH-S829** | galaxy_horizon_bands_02::galaxy_horizon_s820_integration | vm/workers wasm close |
 
 ## Band 18 — PH-S830…S839 (Stand smoke v2 full grid parity)
 
@@ -317,7 +317,7 @@
 | **PH-S836** | PROMETHEUS_METRICS.md stand smoke sync | docs |
 | **PH-S837** | poolai-vision-sync --check | green |
 | **PH-S838** | Ratio hold advisory | hold |
-| **PH-S839** | galaxy_horizon_s830_integration | stand smoke v2 close |
+| **PH-S839** | galaxy_horizon_bands_02::galaxy_horizon_s830_integration | stand smoke v2 close |
 
 ## Band 19 — PH-S840…S849 (OpenAPI gap 0 + contract band)
 
@@ -332,7 +332,7 @@
 | **PH-S846** | OPENAPI_GAP_AUDIT doc sync | docs canon |
 | **PH-S847** | poolai-vision-sync --check | green |
 | **PH-S848** | Ratio hold advisory | hold |
-| **PH-S849** | galaxy_horizon_s840_integration | OpenAPI band close |
+| **PH-S849** | galaxy_horizon_bands_02::galaxy_horizon_s840_integration | OpenAPI band close |
 
 ## Band 20 — PH-S850…S859 (Job store RAID production path)
 
@@ -347,7 +347,7 @@
 | **PH-S856** | RUN_LOCAL.md RAID jobs preset | docs |
 | **PH-S857** | poolai-vision-sync --check | green |
 | **PH-S858** | Ratio hold advisory | hold |
-| **PH-S859** | galaxy_horizon_s850_integration | job RAID band close |
+| **PH-S859** | galaxy_horizon_bands_02::galaxy_horizon_s850_integration | job RAID band close |
 
 ## Band 21 — PH-S860…S869 (Memory shard persist + seed inventory)
 
@@ -362,7 +362,7 @@
 | **PH-S866** | POOLAI_MEMORY_LAYER.md sync | docs ✅ |
 | **PH-S867** | poolai-vision-sync --check | green |
 | **PH-S868** | Ratio hold advisory | hold |
-| **PH-S869** | galaxy_horizon_s860_integration | memory band close |
+| **PH-S869** | galaxy_horizon_bands_02::galaxy_horizon_s860_integration | memory band close |
 
 ## Band 22 — PH-S870…S879 (Solana on-chain cleared depth)
 
@@ -422,7 +422,7 @@
 | **PH-S906** | Galaxy §4.2 live fetch ✅ docs | docs canon |
 | **PH-S907** | poolai-vision-sync --check | green |
 | **PH-S908** | Ratio hold advisory | hold |
-| **PH-S909** | galaxy_horizon_s900_integration | pricing band close |
+| **PH-S909** | galaxy_horizon_bands_02::galaxy_horizon_s900_integration | pricing band close |
 
 ## Band 26 — PH-S910…S919 (Trust score SQLite persist)
 
@@ -452,7 +452,7 @@
 | **PH-S926** | RUST_RATIO §5.13 charts row | docs |
 | **PH-S927** | poolai-vision-sync --check | green |
 | **PH-S928** | Ratio hold advisory | hold |
-| **PH-S929** | galaxy_horizon_s920_integration | charts wasm close |
+| **PH-S929** | galaxy_horizon_bands_02::galaxy_horizon_s920_integration | charts wasm close |
 
 ## Band 28 — PH-S930…S939 (Ratio 95% gate admin_common slim)
 
@@ -467,7 +467,7 @@
 | **PH-S936** | RUST_RATIO_STRATEGY band 28 note | docs |
 | **PH-S937** | poolai-vision-sync --check | green |
 | **PH-S938** | Ratio hold advisory | `--min-ratio 0.95` meets or hold |
-| **PH-S939** | galaxy_horizon_s930_integration | ratio 95% band close |
+| **PH-S939** | galaxy_horizon_bands_02::galaxy_horizon_s930_integration | ratio 95% band close |
 
 ## Band 29 — PH-S940…S949 (Ratio 96% stretch e2e scope audit)
 
@@ -482,7 +482,7 @@
 | **PH-S946** | RUST_RATIO 96% spirit docs | docs |
 | **PH-S947** | poolai-vision-sync --check | green |
 | **PH-S948** | Ratio hold advisory | stretch note |
-| **PH-S949** | galaxy_horizon_s940_integration | ratio stretch close |
+| **PH-S949** | galaxy_horizon_bands_02::galaxy_horizon_s940_integration | ratio stretch close |
 
 ## Band 30 — PH-S950…S959 (FUNCTIONALITY_DIGEST full sync)
 
@@ -497,7 +497,7 @@
 | **PH-S956** | file_list.csv catalog sync | key paths |
 | **PH-S957** | poolai-vision-sync --check | green |
 | **PH-S958** | Ratio hold advisory | hold |
-| **PH-S959** | galaxy_horizon_s950_integration | DIGEST band close |
+| **PH-S959** | galaxy_horizon_bands_02::galaxy_horizon_s950_integration | DIGEST band close |
 
 ## Band 31 — PH-S960…S969 (DOCS_LEGACY audit close)
 
@@ -512,7 +512,7 @@
 | **PH-S966** | INDEX step 12 FM pointer | docs |
 | **PH-S967** | poolai-vision-sync --check | green |
 | **PH-S968** | Ratio hold advisory | hold |
-| **PH-S969** | galaxy_horizon_s960_integration | DOCS_LEGACY close |
+| **PH-S969** | galaxy_horizon_bands_02::galaxy_horizon_s960_integration | DOCS_LEGACY close |
 
 ## Band 32 — PH-S970…S979 (Galaxy concept implemented markers)
 
@@ -527,7 +527,7 @@
 | **PH-S976** | concept cross-links INDEX | docs |
 | **PH-S977** | poolai-vision-sync --check | green |
 | **PH-S978** | Ratio hold advisory | hold |
-| **PH-S979** | galaxy_horizon_s970_integration | concept markers close |
+| **PH-S979** | galaxy_horizon_bands_02::galaxy_horizon_s970_integration | concept markers close |
 
 ## Band 33 — PH-S980…S989 (STABLE + INDEX product-complete)
 
@@ -542,7 +542,7 @@
 | **PH-S986** | FM §5.15 draft product-complete | FM catalog |
 | **PH-S987** | poolai-vision-sync --check | green |
 | **PH-S988** | Ratio hold advisory | final hold |
-| **PH-S989** | galaxy_horizon_s980_integration | STABLE band close |
+| **PH-S989** | galaxy_horizon_bands_02::galaxy_horizon_s980_integration | STABLE band close |
 
 ## Band 34 — PH-S990…S999 (Integration test gap fill)
 
@@ -557,7 +557,7 @@
 | **PH-S996** | poolai-testing-policy gap note | docs |
 | **PH-S997** | poolai-vision-sync --check | green |
 | **PH-S998** | Ratio hold advisory | hold |
-| **PH-S999** | galaxy_horizon_s990_integration | integration gap close |
+| **PH-S999** | galaxy_horizon_bands_02::galaxy_horizon_s990_integration | integration gap close |
 
 ## Band 35 — PH-S1000…S1009 (Final multi-module horizon close)
 
@@ -572,7 +572,7 @@
 | **PH-S1006** | vision manifest final sprint_queue | poolai-vision-sync |
 | **PH-S1007** | poolai-vision-sync --check | green |
 | **PH-S1008** | Ratio hold advisory | final pre-S1010 |
-| **PH-S1009** | galaxy_horizon_s1000_integration | final code band close |
+| **PH-S1009** | galaxy_horizon_bands_01::galaxy_horizon_s1000_integration | final code band close |
 
 
 ## Band 36 — PH-S1010 (product-complete closure)

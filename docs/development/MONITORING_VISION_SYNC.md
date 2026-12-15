@@ -40,7 +40,7 @@ bash bin/run-poolai.sh quick --monitoring-vision-sync
 
 - ui-core: [`monitoring_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/monitoring_vision_sync_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `monitoring_vision_sync_integration.rs`, `galaxy_horizon_s1619_integration.rs`
+- tests: `monitoring_vision_sync_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1619_integration.rs`
 - stand-smoke export shape: `monitoring_vision_sync_band98_export_shape_ph_s1623`
 - prior: [`MONITORING_DOCS_CANON.md`](./MONITORING_DOCS_CANON.md) · [`MONITORING_LOC_AUDIT.md`](./MONITORING_LOC_AUDIT.md)
 - roadmap: [`PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md`](./PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md)

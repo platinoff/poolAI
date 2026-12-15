@@ -34,7 +34,7 @@ bash bin/run-poolai.sh quick --policy
 
 - ui-core: [`policy_depth.rs`](../../crates/poolai-ui-core/src/policy_depth.rs)
 - domain: [`security.rs`](../../src/enterprise/security.rs) — `POOLAI_POLICY_STORE`, `policy_store_mode()`, field stub
-- tests: `policy_depth_audit.rs`, `galaxy_horizon_s1449_integration.rs`
+- tests: `policy_depth_audit.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1449_integration.rs`
 - stand-smoke export shape: `policy_band81_export_shape_ph_s1453`
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)
 

@@ -42,7 +42,7 @@ bash bin/run-poolai.sh quick --tenant-ratio-advisory
 - ui-core: [`tenant_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/tenant_ratio_advisory_depth.rs)
 - domain: [`multi_tenancy.rs`](../../src/enterprise/multi_tenancy.rs) — `persist_tenant_to_sqlite`
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `tenant_ratio_advisory_integration.rs`, `tenant_sqlite_durable_integration.rs`, `galaxy_horizon_s1229_integration.rs`
+- tests: `tenant_ratio_advisory_integration.rs`, `tenant_sqlite_durable_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1229_integration.rs`
 - stand-smoke export shape: `tenant_ratio_advisory_band59_export_shape_ph_s1233`
 - prior: [`TENANT_VISION_SYNC.md`](./TENANT_VISION_SYNC.md) · [`TENANT_STORE.md`](./TENANT_STORE.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)

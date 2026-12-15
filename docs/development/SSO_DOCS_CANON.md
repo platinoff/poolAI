@@ -40,7 +40,7 @@ bash bin/run-poolai.sh quick --sso-docs-canon
 
 - ui-core: [`sso_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/sso_docs_canon_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `sso_docs_canon_integration.rs`, `galaxy_horizon_s1309_integration.rs`
+- tests: `sso_docs_canon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1309_integration.rs`
 - stand-smoke export shape: `sso_docs_canon_band67_export_shape_ph_s1313`
 - prior: [`SSO_LOC_AUDIT.md`](./SSO_LOC_AUDIT.md) · [`SSO_STAND_SMOKE.md`](./SSO_STAND_SMOKE.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)

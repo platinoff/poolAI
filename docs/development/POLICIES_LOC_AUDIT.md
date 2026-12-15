@@ -38,7 +38,7 @@ bash bin/run-poolai.sh quick --policy-loc-audit
 
 - ui-core: [`policy_loc_audit_depth.rs`](../../crates/poolai-ui-core/src/policy_loc_audit_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `policy_loc_audit_integration.rs`, `galaxy_horizon_s1499_integration.rs`
+- tests: `policy_loc_audit_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1499_integration.rs`
 - stand-smoke export shape: `policy_loc_audit_band86_export_shape_ph_s1503`
 - prior: [`POLICIES_STAND_SMOKE.md`](./POLICIES_STAND_SMOKE.md) · [`POLICIES_ADMIN_OPS.md`](./POLICIES_ADMIN_OPS.md)
 - mirror: [`AUDIT_LOC_AUDIT.md`](./AUDIT_LOC_AUDIT.md) (band 76)

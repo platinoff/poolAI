@@ -72,8 +72,8 @@ pub const RATIO96_STAND_SMOKE_CRITERIA: &[(&str, &str, &str)] = &[
     ),
     (
         "band_close",
-        "galaxy_horizon_s1689_integration",
-        "tests/galaxy_horizon_s1689_integration.rs",
+        "galaxy_horizon_bands_02::galaxy_horizon_s1689_integration",
+        "tests/galaxy_horizon_bands_02::galaxy_horizon_s1689_integration.rs",
     ),
 ];
 

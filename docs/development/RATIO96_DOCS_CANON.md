@@ -39,7 +39,7 @@ bash bin/run-poolai.sh quick --ratio96-docs-canon
 
 - ui-core: [`ratio96_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/ratio96_docs_canon_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `ratio96_docs_canon_integration.rs`, `galaxy_horizon_s1709_integration.rs`
+- tests: `ratio96_docs_canon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1709_integration.rs`
 - stand-smoke export shape: `ratio96_docs_canon_band107_export_shape_ph_s1713`
 - prior: [`RATIO96_LOC_AUDIT.md`](./RATIO96_LOC_AUDIT.md) · [`RATIO96_STAND_SMOKE.md`](./RATIO96_STAND_SMOKE.md) · [`RATIO96_DEPTH.md`](./RATIO96_DEPTH.md)
 - roadmap: [`PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md`](./PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md)

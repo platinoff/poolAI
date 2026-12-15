@@ -38,7 +38,7 @@ bash bin/run-poolai.sh quick --audit-api
 
 - ui-core: [`audit_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/audit_api_contracts_depth.rs)
 - handlers: [`audit.rs`](../../src/network/enterprise_api/audit.rs)
-- tests: `audit_api_contracts_integration.rs`, `galaxy_horizon_s1369_integration.rs`
+- tests: `audit_api_contracts_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1369_integration.rs`
 - store wire (band 72): [`AUDIT_STORE.md`](./AUDIT_STORE.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)
 

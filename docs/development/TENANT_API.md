@@ -41,7 +41,7 @@ bash bin/run-poolai.sh quick --tenant-api
 
 - ui-core: [`tenant_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/tenant_api_contracts_depth.rs)
 - handlers: [`tenants.rs`](../../src/network/enterprise_api/tenants.rs)
-- tests: `tenant_api_contracts_integration.rs`, `galaxy_horizon_s1169_integration.rs`
+- tests: `tenant_api_contracts_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1169_integration.rs`
 - store wire (band 52): [`TENANT_STORE.md`](./TENANT_STORE.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)
 

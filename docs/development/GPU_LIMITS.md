@@ -68,7 +68,7 @@ bash bin/run-poolai.sh quick --gpu-limits
   [`gpu_limits_store.rs`](../../crates/poolai-ui-core/src/gpu_limits_store.rs)
 - durable store: [`gpu_limits.json`](./gpu_limits.json)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `gpu_limits_integration.rs`, `galaxy_horizon_s1859_integration.rs`
+- tests: `gpu_limits_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1859_integration.rs`
 - stand-smoke export shape: `gpu_limits_band122_export_shape_ph_s1859`
 - roadmap: [`PH_S_MASTER_BACKLOG_1000.md`](./PH_S_MASTER_BACKLOG_1000.md) band 122 ·
   [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md) phase H
@@ -100,7 +100,7 @@ Pattern mirror: band 122 `gpu_limits_depth`. Slice markers covered by
 | Verify / quick | `VERIFY_GPU_LIMITS_API` / `--gpu-limits-api` | verify-dev-stand gate + run-poolai quick flag |
 | Stand smoke | `gpu_limits_api_band123_export_shape_ph_s1869` | unit export shape |
 | Loc-audit | `--gpu-limits-api` | `gpu_limits_api_*` fields in `rust_ratio.json` |
-| Band close | `tests/galaxy_horizon_s1869_integration.rs` | PH-S1878 · FM §5.104 |
+| Band close | `tests/galaxy_horizon_bands_02::galaxy_horizon_s1869_integration.rs` | PH-S1878 · FM §5.104 |
 
 **Boundary:** band 123 = HTTP API-contracts slice; band 124 (admin/ops glue)
 completes the phase-H band pipeline (PH-S1879…S1888).
@@ -136,7 +136,7 @@ bash bin/run-poolai.sh quick --gpu-limits-api
 
 - ui-core: [`gpu_limits_api_depth.rs`](../../crates/poolai-ui-core/src/gpu_limits_api_depth.rs)
 - HTTP route: [`system.rs`](../../src/network/api/system.rs)
-- tests: `gpu_limits_api_contracts_integration.rs`, `galaxy_horizon_s1869_integration.rs`
+- tests: `gpu_limits_api_contracts_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1869_integration.rs`
 - stand-smoke export shape: `gpu_limits_api_band123_export_shape_ph_s1869`
 - roadmap: [`PH_S_MASTER_BACKLOG_1000.md`](./PH_S_MASTER_BACKLOG_1000.md) band 123 ·
   [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md) phase H

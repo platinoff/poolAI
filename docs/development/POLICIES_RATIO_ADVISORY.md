@@ -39,7 +39,7 @@ bash bin/run-poolai.sh quick --policy-ratio-advisory
 
 - ui-core: [`policy_ratio_advisory_depth.rs`](../../crates/poolai-ui-core/src/policy_ratio_advisory_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `policy_ratio_advisory_integration.rs`, `galaxy_horizon_s1529_integration.rs`
+- tests: `policy_ratio_advisory_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1529_integration.rs`
 - stand-smoke export shape: `policy_ratio_advisory_band89_export_shape_ph_s1533`
 - prior: [`POLICIES_VISION_SYNC.md`](./POLICIES_VISION_SYNC.md) · [`POLICIES_DOCS_CANON.md`](./POLICIES_DOCS_CANON.md)
 - roadmap: [`PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md`](./PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md)

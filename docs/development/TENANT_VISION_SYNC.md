@@ -40,7 +40,7 @@ bash bin/run-poolai.sh quick --tenant-vision-sync
 
 - ui-core: [`tenant_vision_sync_depth.rs`](../../crates/poolai-ui-core/src/tenant_vision_sync_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `tenant_vision_sync_integration.rs`, `galaxy_horizon_s1219_integration.rs`
+- tests: `tenant_vision_sync_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1219_integration.rs`
 - stand-smoke export shape: `tenant_vision_sync_band58_export_shape_ph_s1223`
 - prior: [`TENANT_DOCS_CANON.md`](./TENANT_DOCS_CANON.md) · [`TENANT_LOC_AUDIT.md`](./TENANT_LOC_AUDIT.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)

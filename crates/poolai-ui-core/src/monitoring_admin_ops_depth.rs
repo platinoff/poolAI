@@ -63,8 +63,8 @@ pub const MONITORING_ADMIN_OPS_CRITERIA: &[(&str, &str, &str)] = &[
     ("ratio_hold", "min-ratio", "docs/development/RUN_LOCAL.md"),
     (
         "band_close",
-        "galaxy_horizon_s1579_integration",
-        "tests/galaxy_horizon_s1579_integration.rs",
+        "galaxy_horizon_bands_02::galaxy_horizon_s1579_integration",
+        "tests/galaxy_horizon_bands_02::galaxy_horizon_s1579_integration.rs",
     ),
 ];
 

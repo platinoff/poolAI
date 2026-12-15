@@ -39,7 +39,7 @@ bash bin/run-poolai.sh quick --policy-docs-canon
 
 - ui-core: [`policy_docs_canon_depth.rs`](../../crates/poolai-ui-core/src/policy_docs_canon_depth.rs)
 - loc-audit: [`poolai_loc_audit.rs`](../../src/bin/poolai_loc_audit.rs)
-- tests: `policy_docs_canon_integration.rs`, `galaxy_horizon_s1509_integration.rs`
+- tests: `policy_docs_canon_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1509_integration.rs`
 - stand-smoke export shape: `policy_docs_canon_band87_export_shape_ph_s1513`
 - prior: [`POLICIES_LOC_AUDIT.md`](./POLICIES_LOC_AUDIT.md) · [`POLICIES_STAND_SMOKE.md`](./POLICIES_STAND_SMOKE.md)
 - roadmap: [`PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md`](./PH_S_PROJECT_COMPLETION_ROADMAP_2026-07-22.md)

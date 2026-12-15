@@ -76,8 +76,8 @@ pub const RATIO96_DOCS_CANON_CRITERIA: &[(&str, &str, &str)] = &[
     ),
     (
         "band_close",
-        "galaxy_horizon_s1709_integration",
-        "tests/galaxy_horizon_s1709_integration.rs",
+        "galaxy_horizon_bands_02::galaxy_horizon_s1709_integration",
+        "tests/galaxy_horizon_bands_02::galaxy_horizon_s1709_integration.rs",
     ),
 ];
 

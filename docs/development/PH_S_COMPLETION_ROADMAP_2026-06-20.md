@@ -38,7 +38,7 @@
 | **PH-S726** | INDEX/HANDOFF/NEXT/STABLE/GALAXY sync | active band pointers |
 | **PH-S727** | `poolai-vision-sync --check` | drift gate green |
 | **PH-S728** | Ratio hold advisory | `--min-ratio 0.95 --advisory` |
-| **PH-S729** | `galaxy_horizon_s720_integration` | §4 routing band close + docs |
+| **PH-S729** | `galaxy_horizon_bands_02::galaxy_horizon_s720_integration` | §4 routing band close + docs |
 
 ---
 
@@ -125,7 +125,7 @@
 | **PH-S786** | docs canon | concept §1.2 implemented |
 | **PH-S787** | vision-sync | green |
 | **PH-S788** | ratio advisory | hold |
-| **PH-S789** | `galaxy_horizon_s780_integration` | fee band close |
+| **PH-S789** | `galaxy_horizon_bands_02::galaxy_horizon_s780_integration` | fee band close |
 
 ---
 
@@ -159,7 +159,7 @@
 | **PH-S806** | docs canon | HANDOFF/NEXT/STABLE |
 | **PH-S807** | vision-sync | green |
 | **PH-S808** | ratio advisory | hold |
-| **PH-S809** | `galaxy_horizon_s800_integration` | wasm monitoring band close |
+| **PH-S809** | `galaxy_horizon_bands_02::galaxy_horizon_s800_integration` | wasm monitoring band close |
 
 ---
 
@@ -176,7 +176,7 @@
 | **PH-S816** | docs canon | HANDOFF/NEXT/STABLE |
 | **PH-S817** | vision-sync | green |
 | **PH-S818** | ratio advisory | hold |
-| **PH-S819** | `galaxy_horizon_s810_integration` | security/topology wasm band close |
+| **PH-S819** | `galaxy_horizon_bands_02::galaxy_horizon_s810_integration` | security/topology wasm band close |
 
 ---
 
@@ -193,7 +193,7 @@
 | **PH-S826** | docs canon | HANDOFF/NEXT/STABLE |
 | **PH-S827** | vision-sync | green |
 | **PH-S828** | ratio advisory | hold |
-| **PH-S829** | `galaxy_horizon_s820_integration` | vm/workers wasm band close |
+| **PH-S829** | `galaxy_horizon_bands_02::galaxy_horizon_s820_integration` | vm/workers wasm band close |
 
 ---
 
@@ -221,7 +221,7 @@
 | 32 | S970–S979 | Galaxy concept ✅ markers (all § implemented) |
 | 33 | S980–S989 | STABLE_STATE + INDEX product-complete |
 | 34 | S990–S999 | Integration test gap fill (top 10 FM gaps) |
-| 35 | S1000–S1009 | Final multi-module `galaxy_horizon_s1000_integration` |
+| 35 | S1000–S1009 | Final multi-module `galaxy_horizon_bands_01::galaxy_horizon_s1000_integration` |
 
 ---
 

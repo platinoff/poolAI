@@ -71,8 +71,8 @@ pub const GPU_LIMITS_ADMIN_OPS_CRITERIA: &[(&str, &str, &str)] = &[
     ),
     (
         "band_close",
-        "galaxy_horizon_s1879_integration",
-        "tests/galaxy_horizon_s1879_integration.rs",
+        "galaxy_horizon_bands_02::galaxy_horizon_s1879_integration",
+        "tests/galaxy_horizon_bands_02::galaxy_horizon_s1879_integration.rs",
     ),
 ];
 

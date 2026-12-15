@@ -370,11 +370,6 @@ path = "tests/grid_payout_batch_integration.rs"
 required-features = ["test-utils"]
 
 [[test]]
-name = "galaxy_horizon_s464_integration"
-path = "tests/galaxy_horizon_s464_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
 name = "galaxy_horizon_s474_integration"
 path = "tests/galaxy_horizon_s474_integration.rs"
 required-features = ["test-utils", "prometheus"]
@@ -382,16 +377,6 @@ required-features = ["test-utils", "prometheus"]
 [[test]]
 name = "galaxy_horizon_s484_integration"
 path = "tests/galaxy_horizon_s484_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s494_integration"
-path = "tests/galaxy_horizon_s494_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s504_integration"
-path = "tests/galaxy_horizon_s504_integration.rs"
 required-features = ["test-utils", "prometheus"]
 
 [[test]]
@@ -440,11 +425,6 @@ path = "tests/network_profile_hydrate_integration.rs"
 required-features = ["test-utils"]
 
 [[test]]
-name = "galaxy_horizon_s524_integration"
-path = "tests/galaxy_horizon_s524_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
 name = "galaxy_horizon_s534_integration"
 path = "tests/galaxy_horizon_s534_integration.rs"
 required-features = ["test-utils", "prometheus"]
@@ -472,16 +452,6 @@ required-features = ["test-utils", "prometheus"]
 [[test]]
 name = "galaxy_horizon_s620_integration"
 path = "tests/galaxy_horizon_s620_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s710_integration"
-path = "tests/galaxy_horizon_s710_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s720_integration"
-path = "tests/galaxy_horizon_s720_integration.rs"
 required-features = ["test-utils", "prometheus"]
 
 [[test]]
@@ -515,43 +485,8 @@ path = "tests/galaxy_horizon_s770_integration.rs"
 required-features = ["test-utils", "prometheus"]
 
 [[test]]
-name = "galaxy_horizon_s780_integration"
-path = "tests/galaxy_horizon_s780_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
 name = "galaxy_horizon_s790_integration"
 path = "tests/galaxy_horizon_s790_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s800_integration"
-path = "tests/galaxy_horizon_s800_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s810_integration"
-path = "tests/galaxy_horizon_s810_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s820_integration"
-path = "tests/galaxy_horizon_s820_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s830_integration"
-path = "tests/galaxy_horizon_s830_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s840_integration"
-path = "tests/galaxy_horizon_s840_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s850_integration"
-path = "tests/galaxy_horizon_s850_integration.rs"
 required-features = ["test-utils", "prometheus"]
 
 [[test]]
@@ -590,11 +525,6 @@ path = "tests/galaxy_horizon_s870_integration.rs"
 required-features = ["test-utils"]
 
 [[test]]
-name = "galaxy_horizon_s860_integration"
-path = "tests/galaxy_horizon_s860_integration.rs"
-required-features = ["test-utils"]
-
-[[test]]
 name = "galaxy_horizon_s760_integration"
 path = "tests/galaxy_horizon_s760_integration.rs"
 required-features = ["test-utils", "prometheus"]
@@ -612,26 +542,6 @@ required-features = ["test-utils"]
 [[test]]
 name = "network_profile_heartbeat_merge_integration"
 path = "tests/network_profile_heartbeat_merge_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s700_integration"
-path = "tests/galaxy_horizon_s700_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s690_integration"
-path = "tests/galaxy_horizon_s690_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s680_integration"
-path = "tests/galaxy_horizon_s680_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s670_integration"
-path = "tests/galaxy_horizon_s670_integration.rs"
 required-features = ["test-utils", "prometheus"]
 
 [[test]]
@@ -655,16 +565,6 @@ path = "tests/galaxy_horizon_s580_integration.rs"
 required-features = ["test-utils", "prometheus"]
 
 [[test]]
-name = "galaxy_horizon_s1089_integration"
-path = "tests/galaxy_horizon_s1089_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s1099_integration"
-path = "tests/galaxy_horizon_s1099_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
 name = "rust_migration_advisory_audit"
 path = "tests/rust_migration_advisory_audit.rs"
 required-features = ["test-utils"]
@@ -673,11 +573,6 @@ required-features = ["test-utils"]
 name = "stable_state_touchup_audit"
 path = "tests/stable_state_touchup_audit.rs"
 required-features = ["test-utils"]
-
-[[test]]
-name = "galaxy_horizon_s1109_integration"
-path = "tests/galaxy_horizon_s1109_integration.rs"
-required-features = ["test-utils", "prometheus"]
 
 [[test]]
 name = "galaxy_prefetch_peer_http_integration"
@@ -830,11 +725,6 @@ path = "tests/galaxy_horizon_s910_integration.rs"
 required-features = ["test-utils", "prometheus"]
 
 [[test]]
-name = "galaxy_horizon_s900_integration"
-path = "tests/galaxy_horizon_s900_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
 name = "galaxy_horizon_s558_integration"
 path = "tests/galaxy_horizon_s558_integration.rs"
 required-features = ["test-utils", "prometheus"]
@@ -842,11 +732,6 @@ required-features = ["test-utils", "prometheus"]
 [[test]]
 name = "galaxy_horizon_s545_integration"
 path = "tests/galaxy_horizon_s545_integration.rs"
-required-features = ["test-utils", "prometheus"]
-
-[[test]]
-name = "galaxy_horizon_s514_integration"
-path = "tests/galaxy_horizon_s514_integration.rs"
 required-features = ["test-utils", "prometheus"]
 
 [[test]]

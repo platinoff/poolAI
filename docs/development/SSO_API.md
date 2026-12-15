@@ -45,7 +45,7 @@ bash bin/run-poolai.sh quick --sso-api
 
 - ui-core: [`sso_api_contracts_depth.rs`](../../crates/poolai-ui-core/src/sso_api_contracts_depth.rs)
 - handlers: [`security.rs`](../../src/network/enterprise_api/security.rs)
-- tests: `sso_api_contracts_integration.rs`, `galaxy_horizon_s1269_integration.rs`
+- tests: `sso_api_contracts_integration.rs`, `galaxy_horizon_bands_02::galaxy_horizon_s1269_integration.rs`
 - store wire (band 62): [`SSO_STORE.md`](./SSO_STORE.md)
 - roadmap: [`PH_S_ENTERPRISE_ROADMAP_2026-07-19.md`](./PH_S_ENTERPRISE_ROADMAP_2026-07-19.md)
 
