@@ -771,6 +771,8 @@ raft = ["async-raft", "anyhow"]
 enterprise = []
 # Topcoat UI pilot (TC-2/TC-3): loopback-only measurement harness, not wired into the app
 topcoat-pilot = ["dep:topcoat"]
+# Topcoat UI shell (TC-9a): serve /ui pages from Topcoat, axum stays for /api and the rest
+topcoat-ui = ["dep:topcoat"]
 # Stage 4.4 AI/ML (v0.3.0+) — Model Optimization, AutoML, Federated Learning
 # Use: cargo build --features ml (also enable enterprise for /api/enterprise/ai-ml)
 ml = []

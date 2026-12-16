@@ -94,6 +94,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         .page(status)
         .page(health)
         .page(metrics)
+        .page(probe)
         .route(TowerRoute::any("/api/{*rest}", api))
         .route(TowerRoute::any("/legacy/{*rest}", legacy))
         .layer(StripPrefixLayer::new("/legacy"))
@@ -175,4 +176,10 @@ async fn metrics(cx: &Cx) -> topcoat::Result<impl View + '_> {
             </body>
         </html>
     })
+}
+
+#[page("/legacy/probe")]
+async fn probe(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! { <p>"topcoat-probe-wins"</p> })
 }

@@ -5466,6 +5466,7 @@
 ./src/ui/i18n_core.js
 ./src/ui/mod.rs
 ./src/ui/themes.rs
+./src/ui/topcoat_ui.rs
 ./src/ui/topology_graph.js
 ./src/ui/wasm/poolai_ui_wasm.js
 ./src/ui/wasm/poolai_ui_wasm_bg.wasm

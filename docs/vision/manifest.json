@@ -11853,9 +11853,16 @@
       "label": "topcoat_pilot.rs",
       "layer": "L3",
       "path": "src/bin/topcoat_pilot.rs"
+    },
+    {
+      "auto_synced": true,
+      "id": "src_ui_topcoat_ui_rs",
+      "label": "topcoat_ui.rs",
+      "layer": "L3",
+      "path": "src/ui/topcoat_ui.rs"
     }
   ],
-  "revision": 511,
+  "revision": 512,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",

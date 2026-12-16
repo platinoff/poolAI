@@ -39,6 +39,9 @@ pub use admin::create_admin_routes;
 
 mod wasm_static;
 
+#[cfg(feature = "topcoat-ui")]
+pub mod topcoat_ui;
+
 use crate::core::error::AppError;
 use crate::core::state::ApiContext;
 use axum::{response::Html, routing::get, Router};

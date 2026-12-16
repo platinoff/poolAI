@@ -167,6 +167,7 @@ FM-xxx (з таблиці нижче)
 | **MODULE-P62-DISC** | P6.2 / tests | Discovery tests, module 3 (2026-11-30): additive canonical negative contracts `P62-DISC-01…02` (register-remote / heartbeat-remote reject blank `peer_id` before state access); existing `discovery_*` suites kept 1:1 | **Implemented (additive) / CI-authoritative** | `tests/p62_discovery_negative_contracts.rs`; plan §1.3; full `cargo test-ci` on CI only |
 | **MODULE-P62-UIADMIN** | P6.2 / tests | UI-admin tests, module 4 (2026-11-30): FM-013/014/015 wire contracts `P62-UIADM-01…02` — `GET /users` shape + never-leak (no `password`/`secret`/`token` keys in any response) and `GET /topology/nodes` stable node-resource fields; additive slice, `admin_ui_api_contracts.rs` / `sso_*` / `tenant_*` / `ui_components_integration.rs` kept 1:1 | **Implemented (additive) / CI green** | `tests/p62_ui_admin_wire_contracts.rs`; plan §1.4; GitHub Actions run **1722** `success` (14 ✅ / 0 ❌ / 2 path-filter skips: Pa11y WCAG + Playwright E2E; Test Suite ubuntu+windows green), completed 2026-11-30T23:30:14Z |
 | **MODULE-P62-COLLAPSE** | P6.2 / tests | galaxy_horizon ceremony collapse (2026-12-15): 103 assert-preserving merges — each former `galaxy_horizon_s*_integration.rs` is now a verbatim `mod` inside `tests/galaxy_horizon_bands_01.rs` (10) or `tests/galaxy_horizon_bands_02.rs` (93); all FM-S asserts unchanged by construction; 24 env-mutating suites kept separate (process-global env). Local green: bands_01 10/10 (default features), bands_02 93/93 (`--features ml,enterprise,cloud,test-utils,job-store-sqlite,prometheus -- --test-threads=1`) | **Implemented / local green (CI pending)** | merged files; 103 test targets deleted; `file_list.csv` + vision regenerated |
+| **MODULE-TOPCOAT-UI** | UI / pilot | Topcoat UI shell, TC-9a (2026-12-15): optional feature `topcoat-ui` (default off) wraps the existing axum app — Topcoat serves `/ui/status`, `/ui/health`, `/ui/metrics` as `view!` pages and forwards everything else via `TowerRoute` (a specific route wins over the catch-all, proven in the pilot bin). Plain-HTTP serve path only; TLS stays `axum_server`. No Tailwind, no npm, no second listener | **Implemented (feature-gated)** | `src/ui/topcoat_ui.rs`; `cargo check -p poolai --lib -j1` green default + `--features topcoat-ui`; plan `GSV/docs/superpowers/plans/2026-12-15-topcoat-default-ui-switch.md` |
 
 ### 5.1 Пріоритезовані наступні кроки (зведення FM-* і Architect-плану)
 Vision rev 488.
@@ -295,7 +296,7 @@ Vision rev 490.
 
 **VDT:** §5.12 = **журнал PH-S*** (≤10 відкритих). Якщо **< 10** — **`абракадабра`** / project scan **всього проєкту**: concept → FM **§5.1** → roadmaps → architect → DOCS_LEGACY → code → §5.13 fallback. Канон: [`.cursor/rules/poolai-session-iteration.mdc`](../../.cursor/rules/poolai-session-iteration.mdc) § «Project scan». **Rust-first:** API → `tests/`; Playwright лише browser scope.
 
-**Відкритих у §5.12:** **0** (band 127 ✅ · §5.108 PH-S1909…S1918 — GSV VDT kit). **Master horizon:** PH-S1919…S1928 (band 128). Vision rev **511**.
+**Відкритих у §5.12:** **0** (band 127 ✅ · §5.108 PH-S1909…S1918 — GSV VDT kit). **Master horizon:** PH-S1919…S1928 (band 128). Vision rev **512**.
 
 **Историчний research backlog (PH-S65+):**
 
