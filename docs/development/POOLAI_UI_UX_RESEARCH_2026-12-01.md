@@ -47,6 +47,7 @@ discoverability/onboarding gap rather than a missing-Route problem for the core 
 | **UIX-4.2** ✅ | `renderKv` empty-state next-step hint; no fake write wording on read-only pages where safe | poolai | fmt/clippy/check + focused test; no `:8091`; no `enterprise` | no |
 | **UIX-4.3** ✅ | `/ui/help` first-run 3 steps (status → workers → libs) with the API endpoint each step uses | poolai | fmt/check + focused test `help_page_renders_onboarding`; no `:8091`; no `enterprise` | no |
 | **UIX-4.4** ✅ | Graceful wasm-unavailable message on every page (inline banner instead of a silent console warning) | poolai | fmt/check + focused test `wasm_static::wasm_failure_shows_a_graceful_message`; no new JS framework | no |
+| **UIX-4.5** ✅ | No dead affordances contract: every `/ui/*` link on the help page must resolve (non-404) | poolai | focused test `help_page_links_have_no_dead_affordances` | no |
 | **UIX-5** ✅ | `/ui/status`, `/ui/health`, `/ui/metrics` rendered **raw JSON in `<pre>`** ("chunks of code"); added `renderKv` key/value table renderer | poolai | fmt/clippy/focused tests; live `/ui/status` shows a table | no |
 
 ### Reformatting principles (for UIX-4 and follow-ups)

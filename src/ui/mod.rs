@@ -6114,6 +6114,30 @@ mod uix5_kv_help_tests {
         assert!(html.contains("/api/v1/workers"));
         assert!(html.contains("/api/v1/libraries"));
     }
+
+    #[tokio::test]
+    async fn help_page_links_have_no_dead_affordances() {
+        let app = create_ui_routes().with_state(ApiContext::default());
+        let (status, html) = get(app.clone(), "/help").await;
+        assert_eq!(status, StatusCode::OK);
+        let mut links = Vec::new();
+        let mut rest = html.as_str();
+        while let Some(pos) = rest.find("href=\"/ui/") {
+            let after = &rest[pos + "href=\"".len()..];
+            let end = after.find('"').expect("closed href");
+            links.push(after[..end].to_string());
+            rest = &after[end..];
+        }
+        assert!(
+            links.len() >= 10,
+            "expected the help index links, got {links:?}"
+        );
+        for link in links {
+            let path = link.strip_prefix("/ui").unwrap_or(&link).to_string();
+            let (st, _) = get(app.clone(), &path).await;
+            assert_ne!(st, StatusCode::NOT_FOUND, "dead help link {link}");
+        }
+    }
 }
 
 #[cfg(all(test, not(feature = "enterprise")))]
