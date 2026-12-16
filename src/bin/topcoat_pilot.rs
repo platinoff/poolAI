@@ -1,6 +1,6 @@
-//! TC-2/TC-3 pilot (feature `topcoat-pilot`): the read-only help page served
-//! twice on loopback - by the existing axum UI router and by Topcoat - so the
-//! two can be measured side by side. Nothing here is wired into the app and
+//! TC-2/TC-3/TC-7 pilot (feature `topcoat-pilot`): Topcoat serves the help page
+//! and mounts the existing axum UI router via `TowerRoute` on one loopback
+//! listener (Topcoat outer, axum inner). Nothing here is wired into the app and
 //! the hub ports (`:9999` / `:8091`) are never touched.
 //!
 //! Run: `cargo run -j1 --features topcoat-pilot --bin topcoat-pilot`
@@ -10,30 +10,27 @@ use poolai::ui::create_ui_routes;
 use std::future::Future;
 use topcoat::{
     context::Cx,
-    router::{module_router, page},
+    router::{module_router, page, tower::TowerRoute, StripPrefixLayer},
     view::{view, View},
 };
 
-const AXUM_ADDR: &str = "127.0.0.1:38181";
 const TOPCOAT_PORT: &str = "38180";
 
 #[tokio::main]
 async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
-    // Comparator: the real /ui/help page from the existing axum UI router.
-    let ui = create_ui_routes().with_state(ApiContext::default());
-    let listener = tokio::net::TcpListener::bind(AXUM_ADDR).await?;
-    tokio::spawn(async move {
-        if let Err(e) = axum::serve(listener, ui).await {
-            eprintln!("axum comparator stopped: {e}");
-        }
-    });
+    // TC-7: the existing axum UI app is mounted INSIDE the Topcoat router
+    // (Topcoat outer, axum inner) on one loopback listener.
+    let legacy = create_ui_routes().with_state(ApiContext::default());
+    let router = module_router!()
+        .route(TowerRoute::any("/legacy/{*rest}", legacy))
+        .layer(StripPrefixLayer::new("/legacy"))
+        .build();
 
-    // Pilot: the same content rendered by Topcoat, loopback only.
     std::env::set_var("HOST", "127.0.0.1");
     std::env::set_var("PORT", TOPCOAT_PORT);
-    println!("axum comparator: http://{AXUM_ADDR}/help");
     println!("topcoat pilot:    http://127.0.0.1:{TOPCOAT_PORT}/");
-    topcoat::start(module_router!().build()).await?;
+    println!("axum UI mounted:  http://127.0.0.1:{TOPCOAT_PORT}/legacy/help");
+    topcoat::start(router).await?;
     Ok(())
 }
 

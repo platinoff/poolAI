@@ -51,7 +51,7 @@ tower-http = { version = "0.6", features = ["cors", "trace"] }
 
 # TC-2/TC-3 pilot only (feature `topcoat-pilot`): server-rendered Rust UI without a wasm bundle.
 # Pinned exactly: Topcoat is 0.x experimental (breaking changes expected).
-topcoat = { version = "=0.12.1", optional = true }
+topcoat = { version = "=0.12.1", optional = true, features = ["tower"] }
 
 # WebSocket and streaming support
 futures-util = "0.3"
