@@ -133,7 +133,7 @@
 <a href=#133 id=133 data-nosnippet>133</a>            <span class="macro">info!</span>(<span class="string">"HTTPS is disabled in configuration, starting HTTP server"</span>);
 <a href=#134 id=134 data-nosnippet>134</a>            <span class="kw">let </span>listener = tokio::net::TcpListener::bind(addr).<span class="kw">await</span>.unwrap();
 <a href=#135 id=135 data-nosnippet>135</a>            <span class="macro">info!</span>(<span class="string">"Server listening on {}"</span>, addr);
-<a href=#136 id=136 data-nosnippet>136</a>            axum::serve(listener, app).<span class="kw">await</span>.unwrap();
+<a href=#136 id=136 data-nosnippet>136</a>            serve_app(listener, app).<span class="kw">await</span>;
 <a href=#137 id=137 data-nosnippet>137</a>            <span class="kw">return</span>;
 <a href=#138 id=138 data-nosnippet>138</a>        }
 <a href=#139 id=139 data-nosnippet>139</a>
@@ -142,7 +142,7 @@
 <a href=#142 id=142 data-nosnippet>142</a>            <span class="prelude-val">Err</span>(e) =&gt; {
 <a href=#143 id=143 data-nosnippet>143</a>                <span class="macro">warn!</span>(<span class="string">"Invalid TLS policy: {}. Falling back to HTTP."</span>, e);
 <a href=#144 id=144 data-nosnippet>144</a>                <span class="kw">let </span>listener = tokio::net::TcpListener::bind(addr).<span class="kw">await</span>.unwrap();
-<a href=#145 id=145 data-nosnippet>145</a>                axum::serve(listener, app).<span class="kw">await</span>.unwrap();
+<a href=#145 id=145 data-nosnippet>145</a>                serve_app(listener, app).<span class="kw">await</span>;
 <a href=#146 id=146 data-nosnippet>146</a>                <span class="kw">return</span>;
 <a href=#147 id=147 data-nosnippet>147</a>            }
 <a href=#148 id=148 data-nosnippet>148</a>        };
@@ -178,7 +178,7 @@
 <a href=#178 id=178 data-nosnippet>178</a>                <span class="macro">info!</span>(<span class="string">"Starting HTTP server on {}"</span>, addr);
 <a href=#179 id=179 data-nosnippet>179</a>                <span class="kw">let </span>listener = tokio::net::TcpListener::bind(addr).<span class="kw">await</span>.unwrap();
 <a href=#180 id=180 data-nosnippet>180</a>                <span class="macro">info!</span>(<span class="string">"Server listening on {}"</span>, addr);
-<a href=#181 id=181 data-nosnippet>181</a>                axum::serve(listener, app).<span class="kw">await</span>.unwrap();
+<a href=#181 id=181 data-nosnippet>181</a>                serve_app(listener, app).<span class="kw">await</span>;
 <a href=#182 id=182 data-nosnippet>182</a>            }
 <a href=#183 id=183 data-nosnippet>183</a>        }
 <a href=#184 id=184 data-nosnippet>184</a>    }
@@ -189,7 +189,21 @@
 <a href=#189 id=189 data-nosnippet>189</a>        </span><span class="macro">info!</span>(<span class="string">"Starting HTTP server on {}"</span>, addr);
 <a href=#190 id=190 data-nosnippet>190</a>        <span class="kw">let </span>listener = tokio::net::TcpListener::bind(addr).<span class="kw">await</span>.unwrap();
 <a href=#191 id=191 data-nosnippet>191</a>        <span class="macro">info!</span>(<span class="string">"Server listening on {}"</span>, addr);
-<a href=#192 id=192 data-nosnippet>192</a>        axum::serve(listener, app).<span class="kw">await</span>.unwrap();
+<a href=#192 id=192 data-nosnippet>192</a>        serve_app(listener, app).<span class="kw">await</span>;
 <a href=#193 id=193 data-nosnippet>193</a>    }
 <a href=#194 id=194 data-nosnippet>194</a>}
+<a href=#195 id=195 data-nosnippet>195</a>
+<a href=#196 id=196 data-nosnippet>196</a><span class="doccomment">/// TC-9a: serve the app with Topcoat as the outer router when the
+<a href=#197 id=197 data-nosnippet>197</a>/// `topcoat-ui` feature is on; the default path stays plain axum.
+<a href=#198 id=198 data-nosnippet>198</a></span><span class="attr">#[cfg(feature = <span class="string">"topcoat-ui"</span>)]
+<a href=#199 id=199 data-nosnippet>199</a></span><span class="kw">async fn </span>serve_app(listener: tokio::net::TcpListener, app: axum::Router) {
+<a href=#200 id=200 data-nosnippet>200</a>    <span class="kw">let </span>router = <span class="kw">crate</span>::ui::topcoat_ui::topcoat_router(app);
+<a href=#201 id=201 data-nosnippet>201</a>    topcoat::serve(listener, router).<span class="kw">await</span>.unwrap();
+<a href=#202 id=202 data-nosnippet>202</a>}
+<a href=#203 id=203 data-nosnippet>203</a>
+<a href=#204 id=204 data-nosnippet>204</a><span class="doccomment">/// TC-9a: default path - plain axum, unchanged.
+<a href=#205 id=205 data-nosnippet>205</a></span><span class="attr">#[cfg(not(feature = <span class="string">"topcoat-ui"</span>))]
+<a href=#206 id=206 data-nosnippet>206</a></span><span class="kw">async fn </span>serve_app(listener: tokio::net::TcpListener, app: axum::Router) {
+<a href=#207 id=207 data-nosnippet>207</a>    axum::serve(listener, app).<span class="kw">await</span>.unwrap();
+<a href=#208 id=208 data-nosnippet>208</a>}
 </code></pre></div></section></main></body></html>
