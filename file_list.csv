@@ -5183,6 +5183,7 @@
 ./src/bin/poolai_vision_sync.rs
 ./src/bin/poolai-telegram-bot.rs
 ./src/bin/poolai-worker.rs
+./src/bin/topcoat_pilot.rs
 ./src/cloud/autoscaling.rs
 ./src/cloud/kubernetes.rs
 ./src/cloud/loadbalancing.rs

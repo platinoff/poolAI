@@ -49,6 +49,10 @@ axum = { version = "0.8", features = ["ws"] }  # WebSocket support
 tower = "0.5"
 tower-http = { version = "0.6", features = ["cors", "trace"] }
 
+# TC-2/TC-3 pilot only (feature `topcoat-pilot`): server-rendered Rust UI without a wasm bundle.
+# Pinned exactly: Topcoat is 0.x experimental (breaking changes expected).
+topcoat = { version = "=0.12.1", optional = true }
+
 # WebSocket and streaming support
 futures-util = "0.3"
 tokio-stream = "0.1"
@@ -216,6 +220,11 @@ path = "src/bin/poolai_loc_audit.rs"
 [[bin]]
 name = "poolai-openapi-gap-audit"
 path = "src/bin/poolai_openapi_gap_audit.rs"
+
+[[bin]]
+name = "topcoat-pilot"
+path = "src/bin/topcoat_pilot.rs"
+required-features = ["topcoat-pilot"]
 
 [[bin]]
 name = "poolai-vision-sync"
@@ -760,6 +769,8 @@ raft = ["async-raft", "anyhow"]
 # Enterprise features (optional)
 # Use: cargo build --features enterprise
 enterprise = []
+# Topcoat UI pilot (TC-2/TC-3): loopback-only measurement harness, not wired into the app
+topcoat-pilot = ["dep:topcoat"]
 # Stage 4.4 AI/ML (v0.3.0+) — Model Optimization, AutoML, Federated Learning
 # Use: cargo build --features ml (also enable enterprise for /api/enterprise/ai-ml)
 ml = []

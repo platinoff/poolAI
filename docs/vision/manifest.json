@@ -11846,9 +11846,16 @@
       "label": "galaxy_horizon_bands_02.rs",
       "layer": "L3",
       "path": "tests/galaxy_horizon_bands_02.rs"
+    },
+    {
+      "auto_synced": true,
+      "id": "src_bin_topcoat_pilot_rs",
+      "label": "topcoat_pilot.rs",
+      "layer": "L3",
+      "path": "src/bin/topcoat_pilot.rs"
     }
   ],
-  "revision": 510,
+  "revision": 511,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",
