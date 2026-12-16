@@ -6114,29 +6114,53 @@
 <a href=#6114 id=6114 data-nosnippet>6114</a>        <span class="macro">assert!</span>(html.contains(<span class="string">"/api/v1/workers"</span>));
 <a href=#6115 id=6115 data-nosnippet>6115</a>        <span class="macro">assert!</span>(html.contains(<span class="string">"/api/v1/libraries"</span>));
 <a href=#6116 id=6116 data-nosnippet>6116</a>    }
-<a href=#6117 id=6117 data-nosnippet>6117</a>}
-<a href=#6118 id=6118 data-nosnippet>6118</a>
-<a href=#6119 id=6119 data-nosnippet>6119</a><span class="attr">#[cfg(all(test, not(feature = <span class="string">"enterprise"</span>)))]
-<a href=#6120 id=6120 data-nosnippet>6120</a></span><span class="kw">mod </span>admin_users_fallback_tests {
-<a href=#6121 id=6121 data-nosnippet>6121</a>    <span class="kw">use </span><span class="kw">super</span>::create_ui_routes;
-<a href=#6122 id=6122 data-nosnippet>6122</a>    <span class="kw">use </span><span class="kw">crate</span>::core::state::ApiContext;
-<a href=#6123 id=6123 data-nosnippet>6123</a>    <span class="kw">use </span>axum::body::Body;
-<a href=#6124 id=6124 data-nosnippet>6124</a>    <span class="kw">use </span>axum::http::{Request, StatusCode};
-<a href=#6125 id=6125 data-nosnippet>6125</a>    <span class="kw">use </span>tower::ServiceExt;
-<a href=#6126 id=6126 data-nosnippet>6126</a>
-<a href=#6127 id=6127 data-nosnippet>6127</a>    <span class="attr">#[tokio::test]
-<a href=#6128 id=6128 data-nosnippet>6128</a>    </span><span class="kw">async fn </span>admin_users_link_has_a_non_404_fallback() {
-<a href=#6129 id=6129 data-nosnippet>6129</a>        <span class="kw">let </span>app = create_ui_routes().with_state(ApiContext::default());
-<a href=#6130 id=6130 data-nosnippet>6130</a>        <span class="kw">let </span>res = app
-<a href=#6131 id=6131 data-nosnippet>6131</a>            .oneshot(
-<a href=#6132 id=6132 data-nosnippet>6132</a>                Request::builder()
-<a href=#6133 id=6133 data-nosnippet>6133</a>                    .uri(<span class="string">"/admin/users"</span>)
-<a href=#6134 id=6134 data-nosnippet>6134</a>                    .body(Body::empty())
-<a href=#6135 id=6135 data-nosnippet>6135</a>                    .unwrap(),
-<a href=#6136 id=6136 data-nosnippet>6136</a>            )
-<a href=#6137 id=6137 data-nosnippet>6137</a>            .<span class="kw">await
-<a href=#6138 id=6138 data-nosnippet>6138</a>            </span>.unwrap();
-<a href=#6139 id=6139 data-nosnippet>6139</a>        <span class="macro">assert_eq!</span>(res.status(), StatusCode::OK);
+<a href=#6117 id=6117 data-nosnippet>6117</a>
+<a href=#6118 id=6118 data-nosnippet>6118</a>    <span class="attr">#[tokio::test]
+<a href=#6119 id=6119 data-nosnippet>6119</a>    </span><span class="kw">async fn </span>help_page_links_have_no_dead_affordances() {
+<a href=#6120 id=6120 data-nosnippet>6120</a>        <span class="kw">let </span>app = create_ui_routes().with_state(ApiContext::default());
+<a href=#6121 id=6121 data-nosnippet>6121</a>        <span class="kw">let </span>(status, html) = get(app.clone(), <span class="string">"/help"</span>).<span class="kw">await</span>;
+<a href=#6122 id=6122 data-nosnippet>6122</a>        <span class="macro">assert_eq!</span>(status, StatusCode::OK);
+<a href=#6123 id=6123 data-nosnippet>6123</a>        <span class="kw">let </span><span class="kw-2">mut </span>links = Vec::new();
+<a href=#6124 id=6124 data-nosnippet>6124</a>        <span class="kw">let </span><span class="kw-2">mut </span>rest = html.as_str();
+<a href=#6125 id=6125 data-nosnippet>6125</a>        <span class="kw">while let </span><span class="prelude-val">Some</span>(pos) = rest.find(<span class="string">"href=\"/ui/"</span>) {
+<a href=#6126 id=6126 data-nosnippet>6126</a>            <span class="kw">let </span>after = <span class="kw-2">&amp;</span>rest[pos + <span class="string">"href=\""</span>.len()..];
+<a href=#6127 id=6127 data-nosnippet>6127</a>            <span class="kw">let </span>end = after.find(<span class="string">'"'</span>).expect(<span class="string">"closed href"</span>);
+<a href=#6128 id=6128 data-nosnippet>6128</a>            links.push(after[..end].to_string());
+<a href=#6129 id=6129 data-nosnippet>6129</a>            rest = <span class="kw-2">&amp;</span>after[end..];
+<a href=#6130 id=6130 data-nosnippet>6130</a>        }
+<a href=#6131 id=6131 data-nosnippet>6131</a>        <span class="macro">assert!</span>(
+<a href=#6132 id=6132 data-nosnippet>6132</a>            links.len() &gt;= <span class="number">10</span>,
+<a href=#6133 id=6133 data-nosnippet>6133</a>            <span class="string">"expected the help index links, got {links:?}"
+<a href=#6134 id=6134 data-nosnippet>6134</a>        </span>);
+<a href=#6135 id=6135 data-nosnippet>6135</a>        <span class="kw">for </span>link <span class="kw">in </span>links {
+<a href=#6136 id=6136 data-nosnippet>6136</a>            <span class="kw">let </span>path = link.strip_prefix(<span class="string">"/ui"</span>).unwrap_or(<span class="kw-2">&amp;</span>link).to_string();
+<a href=#6137 id=6137 data-nosnippet>6137</a>            <span class="kw">let </span>(st, <span class="kw">_</span>) = get(app.clone(), <span class="kw-2">&amp;</span>path).<span class="kw">await</span>;
+<a href=#6138 id=6138 data-nosnippet>6138</a>            <span class="macro">assert_ne!</span>(st, StatusCode::NOT_FOUND, <span class="string">"dead help link {link}"</span>);
+<a href=#6139 id=6139 data-nosnippet>6139</a>        }
 <a href=#6140 id=6140 data-nosnippet>6140</a>    }
 <a href=#6141 id=6141 data-nosnippet>6141</a>}
+<a href=#6142 id=6142 data-nosnippet>6142</a>
+<a href=#6143 id=6143 data-nosnippet>6143</a><span class="attr">#[cfg(all(test, not(feature = <span class="string">"enterprise"</span>)))]
+<a href=#6144 id=6144 data-nosnippet>6144</a></span><span class="kw">mod </span>admin_users_fallback_tests {
+<a href=#6145 id=6145 data-nosnippet>6145</a>    <span class="kw">use </span><span class="kw">super</span>::create_ui_routes;
+<a href=#6146 id=6146 data-nosnippet>6146</a>    <span class="kw">use </span><span class="kw">crate</span>::core::state::ApiContext;
+<a href=#6147 id=6147 data-nosnippet>6147</a>    <span class="kw">use </span>axum::body::Body;
+<a href=#6148 id=6148 data-nosnippet>6148</a>    <span class="kw">use </span>axum::http::{Request, StatusCode};
+<a href=#6149 id=6149 data-nosnippet>6149</a>    <span class="kw">use </span>tower::ServiceExt;
+<a href=#6150 id=6150 data-nosnippet>6150</a>
+<a href=#6151 id=6151 data-nosnippet>6151</a>    <span class="attr">#[tokio::test]
+<a href=#6152 id=6152 data-nosnippet>6152</a>    </span><span class="kw">async fn </span>admin_users_link_has_a_non_404_fallback() {
+<a href=#6153 id=6153 data-nosnippet>6153</a>        <span class="kw">let </span>app = create_ui_routes().with_state(ApiContext::default());
+<a href=#6154 id=6154 data-nosnippet>6154</a>        <span class="kw">let </span>res = app
+<a href=#6155 id=6155 data-nosnippet>6155</a>            .oneshot(
+<a href=#6156 id=6156 data-nosnippet>6156</a>                Request::builder()
+<a href=#6157 id=6157 data-nosnippet>6157</a>                    .uri(<span class="string">"/admin/users"</span>)
+<a href=#6158 id=6158 data-nosnippet>6158</a>                    .body(Body::empty())
+<a href=#6159 id=6159 data-nosnippet>6159</a>                    .unwrap(),
+<a href=#6160 id=6160 data-nosnippet>6160</a>            )
+<a href=#6161 id=6161 data-nosnippet>6161</a>            .<span class="kw">await
+<a href=#6162 id=6162 data-nosnippet>6162</a>            </span>.unwrap();
+<a href=#6163 id=6163 data-nosnippet>6163</a>        <span class="macro">assert_eq!</span>(res.status(), StatusCode::OK);
+<a href=#6164 id=6164 data-nosnippet>6164</a>    }
+<a href=#6165 id=6165 data-nosnippet>6165</a>}
 </code></pre></div></section></main></body></html>
