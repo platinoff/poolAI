@@ -1,0 +1,16 @@
+[package]
+name = "poolai-rig-sandbox"
+version = "0.1.0"
+edition = "2021"
+authors = ["PoolAI Team"]
+description = "RS27-3 sandbox: one rig-core agent against a local provider to compare provider/tool traits with OmniRouter (no production wiring)"
+license = "MIT"
+repository = "https://github.com/poolai/poolai"
+publish = false
+
+[dependencies]
+# RS27-3: exact pins - Rig is 0.x with API churn. Sandbox only, never a default.
+# No HTTP features: the local provider is rig-core's scripted mock (test-utils).
+rig-core = { version = "=0.47.2", default-features = false, features = ["test-utils"] }
+rig-agent = { version = "=0.47.2", features = ["test-utils"] }
+tokio = { version = "1.49", features = ["rt-multi-thread", "macros"] }

@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     ".",
+    "crates/poolai-rig-sandbox",
     "crates/poolai-solana-adapter",
     "crates/poolai-solana-adapter/program/poolai-events",
     "crates/poolai-ui-core",
