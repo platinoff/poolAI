@@ -47,6 +47,14 @@ try {
 } catch (err) {
   window.poolaiUiWasm.failed = true;
   console.warn('poolai-ui-wasm init failed', err);
+  const banner = document.createElement('div');
+  banner.id = 'poolai-wasm-unavailable';
+  banner.className = 'muted';
+  banner.setAttribute('role', 'status');
+  banner.style.cssText = 'margin:8px 0;padding:6px 10px;border:1px solid currentColor;border-radius:6px;font-size:0.9em';
+  banner.textContent = 'UI enhancements unavailable: the WebAssembly UI module did not load. Core pages still work.';
+  if (document.body) { document.body.appendChild(banner); }
+  else { document.addEventListener('DOMContentLoaded', () => document.body.appendChild(banner)); }
 }
 window.dispatchEvent(new Event('poolai-ui-wasm-ready'));
 "#;
@@ -112,5 +120,13 @@ mod tests {
         assert!(is_safe_wasm_filename("poolai_ui_wasm.js"));
         assert!(is_safe_wasm_filename("poolai_ui_wasm_bg.wasm"));
         assert!(!is_safe_wasm_filename("../Cargo.toml"));
+    }
+
+    #[test]
+    fn wasm_failure_shows_a_graceful_message() {
+        assert!(POOLAI_UI_WASM_MODULE.contains("poolai-wasm-unavailable"));
+        assert!(POOLAI_UI_WASM_MODULE.contains("Core pages still work."));
+        assert!(POOLAI_UI_WASM_MODULE.contains("DOMContentLoaded"));
+        assert!(POOLAI_UI_WASM_MODULE.contains("role"));
     }
 }
