@@ -3362,6 +3362,24 @@
       "from": "handoff",
       "kind": "session-tracks",
       "to": "docs_development_TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026_12_15_md"
+    },
+    {
+      "auto_synced": true,
+      "from": "crate_solana",
+      "kind": "implements",
+      "to": "crates_poolai_rig_sandbox_Cargo_toml"
+    },
+    {
+      "auto_synced": true,
+      "from": "crate_solana",
+      "kind": "implements",
+      "to": "crates_poolai_rig_sandbox_src_main_rs"
+    },
+    {
+      "auto_synced": true,
+      "from": "handoff",
+      "kind": "session-tracks",
+      "to": "docs_development_RS27_RIG_SANDBOX_VERDICT_md"
     }
   ],
   "galaxy_background": "vision2.webp",
@@ -11873,9 +11891,30 @@
       "label": "TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15.md",
       "layer": "L1",
       "path": "docs/development/TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15.md"
+    },
+    {
+      "auto_synced": true,
+      "id": "crates_poolai_rig_sandbox_Cargo_toml",
+      "label": "Cargo.toml",
+      "layer": "L4",
+      "path": "crates/poolai-rig-sandbox/Cargo.toml"
+    },
+    {
+      "auto_synced": true,
+      "id": "crates_poolai_rig_sandbox_src_main_rs",
+      "label": "main.rs",
+      "layer": "L4",
+      "path": "crates/poolai-rig-sandbox/src/main.rs"
+    },
+    {
+      "auto_synced": true,
+      "id": "docs_development_RS27_RIG_SANDBOX_VERDICT_md",
+      "label": "RS27_RIG_SANDBOX_VERDICT.md",
+      "layer": "L1",
+      "path": "docs/development/RS27_RIG_SANDBOX_VERDICT.md"
     }
   ],
-  "revision": 513,
+  "revision": 514,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",
