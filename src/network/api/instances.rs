@@ -117,6 +117,34 @@ async fn instance_create_handler(
     }
 }
 
+/// JSON-string entrypoint for the Topcoat write procedure (TC-9b).
+///
+/// Same service call as the axum handler above; the procedure owns the auth
+/// guard (this API route is auth-only).
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn create_instance_from_args(
+    ctx: &ApiContext,
+    payload_json: String,
+) -> Result<String, HttpAppError> {
+    let body: CreateInstanceBody = serde_json::from_str(&payload_json).map_err(|error| {
+        HttpAppError::new(AppError::ValidationError(format!(
+            "invalid instance payload: {error}"
+        )))
+    })?;
+    let request = CreateInstanceRequest {
+        instance: body.instance,
+    };
+    match InstanceService::create_instance(ctx, &request).await {
+        Ok(instance_id) => Ok(instance_id),
+        Err(InstanceServiceError::ManagerUnavailable) => Err(HttpAppError::new(
+            AppError::SubsystemUnavailable("Instance manager not initialized".to_string()),
+        )),
+        Err(InstanceServiceError::Operation(e) | InstanceServiceError::Preview(e)) => {
+            Err(HttpAppError::new(AppError::InternalError(e.to_string())))
+        }
+    }
+}
+
 async fn instance_list_handler(
     State(ctx): State<ApiContext>,
 ) -> Result<Json<InstanceListResponse>, HttpAppError> {

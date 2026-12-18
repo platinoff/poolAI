@@ -83,6 +83,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(job_lease_renew)
         .route(job_patch)
         .route(raid_artifact_create)
+        .route(instance_create)
         .route(TowerRoute::any("/{*rest}", app));
     if let Some(state) = state {
         builder = builder.with(state);
@@ -509,6 +510,21 @@ async fn raid_artifact_create(cx: &Cx, name: String, data: String) -> topcoat::R
         .cloned()
         .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
     crate::network::api::raid::create_artifact_from_args(&state, name, data)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
+/// Create an instance through the guarded write path (TC-9b).
+///
+/// The API route is auth-only today, so the procedure keeps exactly that bar;
+/// the missing server-side checks are tracked in UIX-8.1/8.2.
+#[procedure("/api/topcoat/instances/create")]
+async fn instance_create(cx: &Cx, payload_json: String) -> topcoat::Result<String> {
+    require_auth(cx)?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    crate::network::api::instances::create_instance_from_args(&state, payload_json)
         .await
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
@@ -1096,5 +1112,55 @@ mod tests {
         assert!(stored
             .iter()
             .any(|artifact| artifact.name == "tc9b-artifact"));
+    }
+
+    /// TC-9b: instance create keeps the API's auth-only bar and stores the
+    /// instance in the attached manager.
+    #[cfg(feature = "test-utils")]
+    #[tokio::test]
+    async fn instance_create_requires_auth_and_stores() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use crate::runtime::instance::InstanceManager;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let manager = Arc::new(tokio::sync::RwLock::new(InstanceManager::new()));
+        state
+            .attach_instance_manager_for_test(manager.clone())
+            .unwrap();
+        let base = serve(Some(state)).await;
+        let client = reqwest::Client::new();
+        let payload = "{\"instance\":{\"model_id\":\"tc9b-model\"}}";
+        let args = format!("[{}]", serde_json::Value::String(payload.to_string()));
+        let url = format!("{base}/api/topcoat/instances/create");
+
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // The API route is auth-only: any valid role passes (documented gap,
+        // UIX-8.1/8.2), so the procedure must not be stricter than the API.
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let listed = manager.read().await.list_instances().await;
+        assert!(listed
+            .iter()
+            .any(|instance| instance.model_id == "tc9b-model"));
     }
 }
