@@ -350,24 +350,33 @@ async fn patch_job(
     Path(id): Path<String>,
     Json(body): Json<PatchJobRequest>,
 ) -> Result<Json<JobDetailResponse>, HttpAppError> {
+    let job = patch_job_impl(&id, body.status, body.lease_epoch)?;
+    Ok(Json(JobDetailResponse { job }))
+}
+
+fn patch_job_impl(
+    id: &str,
+    status: JobStatus,
+    lease_epoch: Option<u64>,
+) -> Result<JobRecord, HttpAppError> {
     let existing = store()
-        .get(&id)?
+        .get(id)?
         .ok_or_else(|| HttpAppError::new(AppError::ApiNotFound(format!("job '{id}' not found"))))?;
     let now = Utc::now();
-    if let Err(err) = check_patch_lease_epoch(&existing, body.lease_epoch, now) {
+    if let Err(err) = check_patch_lease_epoch(&existing, lease_epoch, now) {
         return Err(match err {
             PatchLeaseEpochError::NoLeaseOnJob => HttpAppError::new(AppError::ValidationError(
                 "job has no lease fields; omit lease_epoch on PATCH".into(),
             )),
             PatchLeaseEpochError::Rejected => {
                 trace_lease_reject(
-                    &id,
+                    id,
                     LeaseOperation::PatchCas,
                     LeaseSource::Api,
                     LeaseOutcome::Rejected,
                     "lease_epoch_rejected",
                     existing.lease_epoch,
-                    body.lease_epoch,
+                    lease_epoch,
                     Some(409),
                 );
                 HttpAppError::new(AppError::RestError {
@@ -381,11 +390,33 @@ async fn patch_job(
         });
     }
     let prior_status = existing.status;
-    let job = store().update_status(&id, body.status)?;
-    if prior_status == JobStatus::Migrating && body.status == JobStatus::Leased {
+    let job = store().update_status(id, status)?;
+    if prior_status == JobStatus::Migrating && status == JobStatus::Leased {
         crate::grid::dispatch::re_migrate_prefetch_stub(Some(
             crate::memory::MemoryShardStore::global(),
         ));
     }
-    Ok(Json(JobDetailResponse { job }))
+    Ok(job)
+}
+
+/// Positional entrypoint for the Topcoat write procedure (TC-9b).
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn patch_job_from_args(
+    id: String,
+    status: String,
+    lease_epoch: String,
+) -> Result<String, HttpAppError> {
+    let status = serde_json::from_value::<JobStatus>(serde_json::Value::String(status))
+        .map_err(|_| HttpAppError::new(AppError::ValidationError("unknown job status".into())))?;
+    let lease_epoch = if lease_epoch.trim().is_empty() {
+        None
+    } else {
+        Some(lease_epoch.trim().parse::<u64>().map_err(|_| {
+            HttpAppError::new(AppError::ValidationError(
+                "lease_epoch must be a number".into(),
+            ))
+        })?)
+    };
+    let job = patch_job_impl(&id, status, lease_epoch)?;
+    Ok(job.spec.id.0)
 }

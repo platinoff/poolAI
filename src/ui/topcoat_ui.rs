@@ -81,6 +81,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(vm_create)
         .route(job_lease)
         .route(job_lease_renew)
+        .route(job_patch)
         .route(TowerRoute::any("/{*rest}", app));
     if let Some(state) = state {
         builder = builder.with(state);
@@ -470,6 +471,22 @@ async fn job_lease_renew(cx: &Cx, id: String, lease_epoch: String) -> topcoat::R
         .parse::<u64>()
         .map_err(|_| topcoat::Error::msg("lease_epoch must be a number"))?;
     crate::network::api::jobs::renew_lease_from_args(id, lease_epoch)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
+/// Patch a job status through the guarded write path (TC-9b).
+///
+/// Same store call and lease CAS as `PATCH /api/v1/jobs/{id}`.
+#[procedure("/api/topcoat/jobs/patch")]
+async fn job_patch(
+    cx: &Cx,
+    id: String,
+    job_status: String,
+    lease_epoch: String,
+) -> topcoat::Result<String> {
+    require_write(cx, &["write:jobs", "write:all"])?;
+    crate::network::api::jobs::patch_job_from_args(id, job_status, lease_epoch)
         .await
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
@@ -936,5 +953,76 @@ mod tests {
         let code = response.status();
         let body = response.text().await.unwrap();
         assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+    }
+
+    /// Creates a job through the write procedure and returns its id.
+    async fn create_job(base: &str, operator: &str) -> String {
+        let client = reqwest::Client::new();
+        let payload = "{\"kind\":\"inference\",\"priority\":1}";
+        let args = format!("[{}]", serde_json::Value::String(payload.to_string()));
+        let body = client
+            .post(format!("{base}/api/topcoat/jobs/create"))
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        serde_json::from_str(&body).unwrap_or(body)
+    }
+
+    /// TC-9b: the patch procedure keeps the jobs guard and updates the status.
+    #[tokio::test]
+    async fn job_patch_guards_write_and_updates() {
+        use crate::core::user_manager::UserRole;
+        use crate::job::{JobStatus, JobStore};
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state)).await;
+        let client = reqwest::Client::new();
+        let operator = generate_token("operator", UserRole::Operator).unwrap();
+        let job_id = create_job(&base, &operator).await;
+
+        let patch_url = format!("{base}/api/topcoat/jobs/patch");
+        let patch_args = format!("[\"{job_id}\",\"scheduled\",\"\"]");
+
+        let response = client
+            .post(&patch_url)
+            .header("content-type", "application/json")
+            .body(patch_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&patch_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(patch_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        let response = client
+            .post(&patch_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body(patch_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let stored = JobStore::global().get(&job_id).unwrap().unwrap();
+        assert_eq!(stored.status, JobStatus::Scheduled);
     }
 }
