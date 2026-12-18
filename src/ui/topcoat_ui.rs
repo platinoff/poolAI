@@ -76,6 +76,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(memory_register)
         .route(reward_create)
         .route(job_create)
+        .route(job_schedule)
         .route(user_create)
         .route(TowerRoute::any("/{*rest}", app));
     if let Some(state) = state {
@@ -415,6 +416,20 @@ async fn job_create(cx: &Cx, payload_json: String) -> topcoat::Result<String> {
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
 
+/// Run one scheduler tick through the guarded write path (TC-9b).
+///
+/// Same tick as `POST /api/v1/jobs/schedule` (`RequireWriteJobs` there).
+#[procedure("/api/topcoat/jobs/schedule")]
+async fn job_schedule(cx: &Cx) -> topcoat::Result<String> {
+    require_write(cx, &["write:jobs", "write:all"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    crate::network::api::jobs::schedule_jobs_from_args(&state)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
 /// Create a user through the guarded write path (TC-9b).
 ///
 /// Same user manager and fields as `POST /api/v1/users` (`admin:all` there),
@@ -693,5 +708,52 @@ mod tests {
             .await
             .unwrap();
         assert!(stored.is_some());
+    }
+
+    /// TC-9b: the scheduler procedure keeps the jobs guard and runs a tick.
+    #[tokio::test]
+    async fn job_schedule_guards_write() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state)).await;
+        let client = reqwest::Client::new();
+        let url = format!("{base}/api/topcoat/jobs/schedule");
+
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body("[]")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body("[]")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        let operator = generate_token("operator", UserRole::Operator).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body("[]")
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        assert!(body.contains("scheduled="), "body: {body}");
     }
 }

@@ -239,6 +239,19 @@ async fn schedule_jobs(
     }))
 }
 
+/// Entrypoint for the Topcoat write procedure (TC-9b).
+///
+/// Same scheduler tick as the axum handler above; the procedure owns the
+/// auth guard.
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn schedule_jobs_from_args(ctx: &ApiContext) -> Result<String, HttpAppError> {
+    let outcome = schedule_from_context(ctx, store()).await?;
+    Ok(format!(
+        "scheduled={} bound_workers={} bound_vms={} expired={}",
+        outcome.scheduled, outcome.bound_workers, outcome.bound_vms, outcome.expired
+    ))
+}
+
 async fn get_job(
     State(_ctx): State<ApiContext>,
     Path(id): Path<String>,
