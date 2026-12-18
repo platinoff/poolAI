@@ -82,6 +82,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(job_lease)
         .route(job_lease_renew)
         .route(job_patch)
+        .route(raid_artifact_create)
         .route(TowerRoute::any("/{*rest}", app));
     if let Some(state) = state {
         builder = builder.with(state);
@@ -288,14 +289,13 @@ async fn grid(cx: &Cx) -> topcoat::Result<impl View + '_> {
     ))
 }
 
-/// TC-9b: authorize a Topcoat write with the same auth module and permission
-/// strings the axum extractors use (design:
-/// `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
+/// TC-9b: authenticate a Topcoat write with the same auth module the API
+/// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
 /// Procedures are reachable directly and bypass page/layout guards, so the
 /// guard lives in every write procedure, never in a layout: missing/invalid
-/// Bearer JWT -> 401, no matching permission -> 403.
-fn require_write(cx: &Cx, any_of: &[&str]) -> topcoat::Result<Claims> {
+/// Bearer JWT -> 401.
+fn require_auth(cx: &Cx) -> topcoat::Result<Claims> {
     let headers = topcoat::router::request::headers(cx);
     let token = headers
         .get(axum::http::header::AUTHORIZATION)
@@ -304,7 +304,13 @@ fn require_write(cx: &Cx, any_of: &[&str]) -> topcoat::Result<Claims> {
     let Some(token) = token else {
         return Err(unauthorized().into());
     };
-    let claims = validate_token(token).map_err(|_| topcoat::Error::from(unauthorized()))?;
+    validate_token(token).map_err(|_| topcoat::Error::from(unauthorized()))
+}
+
+/// [`require_auth`] plus the same permission strings the axum extractors use:
+/// no matching permission -> 403.
+fn require_write(cx: &Cx, any_of: &[&str]) -> topcoat::Result<Claims> {
+    let claims = require_auth(cx)?;
     if !has_any_permission(&claims, any_of) {
         return Err(forbidden().into());
     }
@@ -487,6 +493,22 @@ async fn job_patch(
 ) -> topcoat::Result<String> {
     require_write(cx, &["write:jobs", "write:all"])?;
     crate::network::api::jobs::patch_job_from_args(id, job_status, lease_epoch)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
+/// Store a RAID artifact through the guarded write path (TC-9b).
+///
+/// The API route is auth-only today, so the procedure keeps exactly that bar
+/// (no invented permission); the missing server-side checks are tracked in
+/// UIX-8.1/8.2.
+#[procedure("/api/topcoat/raid/artifact/create")]
+async fn raid_artifact_create(cx: &Cx, name: String, data: String) -> topcoat::Result<String> {
+    require_auth(cx)?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    crate::network::api::raid::create_artifact_from_args(&state, name, data)
         .await
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
@@ -1024,5 +1046,55 @@ mod tests {
         assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
         let stored = JobStore::global().get(&job_id).unwrap().unwrap();
         assert_eq!(stored.status, JobStatus::Scheduled);
+    }
+
+    /// TC-9b: raid artifact create keeps the API's auth-only bar and stores
+    /// the decoded bytes in the attached manager.
+    #[cfg(feature = "test-utils")]
+    #[tokio::test]
+    async fn raid_artifact_create_requires_auth_and_stores() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use crate::raid::{RaidConfig, RaidManager};
+        use std::sync::Arc;
+
+        let temp = tempfile::TempDir::new().unwrap();
+        let mut config = RaidConfig::default_for_platform();
+        config.base_path = temp.path().to_path_buf();
+        let manager = Arc::new(RaidManager::new(config));
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        state.attach_raid_manager_for_test(manager.clone()).unwrap();
+        let base = serve(Some(state)).await;
+        let client = reqwest::Client::new();
+        let args = "[\"tc9b-artifact\",\"aGVsbG8=\"]";
+        let url = format!("{base}/api/topcoat/raid/artifact/create");
+
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // The API route is auth-only: any valid role passes (documented gap,
+        // UIX-8.1/8.2), so the procedure must not be stricter than the API.
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let stored = manager.list_artifacts().await;
+        assert!(stored
+            .iter()
+            .any(|artifact| artifact.name == "tc9b-artifact"));
     }
 }

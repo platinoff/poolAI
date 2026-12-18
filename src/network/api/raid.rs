@@ -20,6 +20,8 @@ use chrono::DateTime;
 use serde::Deserialize;
 use uuid::Uuid;
 
+#[cfg(feature = "topcoat-ui")]
+use crate::core::error::AppError;
 use crate::core::error::ErrorContext;
 use crate::core::state::ApiContext;
 use crate::network::api::common::check_permission;
@@ -30,6 +32,8 @@ use crate::network::api::raid_http::{
     raid_snapshot_restore_failed, raid_strategy_status_failed, raid_worker_mutation_err,
 };
 use crate::network::auth::{auth_middleware, Claims};
+#[cfg(feature = "topcoat-ui")]
+use crate::network::json_errors::HttpAppError;
 use crate::network::raid_distributed_handlers::*;
 use crate::network::validation;
 use crate::services::raid_service::{RaidService, RaidServiceError};
@@ -253,6 +257,45 @@ async fn raid_artifact_create_handler(
         )
         .into_response(),
         Err(e) => raid_service_http_err(e).into_response(),
+    }
+}
+
+/// Positional entrypoint for the Topcoat write procedure (TC-9b).
+///
+/// Same validations and `RaidService::put_artifact` call as the axum handler
+/// above; the procedure owns the auth guard (this API route is auth-only).
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn create_artifact_from_args(
+    ctx: &ApiContext,
+    name: String,
+    data_b64: String,
+) -> Result<String, HttpAppError> {
+    const MAX_ARTIFACT_SIZE: usize = 100 * 1024 * 1024; // 100MB
+    validation::validate_artifact_name(&name)
+        .map_err(|e| HttpAppError::new(AppError::ValidationError(e.to_string())))?;
+    validation::validate_base64_data(&data_b64, MAX_ARTIFACT_SIZE)
+        .map_err(|e| HttpAppError::new(AppError::ValidationError(e.to_string())))?;
+    let data = base64_engine.decode(&data_b64).map_err(|e| {
+        HttpAppError::new(AppError::ValidationError(format!(
+            "Cannot decode base64 artifact data: {e}"
+        )))
+    })?;
+    validation::validate_artifact_data_size(data.len(), MAX_ARTIFACT_SIZE)
+        .map_err(|e| HttpAppError::new(AppError::ValidationError(e.to_string())))?;
+    match RaidService::put_artifact(ctx, &name, &data).await {
+        Ok(artifact) => Ok(artifact.id.to_string()),
+        Err(RaidServiceError::ManagerUnavailable) => Err(HttpAppError::new(
+            AppError::SubsystemUnavailable("RAID manager not available".to_string()),
+        )),
+        Err(RaidServiceError::ArtifactNotFound { .. }) => Err(HttpAppError::new(
+            AppError::InternalError("Unexpected RAID state while creating artifact.".into()),
+        )),
+        Err(RaidServiceError::Operation(error)) => Err(HttpAppError::new(AppError::InternalError(
+            format!("Failed to store artifact in RAID: {error}"),
+        ))),
+        Err(other) => Err(HttpAppError::new(AppError::InternalError(format!(
+            "RAID artifact create failed: {other:?}"
+        )))),
     }
 }
 
