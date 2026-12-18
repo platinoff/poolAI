@@ -76,6 +76,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(memory_register)
         .route(reward_create)
         .route(job_create)
+        .route(user_create)
         .route(TowerRoute::any("/{*rest}", app));
     if let Some(state) = state {
         builder = builder.with(state);
@@ -414,6 +415,26 @@ async fn job_create(cx: &Cx, payload_json: String) -> topcoat::Result<String> {
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
 
+/// Create a user through the guarded write path (TC-9b).
+///
+/// Same user manager and fields as `POST /api/v1/users` (`admin:all` there),
+/// so the guard requires `admin:all`.
+#[procedure("/api/topcoat/users/create")]
+async fn user_create(
+    cx: &Cx,
+    username: String,
+    password: String,
+    role: String,
+) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    crate::network::api::users::create_user_from_args(&state, username, password, role)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -618,5 +639,59 @@ mod tests {
             JobStore::global().get(&id).unwrap().is_some(),
             "body: {body}"
         );
+    }
+
+    /// TC-9b: the users write procedure requires admin:all and creates.
+    #[tokio::test]
+    async fn user_create_requires_admin_and_creates() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state.clone())).await;
+        let client = reqwest::Client::new();
+        let username = format!("tc9b-user-{}", std::process::id());
+        let args = format!("[\"{username}\",\"secret-pass\",\"Viewer\"]");
+        let url = format!("{base}/api/topcoat/users/create");
+
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        let operator = generate_token("operator", UserRole::Operator).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        let admin = generate_token("admin", UserRole::Admin).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let stored = state
+            .user_manager
+            .get_user_by_username(&username)
+            .await
+            .unwrap();
+        assert!(stored.is_some());
     }
 }

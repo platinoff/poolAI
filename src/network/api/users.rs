@@ -92,11 +92,22 @@ async fn user_create_handler(
         return err.into_response();
     }
 
+    match create_user_impl(&ctx, req).await {
+        Ok(user) => AxumJson(user).into_response(),
+        Err(error) => error.into_response(),
+    }
+}
+
+/// Shared create path for the axum handler and the Topcoat write procedure.
+async fn create_user_impl(
+    ctx: &ApiContext,
+    req: UserCreateRequest,
+) -> Result<UserInfo, HttpAppError> {
     let manager = ctx.user_manager.clone();
 
     // Ensure manager is initialized
-    if let Err(e) = manager.initialize().await {
-        return HttpAppError::new(AppError::RestError {
+    manager.initialize().await.map_err(|e| {
+        HttpAppError::new(AppError::RestError {
             code: "USER_MANAGER_UNAVAILABLE",
             message: format!("User manager not initialized: {}", e),
         })
@@ -105,25 +116,44 @@ async fn user_create_handler(
                 .with_hint("Check system startup sequence and user manager wiring."),
         )
         .with_status(StatusCode::SERVICE_UNAVAILABLE)
-        .into_response();
-    }
+    })?;
 
-    match manager
+    manager
         .create_user(req.username, req.password, req.role)
         .await
-    {
-        Ok(user) => AxumJson(user).into_response(),
-        Err(e) => HttpAppError::new(AppError::RestError {
-            code: "CREATE_USER_FAILED",
-            message: format!("Failed to create user: {}", e),
+        .map_err(|e| {
+            HttpAppError::new(AppError::RestError {
+                code: "CREATE_USER_FAILED",
+                message: format!("Failed to create user: {}", e),
+            })
+            .with_context(
+                ErrorContext::new("user_create")
+                    .with_hint("Verify username uniqueness and request parameters."),
+            )
+            .with_status(StatusCode::BAD_REQUEST)
         })
-        .with_context(
-            ErrorContext::new("user_create")
-                .with_hint("Verify username uniqueness and request parameters."),
-        )
-        .with_status(StatusCode::BAD_REQUEST)
-        .into_response(),
-    }
+}
+
+/// Positional entrypoint for the Topcoat write procedure (TC-9b).
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn create_user_from_args(
+    ctx: &ApiContext,
+    username: String,
+    password: String,
+    role: String,
+) -> Result<String, HttpAppError> {
+    let role = serde_json::from_value::<UserRole>(serde_json::Value::String(role))
+        .map_err(|_| HttpAppError::new(AppError::ValidationError("unknown role".into())))?;
+    let user = create_user_impl(
+        ctx,
+        UserCreateRequest {
+            username,
+            password,
+            role,
+        },
+    )
+    .await?;
+    Ok(user.username)
 }
 
 async fn user_get_handler(
