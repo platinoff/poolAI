@@ -350,43 +350,74 @@
 <a href=#350 id=350 data-nosnippet>350</a>    Path(id): Path&lt;String&gt;,
 <a href=#351 id=351 data-nosnippet>351</a>    Json(body): Json&lt;PatchJobRequest&gt;,
 <a href=#352 id=352 data-nosnippet>352</a>) -&gt; <span class="prelude-ty">Result</span>&lt;Json&lt;JobDetailResponse&gt;, HttpAppError&gt; {
-<a href=#353 id=353 data-nosnippet>353</a>    <span class="kw">let </span>existing = store()
-<a href=#354 id=354 data-nosnippet>354</a>        .get(<span class="kw-2">&amp;</span>id)<span class="question-mark">?
-<a href=#355 id=355 data-nosnippet>355</a>        </span>.ok_or_else(|| HttpAppError::new(AppError::ApiNotFound(<span class="macro">format!</span>(<span class="string">"job '{id}' not found"</span>))))<span class="question-mark">?</span>;
-<a href=#356 id=356 data-nosnippet>356</a>    <span class="kw">let </span>now = Utc::now();
-<a href=#357 id=357 data-nosnippet>357</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(err) = check_patch_lease_epoch(<span class="kw-2">&amp;</span>existing, body.lease_epoch, now) {
-<a href=#358 id=358 data-nosnippet>358</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">match </span>err {
-<a href=#359 id=359 data-nosnippet>359</a>            PatchLeaseEpochError::NoLeaseOnJob =&gt; HttpAppError::new(AppError::ValidationError(
-<a href=#360 id=360 data-nosnippet>360</a>                <span class="string">"job has no lease fields; omit lease_epoch on PATCH"</span>.into(),
-<a href=#361 id=361 data-nosnippet>361</a>            )),
-<a href=#362 id=362 data-nosnippet>362</a>            PatchLeaseEpochError::Rejected =&gt; {
-<a href=#363 id=363 data-nosnippet>363</a>                trace_lease_reject(
-<a href=#364 id=364 data-nosnippet>364</a>                    <span class="kw-2">&amp;</span>id,
-<a href=#365 id=365 data-nosnippet>365</a>                    LeaseOperation::PatchCas,
-<a href=#366 id=366 data-nosnippet>366</a>                    LeaseSource::Api,
-<a href=#367 id=367 data-nosnippet>367</a>                    LeaseOutcome::Rejected,
-<a href=#368 id=368 data-nosnippet>368</a>                    <span class="string">"lease_epoch_rejected"</span>,
-<a href=#369 id=369 data-nosnippet>369</a>                    existing.lease_epoch,
-<a href=#370 id=370 data-nosnippet>370</a>                    body.lease_epoch,
-<a href=#371 id=371 data-nosnippet>371</a>                    <span class="prelude-val">Some</span>(<span class="number">409</span>),
-<a href=#372 id=372 data-nosnippet>372</a>                );
-<a href=#373 id=373 data-nosnippet>373</a>                HttpAppError::new(AppError::RestError {
-<a href=#374 id=374 data-nosnippet>374</a>                    code: <span class="string">"lease_epoch_rejected"</span>,
-<a href=#375 id=375 data-nosnippet>375</a>                    message: <span class="macro">format!</span>(
-<a href=#376 id=376 data-nosnippet>376</a>                        <span class="string">"lease_epoch does not match active lease for job '{id}' (Galaxy §4.3.1 CAS stub)"
-<a href=#377 id=377 data-nosnippet>377</a>                    </span>),
-<a href=#378 id=378 data-nosnippet>378</a>                })
-<a href=#379 id=379 data-nosnippet>379</a>                .with_status(StatusCode::CONFLICT)
-<a href=#380 id=380 data-nosnippet>380</a>            }
-<a href=#381 id=381 data-nosnippet>381</a>        });
-<a href=#382 id=382 data-nosnippet>382</a>    }
-<a href=#383 id=383 data-nosnippet>383</a>    <span class="kw">let </span>prior_status = existing.status;
-<a href=#384 id=384 data-nosnippet>384</a>    <span class="kw">let </span>job = store().update_status(<span class="kw-2">&amp;</span>id, body.status)<span class="question-mark">?</span>;
-<a href=#385 id=385 data-nosnippet>385</a>    <span class="kw">if </span>prior_status == JobStatus::Migrating &amp;&amp; body.status == JobStatus::Leased {
-<a href=#386 id=386 data-nosnippet>386</a>        <span class="kw">crate</span>::grid::dispatch::re_migrate_prefetch_stub(<span class="prelude-val">Some</span>(
-<a href=#387 id=387 data-nosnippet>387</a>            <span class="kw">crate</span>::memory::MemoryShardStore::global(),
-<a href=#388 id=388 data-nosnippet>388</a>        ));
-<a href=#389 id=389 data-nosnippet>389</a>    }
-<a href=#390 id=390 data-nosnippet>390</a>    <span class="prelude-val">Ok</span>(Json(JobDetailResponse { job }))
-<a href=#391 id=391 data-nosnippet>391</a>}
+<a href=#353 id=353 data-nosnippet>353</a>    <span class="kw">let </span>job = patch_job_impl(<span class="kw-2">&amp;</span>id, body.status, body.lease_epoch)<span class="question-mark">?</span>;
+<a href=#354 id=354 data-nosnippet>354</a>    <span class="prelude-val">Ok</span>(Json(JobDetailResponse { job }))
+<a href=#355 id=355 data-nosnippet>355</a>}
+<a href=#356 id=356 data-nosnippet>356</a>
+<a href=#357 id=357 data-nosnippet>357</a><span class="kw">fn </span>patch_job_impl(
+<a href=#358 id=358 data-nosnippet>358</a>    id: <span class="kw-2">&amp;</span>str,
+<a href=#359 id=359 data-nosnippet>359</a>    status: JobStatus,
+<a href=#360 id=360 data-nosnippet>360</a>    lease_epoch: <span class="prelude-ty">Option</span>&lt;u64&gt;,
+<a href=#361 id=361 data-nosnippet>361</a>) -&gt; <span class="prelude-ty">Result</span>&lt;JobRecord, HttpAppError&gt; {
+<a href=#362 id=362 data-nosnippet>362</a>    <span class="kw">let </span>existing = store()
+<a href=#363 id=363 data-nosnippet>363</a>        .get(id)<span class="question-mark">?
+<a href=#364 id=364 data-nosnippet>364</a>        </span>.ok_or_else(|| HttpAppError::new(AppError::ApiNotFound(<span class="macro">format!</span>(<span class="string">"job '{id}' not found"</span>))))<span class="question-mark">?</span>;
+<a href=#365 id=365 data-nosnippet>365</a>    <span class="kw">let </span>now = Utc::now();
+<a href=#366 id=366 data-nosnippet>366</a>    <span class="kw">if let </span><span class="prelude-val">Err</span>(err) = check_patch_lease_epoch(<span class="kw-2">&amp;</span>existing, lease_epoch, now) {
+<a href=#367 id=367 data-nosnippet>367</a>        <span class="kw">return </span><span class="prelude-val">Err</span>(<span class="kw">match </span>err {
+<a href=#368 id=368 data-nosnippet>368</a>            PatchLeaseEpochError::NoLeaseOnJob =&gt; HttpAppError::new(AppError::ValidationError(
+<a href=#369 id=369 data-nosnippet>369</a>                <span class="string">"job has no lease fields; omit lease_epoch on PATCH"</span>.into(),
+<a href=#370 id=370 data-nosnippet>370</a>            )),
+<a href=#371 id=371 data-nosnippet>371</a>            PatchLeaseEpochError::Rejected =&gt; {
+<a href=#372 id=372 data-nosnippet>372</a>                trace_lease_reject(
+<a href=#373 id=373 data-nosnippet>373</a>                    id,
+<a href=#374 id=374 data-nosnippet>374</a>                    LeaseOperation::PatchCas,
+<a href=#375 id=375 data-nosnippet>375</a>                    LeaseSource::Api,
+<a href=#376 id=376 data-nosnippet>376</a>                    LeaseOutcome::Rejected,
+<a href=#377 id=377 data-nosnippet>377</a>                    <span class="string">"lease_epoch_rejected"</span>,
+<a href=#378 id=378 data-nosnippet>378</a>                    existing.lease_epoch,
+<a href=#379 id=379 data-nosnippet>379</a>                    lease_epoch,
+<a href=#380 id=380 data-nosnippet>380</a>                    <span class="prelude-val">Some</span>(<span class="number">409</span>),
+<a href=#381 id=381 data-nosnippet>381</a>                );
+<a href=#382 id=382 data-nosnippet>382</a>                HttpAppError::new(AppError::RestError {
+<a href=#383 id=383 data-nosnippet>383</a>                    code: <span class="string">"lease_epoch_rejected"</span>,
+<a href=#384 id=384 data-nosnippet>384</a>                    message: <span class="macro">format!</span>(
+<a href=#385 id=385 data-nosnippet>385</a>                        <span class="string">"lease_epoch does not match active lease for job '{id}' (Galaxy §4.3.1 CAS stub)"
+<a href=#386 id=386 data-nosnippet>386</a>                    </span>),
+<a href=#387 id=387 data-nosnippet>387</a>                })
+<a href=#388 id=388 data-nosnippet>388</a>                .with_status(StatusCode::CONFLICT)
+<a href=#389 id=389 data-nosnippet>389</a>            }
+<a href=#390 id=390 data-nosnippet>390</a>        });
+<a href=#391 id=391 data-nosnippet>391</a>    }
+<a href=#392 id=392 data-nosnippet>392</a>    <span class="kw">let </span>prior_status = existing.status;
+<a href=#393 id=393 data-nosnippet>393</a>    <span class="kw">let </span>job = store().update_status(id, status)<span class="question-mark">?</span>;
+<a href=#394 id=394 data-nosnippet>394</a>    <span class="kw">if </span>prior_status == JobStatus::Migrating &amp;&amp; status == JobStatus::Leased {
+<a href=#395 id=395 data-nosnippet>395</a>        <span class="kw">crate</span>::grid::dispatch::re_migrate_prefetch_stub(<span class="prelude-val">Some</span>(
+<a href=#396 id=396 data-nosnippet>396</a>            <span class="kw">crate</span>::memory::MemoryShardStore::global(),
+<a href=#397 id=397 data-nosnippet>397</a>        ));
+<a href=#398 id=398 data-nosnippet>398</a>    }
+<a href=#399 id=399 data-nosnippet>399</a>    <span class="prelude-val">Ok</span>(job)
+<a href=#400 id=400 data-nosnippet>400</a>}
+<a href=#401 id=401 data-nosnippet>401</a>
+<a href=#402 id=402 data-nosnippet>402</a><span class="doccomment">/// Positional entrypoint for the Topcoat write procedure (TC-9b).
+<a href=#403 id=403 data-nosnippet>403</a></span><span class="attr">#[cfg(feature = <span class="string">"topcoat-ui"</span>)]
+<a href=#404 id=404 data-nosnippet>404</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">async fn </span>patch_job_from_args(
+<a href=#405 id=405 data-nosnippet>405</a>    id: String,
+<a href=#406 id=406 data-nosnippet>406</a>    status: String,
+<a href=#407 id=407 data-nosnippet>407</a>    lease_epoch: String,
+<a href=#408 id=408 data-nosnippet>408</a>) -&gt; <span class="prelude-ty">Result</span>&lt;String, HttpAppError&gt; {
+<a href=#409 id=409 data-nosnippet>409</a>    <span class="kw">let </span>status = serde_json::from_value::&lt;JobStatus&gt;(serde_json::Value::String(status))
+<a href=#410 id=410 data-nosnippet>410</a>        .map_err(|<span class="kw">_</span>| HttpAppError::new(AppError::ValidationError(<span class="string">"unknown job status"</span>.into())))<span class="question-mark">?</span>;
+<a href=#411 id=411 data-nosnippet>411</a>    <span class="kw">let </span>lease_epoch = <span class="kw">if </span>lease_epoch.trim().is_empty() {
+<a href=#412 id=412 data-nosnippet>412</a>        <span class="prelude-val">None
+<a href=#413 id=413 data-nosnippet>413</a>    </span>} <span class="kw">else </span>{
+<a href=#414 id=414 data-nosnippet>414</a>        <span class="prelude-val">Some</span>(lease_epoch.trim().parse::&lt;u64&gt;().map_err(|<span class="kw">_</span>| {
+<a href=#415 id=415 data-nosnippet>415</a>            HttpAppError::new(AppError::ValidationError(
+<a href=#416 id=416 data-nosnippet>416</a>                <span class="string">"lease_epoch must be a number"</span>.into(),
+<a href=#417 id=417 data-nosnippet>417</a>            ))
+<a href=#418 id=418 data-nosnippet>418</a>        })<span class="question-mark">?</span>)
+<a href=#419 id=419 data-nosnippet>419</a>    };
+<a href=#420 id=420 data-nosnippet>420</a>    <span class="kw">let </span>job = patch_job_impl(<span class="kw-2">&amp;</span>id, status, lease_epoch)<span class="question-mark">?</span>;
+<a href=#421 id=421 data-nosnippet>421</a>    <span class="prelude-val">Ok</span>(job.spec.id.<span class="number">0</span>)
+<a href=#422 id=422 data-nosnippet>422</a>}
 </code></pre></div></section></main></body></html>
