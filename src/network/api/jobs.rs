@@ -158,6 +158,32 @@ async fn create_job(
     State(ctx): State<ApiContext>,
     Json(body): Json<CreateJobRequest>,
 ) -> Result<(StatusCode, Json<JobSummary>), HttpAppError> {
+    let summary = create_job_impl(&ctx, body).await?;
+    Ok((StatusCode::CREATED, Json(summary)))
+}
+
+/// JSON-string entrypoint for the Topcoat write procedure (TC-9b).
+///
+/// Same validation, store and scheduler as the axum handler above; the
+/// procedure owns the auth guard, this keeps one create path.
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn create_job_from_json(
+    ctx: &ApiContext,
+    payload: &str,
+) -> Result<String, HttpAppError> {
+    let body: CreateJobRequest = serde_json::from_str(payload).map_err(|error| {
+        HttpAppError::new(AppError::ValidationError(format!(
+            "invalid job payload: {error}"
+        )))
+    })?;
+    let summary = create_job_impl(ctx, body).await?;
+    Ok(summary.id)
+}
+
+async fn create_job_impl(
+    ctx: &ApiContext,
+    body: CreateJobRequest,
+) -> Result<JobSummary, HttpAppError> {
     let id = JobId::new(uuid::Uuid::new_v4().to_string());
     let spec = JobSpec {
         id: id.clone(),
@@ -183,11 +209,11 @@ async fn create_job(
         leased_at: None,
     };
     store().push(record)?;
-    schedule_from_context(&ctx, store()).await?;
+    schedule_from_context(ctx, store()).await?;
     let scheduled = store()
         .get(&id.0)?
         .ok_or_else(|| AppError::InternalError("job missing after create".into()))?;
-    let summary = JobSummary {
+    Ok(JobSummary {
         id: id.0.clone(),
         kind: scheduled.spec.kind,
         status: scheduled.status,
@@ -197,8 +223,7 @@ async fn create_job(
         lease_owner: scheduled.lease_owner,
         lease_epoch: scheduled.lease_epoch,
         lease_expires_at: scheduled.lease_expires_at,
-    };
-    Ok((StatusCode::CREATED, Json(summary)))
+    })
 }
 
 async fn schedule_jobs(

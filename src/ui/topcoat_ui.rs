@@ -75,6 +75,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(grid)
         .route(memory_register)
         .route(reward_create)
+        .route(job_create)
         .route(TowerRoute::any("/{*rest}", app));
     if let Some(state) = state {
         builder = builder.with(state);
@@ -397,6 +398,22 @@ async fn reward_create(
     Ok(reward.id)
 }
 
+/// Create a job through the guarded write path (TC-9b).
+///
+/// Same store, scheduler and payload as `POST /api/v1/jobs`
+/// (`RequireWriteJobs` there), so the guard accepts `write:jobs` or
+/// `write:all`; the payload is the same JSON body the API takes.
+#[procedure("/api/topcoat/jobs/create")]
+async fn job_create(cx: &Cx, payload_json: String) -> topcoat::Result<String> {
+    require_write(cx, &["write:jobs", "write:all"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    crate::network::api::jobs::create_job_from_json(&state, &payload_json)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -543,5 +560,63 @@ mod tests {
         let created = RewardsService::user_rewards(&state, &user_id).await;
         assert_eq!(created.len(), 1);
         assert_eq!(created[0].user_id, user_id);
+    }
+
+    /// TC-9b: the jobs write procedure keeps the API guard semantics and
+    /// stores the job through the shared create path.
+    #[tokio::test]
+    async fn job_create_guards_write_and_stores() {
+        use crate::core::user_manager::UserRole;
+        use crate::job::JobStore;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state)).await;
+        let client = reqwest::Client::new();
+        let payload = "{\"kind\":\"inference\",\"priority\":1}";
+        let args = format!("[{}]", serde_json::Value::String(payload.to_string()));
+        let url = format!("{base}/api/topcoat/jobs/create");
+
+        // No Authorization header -> 401, no job.
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // Viewer holds no write permission -> 403.
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        // Operator holds write:jobs -> the job lands in the shared store.
+        let operator = generate_token("operator", UserRole::Operator).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let id: String = serde_json::from_str(&body).unwrap_or_else(|_| body.clone());
+        assert!(
+            JobStore::global().get(&id).unwrap().is_some(),
+            "body: {body}"
+        );
     }
 }
