@@ -9,9 +9,18 @@ use std::future::Future;
 
 use topcoat::{
     context::Cx,
-    router::{page, tower::TowerRoute, Router},
+    router::{
+        error::{forbidden, unauthorized},
+        page,
+        tower::TowerRoute,
+        Router,
+    },
+    runtime::procedure,
     view::{view, View},
 };
+
+use crate::memory::{memory_shard_from_raid, MemoryShardId, MemoryShardRef, MemoryShardStore};
+use crate::network::auth::{has_any_permission, validate_token, Claims};
 
 const POLL_TEMPLATE: &str = r#"
 async function poll(id, url) {
@@ -57,6 +66,7 @@ pub fn topcoat_router(app: axum::Router) -> Router {
         .page(instances)
         .page(topology)
         .page(grid)
+        .route(memory_register)
         .route(TowerRoute::any("/{*rest}", app))
         .build()
 }
@@ -132,14 +142,65 @@ async fn jobs(cx: &Cx) -> topcoat::Result<impl View + '_> {
     ))
 }
 
+/// Polling + register form glue for the memory write page (TC-9b).
+fn memory_script() -> String {
+    format!(
+        r#"{}
+document.getElementById('memory-register').addEventListener('submit', async (event) => {{
+  event.preventDefault();
+  const status = document.getElementById('memory-register-status');
+  const token = localStorage.getItem('poolai_token') || '';
+  const args = [
+    document.getElementById('memory-artifact-id').value.trim(),
+    document.getElementById('memory-version').value.trim(),
+    document.getElementById('memory-shard-id').value.trim(),
+    document.getElementById('memory-raid-name').value.trim(),
+  ];
+  try {{
+    const response = await fetch('/api/topcoat/memory/register', {{
+      method: 'POST',
+      headers: {{
+        'content-type': 'application/json',
+        'authorization': token ? 'Bearer ' + token : '',
+      }},
+      body: JSON.stringify(args),
+    }});
+    status.textContent = response.ok
+      ? 'Shard registered.'
+      : 'Registration failed (' + response.status + ').';
+  }} catch (error) {{
+    status.textContent = 'fetch error: ' + error;
+  }}
+}});
+"#,
+        poll_script(&[("data", "/api/v1/memory/shards")])
+    )
+}
+
 #[page("/ui/memory")]
 async fn memory(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
-    Ok(page_doc(
-        cx,
-        "Memory",
-        poll_script(&[("data", "/api/v1/memory/shards")]),
-    ))
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Memory")</title></head>
+            <body>
+                <div id="data"></div>
+                <div id="data2"></div>
+                <div id="data3"></div>
+                <form id="memory-register">
+                    <h2>("Register shard")</h2>
+                    <input id="memory-artifact-id" placeholder="artifact_id" required="required">
+                    <input id="memory-version" placeholder="version" required="required">
+                    <input id="memory-shard-id" placeholder="shard_id (optional)">
+                    <input id="memory-raid-name" placeholder="raid_logical_name (optional)">
+                    <button type="submit">("Register")</button>
+                    <p id="memory-register-status" role="status"></p>
+                </form>
+                <script>(memory_script())</script>
+            </body>
+        </html>
+    })
 }
 
 #[page("/ui/discovery")]
@@ -209,6 +270,68 @@ async fn grid(cx: &Cx) -> topcoat::Result<impl View + '_> {
     ))
 }
 
+/// TC-9b: authorize a Topcoat write with the same auth module and permission
+/// strings the axum extractors use (design:
+/// `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
+///
+/// Procedures are reachable directly and bypass page/layout guards, so the
+/// guard lives in every write procedure, never in a layout: missing/invalid
+/// Bearer JWT -> 401, no matching permission -> 403.
+fn require_write(cx: &Cx, any_of: &[&str]) -> topcoat::Result<Claims> {
+    let headers = topcoat::router::request::headers(cx);
+    let token = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "));
+    let Some(token) = token else {
+        return Err(unauthorized().into());
+    };
+    let claims = validate_token(token).map_err(|_| topcoat::Error::from(unauthorized()))?;
+    if !has_any_permission(&claims, any_of) {
+        return Err(forbidden().into());
+    }
+    Ok(claims)
+}
+
+/// Register a memory shard through the guarded write path (TC-9b).
+///
+/// Same store and validation as `POST /api/v1/memory/shards`; that axum
+/// handler keeps its own coverage until TC-9d. The legacy UI form allows
+/// operator or admin, so the guard accepts `write:jobs` or `write:all`.
+#[procedure("/api/topcoat/memory/register")]
+async fn memory_register(
+    cx: &Cx,
+    artifact_id: String,
+    version: String,
+    shard_id: String,
+    raid_logical_name: String,
+) -> topcoat::Result<String> {
+    require_write(cx, &["write:jobs", "write:all"])?;
+    if artifact_id.trim().is_empty() || version.trim().is_empty() {
+        return Err(topcoat::Error::msg("artifact_id and version are required"));
+    }
+    let shard = if !shard_id.trim().is_empty() {
+        MemoryShardRef {
+            shard_id: MemoryShardId::new(shard_id.trim()),
+            artifact_id,
+            version,
+            raid_logical_name: (!raid_logical_name.trim().is_empty())
+                .then(|| raid_logical_name.trim().to_string()),
+            seed_hints: None,
+        }
+    } else if !raid_logical_name.trim().is_empty() {
+        memory_shard_from_raid(raid_logical_name.trim(), artifact_id, version)
+    } else {
+        return Err(topcoat::Error::msg(
+            "shard_id or raid_logical_name is required",
+        ));
+    };
+    let saved = MemoryShardStore::global()
+        .upsert(shard)
+        .map_err(|error| topcoat::Error::msg(error.to_string()))?;
+    Ok(saved.shard_id.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -251,5 +374,55 @@ mod tests {
         let r = client.get(format!("{base}/marker")).send().await.unwrap();
         assert_eq!(r.status(), reqwest::StatusCode::OK);
         assert_eq!(r.text().await.unwrap(), "axum-marker");
+    }
+
+    /// TC-9b: the write procedure fails closed (401/403) and the allowed
+    /// role performs the mutation.
+    #[tokio::test]
+    async fn memory_register_guards_write_and_mutates() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+
+        let base = serve().await;
+        let client = reqwest::Client::new();
+        let shard_id = format!("tc9b-shard-{}", std::process::id());
+        let args = format!("[\"artifact-a\",\"1.0\",\"{shard_id}\",\"\"]");
+        let url = format!("{base}/api/topcoat/memory/register");
+
+        // No Authorization header -> 401, no mutation.
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // Viewer holds no write permission -> 403.
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        // Operator holds write:jobs (the legacy form allowed operator) -> stored.
+        let operator = generate_token("operator", UserRole::Operator).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
+        let listed = MemoryShardStore::global().list().unwrap();
+        assert!(listed.iter().any(|shard| shard.shard_id.0 == shard_id));
     }
 }
