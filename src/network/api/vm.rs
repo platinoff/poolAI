@@ -245,6 +245,31 @@ pub(crate) async fn create_instance_from_args(
     }
 }
 
+/// Positional entrypoint for the Topcoat write procedure (TC-9b).
+///
+/// Same service call as the axum delete handler above; the procedure owns
+/// the `delete:all`/`write:vm` guard.
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn delete_instance_from_args(
+    ctx: &ApiContext,
+    id: String,
+) -> Result<String, HttpAppError> {
+    let uuid = Uuid::parse_str(&id).map_err(|_| {
+        HttpAppError::new(AppError::ValidationError(format!(
+            "invalid UUID format for VM instance id: {id}"
+        )))
+    })?;
+    match VmService::delete_instance(ctx, uuid).await {
+        Ok(()) => Ok(id),
+        Err(VmMutationError::ManagerUnavailable) => Err(HttpAppError::new(
+            AppError::SubsystemUnavailable("VM manager not available".to_string()),
+        )),
+        Err(VmMutationError::Operation(error)) => Err(HttpAppError::new(AppError::InternalError(
+            format!("Failed to delete VM instance: {error} (id={id})"),
+        ))),
+    }
+}
+
 async fn vm_instance_update_handler(
     State(ctx): State<ApiContext>,
     Extension(claims): Extension<Claims>,

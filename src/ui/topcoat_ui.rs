@@ -84,6 +84,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(job_patch)
         .route(raid_artifact_create)
         .route(instance_create)
+        .route(vm_delete)
         .route(TowerRoute::any("/{*rest}", app));
     if let Some(state) = state {
         builder = builder.with(state);
@@ -525,6 +526,21 @@ async fn instance_create(cx: &Cx, payload_json: String) -> topcoat::Result<Strin
         .cloned()
         .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
     crate::network::api::instances::create_instance_from_args(&state, payload_json)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
+/// Delete a VM instance through the guarded write path (TC-9b).
+///
+/// Same service call as `DELETE /api/v1/vm/instances/{id}` (`delete:all` or
+/// `write:vm` there).
+#[procedure("/api/topcoat/vm/delete")]
+async fn vm_delete(cx: &Cx, id: String) -> topcoat::Result<String> {
+    require_write(cx, &["delete:all", "write:vm"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    crate::network::api::vm::delete_instance_from_args(&state, id)
         .await
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
@@ -1162,5 +1178,74 @@ mod tests {
         assert!(listed
             .iter()
             .any(|instance| instance.model_id == "tc9b-model"));
+    }
+
+    /// TC-9b: the VM delete procedure keeps the delete:all/write:vm guard.
+    #[cfg(feature = "test-utils")]
+    #[tokio::test]
+    async fn vm_delete_guards_write_and_removes() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use crate::vm::{VmIsolation, VmResources};
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let manager = Arc::new(crate::vm::VmManager::new());
+        state.attach_vm_manager_for_test(manager.clone()).unwrap();
+        let base = serve(Some(state)).await;
+        let client = reqwest::Client::new();
+        let resources = VmResources {
+            cpu_cores: 1,
+            memory_mb: 256,
+            gpu_required: false,
+            gpu_scheduling_policy: None,
+        };
+        let instance = manager
+            .create_instance(
+                "tc9b-del".to_string(),
+                resources,
+                VmIsolation::ProcessSandbox,
+            )
+            .await
+            .unwrap();
+        let id = instance.id.to_string();
+        let args = format!("[\"{id}\"]");
+        let url = format!("{base}/api/topcoat/vm/delete");
+
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // Operator holds no write:vm/delete:all -> 403.
+        let operator = generate_token("operator", UserRole::Operator).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        let admin = generate_token("admin", UserRole::Admin).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let listed = manager.list_instances().await;
+        assert!(!listed.iter().any(|instance| instance.id.to_string() == id));
     }
 }
