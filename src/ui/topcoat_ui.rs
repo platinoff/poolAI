@@ -5,10 +5,11 @@
 //! `/ui` pages keep working unchanged. Specific Topcoat routes win over the
 //! catch-all (proven in the `topcoat-pilot` bin, 2026-12-15).
 
+use std::collections::HashMap;
 use std::future::Future;
 
 use topcoat::{
-    context::Cx,
+    context::{try_context, Cx},
     router::{
         error::{forbidden, unauthorized},
         page,
@@ -19,8 +20,11 @@ use topcoat::{
     view::{view, View},
 };
 
+use crate::core::state::ApiContext;
 use crate::memory::{memory_shard_from_raid, MemoryShardId, MemoryShardRef, MemoryShardStore};
 use crate::network::auth::{has_any_permission, validate_token, Claims};
+use crate::rewards::{RewardLevel, RewardType};
+use crate::services::rewards_service::RewardsService;
 
 const POLL_TEMPLATE: &str = r#"
 async function poll(id, url) {
@@ -53,8 +57,11 @@ fn poll_script(targets: &[(&str, &str)]) -> String {
 
 /// Wraps the existing axum app: Topcoat owns the migrated pages, everything
 /// else falls through to axum unchanged.
-pub fn topcoat_router(app: axum::Router) -> Router {
-    Router::builder()
+///
+/// `state` registers [`ApiContext`] in the request context for the write
+/// procedures; the unit tests pass `None` unless they exercise a write.
+pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
+    let mut builder = Router::builder()
         .page(status)
         .page(health)
         .page(metrics)
@@ -67,8 +74,12 @@ pub fn topcoat_router(app: axum::Router) -> Router {
         .page(topology)
         .page(grid)
         .route(memory_register)
-        .route(TowerRoute::any("/{*rest}", app))
-        .build()
+        .route(reward_create)
+        .route(TowerRoute::any("/{*rest}", app));
+    if let Some(state) = state {
+        builder = builder.with(state);
+    }
+    builder.build()
 }
 
 /// The read-only pages served by Topcoat (also the parity-test list).
@@ -332,15 +343,69 @@ async fn memory_register(
     Ok(saved.shard_id.0)
 }
 
+/// Create a reward through the guarded write path (TC-9b).
+///
+/// Same engine call as `POST /api/v1/rewards` (`RequireWriteAll` there), so the
+/// guard requires `write:all`. Args are strings because Topcoat procedures take
+/// positional request values; `base_amount` and `metadata_json` are parsed here.
+#[procedure("/api/topcoat/rewards/create")]
+async fn reward_create(
+    cx: &Cx,
+    user_id: String,
+    reward_type: String,
+    level: String,
+    base_amount: String,
+    description: String,
+    metadata_json: String,
+) -> topcoat::Result<String> {
+    require_write(cx, &["write:all"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    if user_id.trim().is_empty() {
+        return Err(topcoat::Error::msg("user_id is required"));
+    }
+    let base_amount = base_amount
+        .trim()
+        .parse::<f64>()
+        .map_err(|_| topcoat::Error::msg("base_amount must be a number"))?;
+    if !base_amount.is_finite() || base_amount < 0.0 {
+        return Err(topcoat::Error::msg(
+            "base_amount must be a finite non-negative number",
+        ));
+    }
+    let reward_type = serde_json::from_value::<RewardType>(serde_json::Value::String(reward_type))
+        .map_err(|_| topcoat::Error::msg("unknown reward_type"))?;
+    let level = serde_json::from_value::<RewardLevel>(serde_json::Value::String(level))
+        .map_err(|_| topcoat::Error::msg("unknown level"))?;
+    let metadata = if metadata_json.trim().is_empty() {
+        HashMap::new()
+    } else {
+        serde_json::from_str::<HashMap<String, String>>(&metadata_json)
+            .map_err(|error| topcoat::Error::msg(format!("metadata_json: {error}")))?
+    };
+    let reward = RewardsService::create_reward(
+        &state,
+        user_id.trim().to_string(),
+        reward_type,
+        level,
+        base_amount,
+        description,
+        metadata,
+    )
+    .await;
+    Ok(reward.id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// Serves the shell on an ephemeral loopback port with a marker axum app.
-    async fn serve() -> String {
+    async fn serve(state: Option<ApiContext>) -> String {
         let app =
             axum::Router::new().route("/marker", axum::routing::get(|| async { "axum-marker" }));
-        let router = topcoat_router(app);
+        let router = topcoat_router(app, state);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         tokio::spawn(async move {
@@ -358,7 +423,7 @@ mod tests {
 
     #[tokio::test]
     async fn migrated_pages_answer_200_and_fallbacks_reach_axum() {
-        let base = serve().await;
+        let base = serve(None).await;
         let client = reqwest::Client::new();
         for path in MIGRATED_PAGES {
             let r = client
@@ -383,7 +448,7 @@ mod tests {
         use crate::core::user_manager::UserRole;
         use crate::network::auth::generate_token;
 
-        let base = serve().await;
+        let base = serve(None).await;
         let client = reqwest::Client::new();
         let shard_id = format!("tc9b-shard-{}", std::process::id());
         let args = format!("[\"artifact-a\",\"1.0\",\"{shard_id}\",\"\"]");
@@ -424,5 +489,59 @@ mod tests {
         assert_eq!(response.status(), reqwest::StatusCode::OK);
         let listed = MemoryShardStore::global().list().unwrap();
         assert!(listed.iter().any(|shard| shard.shard_id.0 == shard_id));
+    }
+
+    /// TC-9b: the rewards write procedure requires `write:all`, fails closed,
+    /// and the admin case reaches the real rewards engine through the context.
+    #[tokio::test]
+    async fn reward_create_requires_admin_and_creates() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state.clone())).await;
+        let client = reqwest::Client::new();
+        let user_id = format!("tc9b-user-{}", std::process::id());
+        let args =
+            format!("[\"{user_id}\",\"Performance\",\"Gold\",\"10.0\",\"tc9b reward\",\"{{}}\"]");
+        let url = format!("{base}/api/topcoat/rewards/create");
+
+        // No Authorization header -> 401, no mutation.
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // Operator holds write:jobs but not write:all -> 403.
+        let operator = generate_token("operator", UserRole::Operator).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        // Admin holds write:all -> the reward is created in the engine.
+        let admin = generate_token("admin", UserRole::Admin).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
+        let created = RewardsService::user_rewards(&state, &user_id).await;
+        assert_eq!(created.len(), 1);
+        assert_eq!(created[0].user_id, user_id);
     }
 }

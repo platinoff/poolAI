@@ -76,6 +76,8 @@ pub async fn start_server(addr: SocketAddr, app_state: ApiContext) {
             info!("Discovery service started successfully");
         }
     }
+    // TC-9b: the Topcoat write procedures need the same state the axum API holds.
+    let topcoat_ctx = app_state.clone();
     let app = {
         let router = Router::new()
             // Trailing-slash compat for UI entrypoint.
@@ -133,7 +135,7 @@ pub async fn start_server(addr: SocketAddr, app_state: ApiContext) {
             info!("HTTPS is disabled in configuration, starting HTTP server");
             let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
             info!("Server listening on {}", addr);
-            serve_app(listener, app).await;
+            serve_app(listener, app, topcoat_ctx).await;
             return;
         }
 
@@ -142,7 +144,7 @@ pub async fn start_server(addr: SocketAddr, app_state: ApiContext) {
             Err(e) => {
                 warn!("Invalid TLS policy: {}. Falling back to HTTP.", e);
                 let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
-                serve_app(listener, app).await;
+                serve_app(listener, app, topcoat_ctx).await;
                 return;
             }
         };
@@ -178,7 +180,7 @@ pub async fn start_server(addr: SocketAddr, app_state: ApiContext) {
                 info!("Starting HTTP server on {}", addr);
                 let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
                 info!("Server listening on {}", addr);
-                serve_app(listener, app).await;
+                serve_app(listener, app, topcoat_ctx).await;
             }
         }
     }
@@ -189,20 +191,20 @@ pub async fn start_server(addr: SocketAddr, app_state: ApiContext) {
         info!("Starting HTTP server on {}", addr);
         let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
         info!("Server listening on {}", addr);
-        serve_app(listener, app).await;
+        serve_app(listener, app, topcoat_ctx).await;
     }
 }
 
 /// TC-9a: serve the app with Topcoat as the outer router when the
 /// `topcoat-ui` feature is on; the default path stays plain axum.
 #[cfg(feature = "topcoat-ui")]
-async fn serve_app(listener: tokio::net::TcpListener, app: axum::Router) {
-    let router = crate::ui::topcoat_ui::topcoat_router(app);
+async fn serve_app(listener: tokio::net::TcpListener, app: axum::Router, ctx: ApiContext) {
+    let router = crate::ui::topcoat_ui::topcoat_router(app, Some(ctx));
     topcoat::serve(listener, router).await.unwrap();
 }
 
 /// TC-9a: default path - plain axum, unchanged.
 #[cfg(not(feature = "topcoat-ui"))]
-async fn serve_app(listener: tokio::net::TcpListener, app: axum::Router) {
+async fn serve_app(listener: tokio::net::TcpListener, app: axum::Router, _ctx: ApiContext) {
     axum::serve(listener, app).await.unwrap();
 }
