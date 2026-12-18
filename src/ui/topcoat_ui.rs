@@ -79,6 +79,8 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(job_schedule)
         .route(user_create)
         .route(vm_create)
+        .route(job_lease)
+        .route(job_lease_renew)
         .route(TowerRoute::any("/{*rest}", app));
     if let Some(state) = state {
         builder = builder.with(state);
@@ -442,6 +444,32 @@ async fn vm_create(cx: &Cx, name: String, isolation: String) -> topcoat::Result<
         .cloned()
         .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
     crate::network::api::vm::create_instance_from_args(&state, name, isolation)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
+/// Acquire a job lease through the guarded write path (TC-9b).
+///
+/// Same store call as `POST /api/v1/jobs/{id}/lease` (`RequireWriteJobs`).
+#[procedure("/api/topcoat/jobs/lease")]
+async fn job_lease(cx: &Cx, id: String, lease_owner: String) -> topcoat::Result<String> {
+    require_write(cx, &["write:jobs", "write:all"])?;
+    crate::network::api::jobs::acquire_lease_from_args(id, lease_owner)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
+/// Renew a job lease through the guarded write path (TC-9b).
+///
+/// Same store call as `POST /api/v1/jobs/{id}/lease/renew`.
+#[procedure("/api/topcoat/jobs/lease/renew")]
+async fn job_lease_renew(cx: &Cx, id: String, lease_epoch: String) -> topcoat::Result<String> {
+    require_write(cx, &["write:jobs", "write:all"])?;
+    let lease_epoch = lease_epoch
+        .trim()
+        .parse::<u64>()
+        .map_err(|_| topcoat::Error::msg("lease_epoch must be a number"))?;
+    crate::network::api::jobs::renew_lease_from_args(id, lease_epoch)
         .await
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
@@ -825,5 +853,88 @@ mod tests {
         assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
         let listed = manager.list_instances().await;
         assert!(listed.iter().any(|instance| instance.name == "tc9b-vm"));
+    }
+
+    /// TC-9b: the lease procedures keep the jobs guard and drive the store.
+    #[tokio::test]
+    async fn job_lease_procedures_guard_and_drive_store() {
+        use crate::core::user_manager::UserRole;
+        use crate::job::JobStore;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state)).await;
+        let client = reqwest::Client::new();
+        let operator = generate_token("operator", UserRole::Operator).unwrap();
+
+        // Create a job through the write procedure to lease it.
+        let create_url = format!("{base}/api/topcoat/jobs/create");
+        let payload = "{\"kind\":\"inference\",\"priority\":1}";
+        let create_args = format!("[{}]", serde_json::Value::String(payload.to_string()));
+        let body = client
+            .post(&create_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body(create_args)
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        let job_id: String = serde_json::from_str(&body).unwrap_or(body);
+
+        let lease_url = format!("{base}/api/topcoat/jobs/lease");
+        let lease_args = format!("[\"{job_id}\",\"tc9b-owner\"]");
+
+        let response = client
+            .post(&lease_url)
+            .header("content-type", "application/json")
+            .body(lease_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&lease_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(lease_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        let response = client
+            .post(&lease_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body(lease_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+
+        // Renew with the epoch the store holds after the acquire.
+        let stored = JobStore::global().get(&job_id).unwrap().unwrap();
+        let epoch = stored.lease_epoch.unwrap();
+        let renew_url = format!("{base}/api/topcoat/jobs/lease/renew");
+        let renew_args = format!("[\"{job_id}\",\"{epoch}\"]");
+        let response = client
+            .post(&renew_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body(renew_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
     }
 }

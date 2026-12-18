@@ -268,8 +268,16 @@ async fn acquire_job_lease(
     Path(id): Path<String>,
     Json(body): Json<AcquireJobLeaseRequest>,
 ) -> Result<Json<JobDetailResponse>, HttpAppError> {
-    match store().acquire_lease(&id, body.lease_owner) {
-        Ok(job) => Ok(Json(JobDetailResponse { job })),
+    let job = acquire_lease_impl(&id, body.lease_owner).await?;
+    Ok(Json(JobDetailResponse { job }))
+}
+
+async fn acquire_lease_impl(
+    id: &str,
+    lease_owner: Option<String>,
+) -> Result<JobRecord, HttpAppError> {
+    match store().acquire_lease(id, lease_owner) {
+        Ok(job) => Ok(job),
         Err(AppError::RestError {
             code: "lease_already_active",
             message,
@@ -282,14 +290,30 @@ async fn acquire_job_lease(
     }
 }
 
+/// Positional entrypoint for the Topcoat write procedure (TC-9b).
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn acquire_lease_from_args(
+    id: String,
+    lease_owner: String,
+) -> Result<String, HttpAppError> {
+    let owner = (!lease_owner.trim().is_empty()).then(|| lease_owner.trim().to_string());
+    let job = acquire_lease_impl(&id, owner).await?;
+    Ok(job.spec.id.0)
+}
+
 async fn renew_job_lease(
     _auth: RequireWriteJobs,
     State(_ctx): State<ApiContext>,
     Path(id): Path<String>,
     Json(body): Json<RenewJobLeaseRequest>,
 ) -> Result<Json<JobDetailResponse>, HttpAppError> {
-    match store().renew_lease(&id, body.lease_epoch) {
-        Ok(job) => Ok(Json(JobDetailResponse { job })),
+    let job = renew_lease_impl(&id, body.lease_epoch).await?;
+    Ok(Json(JobDetailResponse { job }))
+}
+
+async fn renew_lease_impl(id: &str, lease_epoch: u64) -> Result<JobRecord, HttpAppError> {
+    match store().renew_lease(id, lease_epoch) {
+        Ok(job) => Ok(job),
         Err(AppError::RestError {
             code: "lease_epoch_rejected",
             message,
@@ -308,6 +332,16 @@ async fn renew_job_lease(
         .with_status(StatusCode::CONFLICT)),
         Err(e) => Err(HttpAppError::new(e)),
     }
+}
+
+/// Positional entrypoint for the Topcoat write procedure (TC-9b).
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn renew_lease_from_args(
+    id: String,
+    lease_epoch: u64,
+) -> Result<String, HttpAppError> {
+    let job = renew_lease_impl(&id, lease_epoch).await?;
+    Ok(job.spec.id.0)
 }
 
 async fn patch_job(
