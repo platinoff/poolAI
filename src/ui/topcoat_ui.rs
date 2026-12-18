@@ -78,6 +78,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(job_create)
         .route(job_schedule)
         .route(user_create)
+        .route(vm_create)
         .route(TowerRoute::any("/{*rest}", app));
     if let Some(state) = state {
         builder = builder.with(state);
@@ -430,6 +431,21 @@ async fn job_schedule(cx: &Cx) -> topcoat::Result<String> {
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
 
+/// Create a VM instance through the guarded write path (TC-9b).
+///
+/// Same service call as `POST /api/v1/vm/instances` (`write:all` or
+/// `write:vm` there), so the guard accepts the same permissions.
+#[procedure("/api/topcoat/vm/create")]
+async fn vm_create(cx: &Cx, name: String, isolation: String) -> topcoat::Result<String> {
+    require_write(cx, &["write:all", "write:vm"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    crate::network::api::vm::create_instance_from_args(&state, name, isolation)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
 /// Create a user through the guarded write path (TC-9b).
 ///
 /// Same user manager and fields as `POST /api/v1/users` (`admin:all` there),
@@ -755,5 +771,59 @@ mod tests {
         let body = response.text().await.unwrap();
         assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
         assert!(body.contains("scheduled="), "body: {body}");
+    }
+
+    /// TC-9b: the VM create procedure keeps the `write:vm`/`write:all` guard
+    /// and stores the instance in the attached manager.
+    #[cfg(feature = "test-utils")]
+    #[tokio::test]
+    async fn vm_create_guards_write_and_stores() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let manager = Arc::new(crate::vm::VmManager::new());
+        state.attach_vm_manager_for_test(manager.clone()).unwrap();
+        let base = serve(Some(state)).await;
+        let client = reqwest::Client::new();
+        let args = "[\"tc9b-vm\",\"ProcessSandbox\"]";
+        let url = format!("{base}/api/topcoat/vm/create");
+
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // Operator holds write:jobs/workers/models but not write:vm -> 403.
+        let operator = generate_token("operator", UserRole::Operator).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        let admin = generate_token("admin", UserRole::Admin).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let listed = manager.list_instances().await;
+        assert!(listed.iter().any(|instance| instance.name == "tc9b-vm"));
     }
 }

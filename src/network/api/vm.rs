@@ -216,6 +216,35 @@ async fn vm_instance_create_handler(
     }
 }
 
+/// Positional entrypoint for the Topcoat write procedure (TC-9b).
+///
+/// Same service call as the axum handler above; the procedure owns the
+/// `write:all`/`write:vm` guard.
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn create_instance_from_args(
+    ctx: &ApiContext,
+    name: String,
+    isolation: String,
+) -> Result<String, HttpAppError> {
+    let isolation = serde_json::from_value::<vm::VmIsolation>(serde_json::Value::String(isolation))
+        .map_err(|_| HttpAppError::new(AppError::ValidationError("unknown isolation".into())))?;
+    let resources = vm::VmResources {
+        cpu_cores: 1,
+        memory_mb: 256,
+        gpu_required: false,
+        gpu_scheduling_policy: None,
+    };
+    match VmService::create_instance(ctx, name, resources, isolation).await {
+        Ok(instance) => Ok(instance.id.to_string()),
+        Err(VmMutationError::ManagerUnavailable) => Err(HttpAppError::new(
+            AppError::SubsystemUnavailable("VM manager not available".to_string()),
+        )),
+        Err(VmMutationError::Operation(error)) => Err(HttpAppError::new(AppError::InternalError(
+            format!("Failed to create VM instance: {error}"),
+        ))),
+    }
+}
+
 async fn vm_instance_update_handler(
     State(ctx): State<ApiContext>,
     Extension(claims): Extension<Claims>,
