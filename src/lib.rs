@@ -128,6 +128,12 @@
 // an architectural follow-up.
 #![allow(clippy::result_large_err)]
 
+// Shared env lock / EnvGuard for env-mutating tests (see module docs).
+// Never compiled into production builds; integration tests opt in via the
+// `test-utils` feature.
+#[cfg(any(test, feature = "test-utils"))]
+pub mod test_support;
+
 // Core modules
 pub mod core;
 pub mod grid;

@@ -12,14 +12,7 @@ use poolai::grid::galaxy_replication_metrics::{
 use poolai::network::api::create_api_routes;
 use poolai::observability::{self, metrics_handler};
 use serde_json::{json, Value};
-use std::sync::{Mutex, OnceLock};
 use tower::ServiceExt;
-
-static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
-fn env_lock() -> std::sync::MutexGuard<'static, ()> {
-    ENV_LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
-}
 
 fn grid_app() -> Router {
     observability::init_prometheus();
@@ -59,7 +52,7 @@ async fn request_json(
 
 #[tokio::test]
 async fn replication_rate_cap_http_wire_ph_s891() {
-    let _guard = env_lock();
+    let _guard = poolai::test_support::env_lock();
     let prior = std::env::var(ENV_REPLICATION_MAX_PER_HOUR).ok();
     std::env::set_var(ENV_REPLICATION_MAX_PER_HOUR, "1");
     reset_replication_strict_metrics_for_test();

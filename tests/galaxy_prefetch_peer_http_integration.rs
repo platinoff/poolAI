@@ -12,8 +12,7 @@ use poolai::grid::galaxy_prefetch_peer_pull::{
 
 #[test]
 fn prefetch_peer_http_fetch_increments_metric_ph_s574() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     reset_prefetch_metrics_for_test();
 
     let mut server = mockito::Server::new();

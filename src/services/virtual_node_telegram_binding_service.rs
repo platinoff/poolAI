@@ -97,6 +97,7 @@ mod tests {
 
     #[test]
     fn bind_and_lookup_roundtrip() {
+        let _guard = crate::test_support::global_state_lock();
         VirtualNodeTelegramBindingService::clear_all();
         VirtualNodeTelegramBindingService::bind("tg-42", Some("chat-99".into()), "worker-a");
         let b = VirtualNodeTelegramBindingService::lookup("tg-42").expect("binding");

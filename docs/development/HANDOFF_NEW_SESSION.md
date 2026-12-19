@@ -1,5 +1,48 @@
 # Передача контексту новій сесії (PoolAI)
 
+## Gate-автоматизація 2026-12-18 (Muse Linux): `cargo gate`
+- Одна команда локального гейту наявним механізмом проєкту (Rust bin + alias, як `test-ci`): `cargo gate` = fmt `--check` → ratio (`poolai-loc-audit --min-ratio 0.95`, тверда підлога 95%, stretch 96% advisory у звіті; вивід у `target/gate-rust-ratio.json`, щоб гейт не бруднив треканий `docs/development/rust_ratio.json`) → deny → clippy `--all-targets -D warnings` → `cargo test --lib`. Порядок cheap-first, fail-fast (`--keep-going` є), таймінг кожного кроку, підсумок PASS/FAIL/SKIP, exit ≠ 0 при фейлі (2 — usage). `--quick` = fmt+ratio+clippy без тестів/deny. `--test-ci` замінює lib-тести повною матрицею `cargo test-ci` — опція є, локально цією бандою НЕ ганялась (вердикт CI, owner policy 2026-11-18); `--quick --test-ci` разом = usage-помилка. Код: `src/bin/poolai_gate.rs` (+4 юніт-тести, `cargo test --bin poolai-gate`), `[[bin]] poolai-gate` у Cargo.toml, alias `gate` у `.cargo/config.toml` поруч із `test-ci`/`test-raft-ci` (їх не чіпав).
+- Deny чесно SKIP: `deny.toml` у репо нема (політика — рішення власника, окремий пункт у SECURITY-банді нижче), тож крок каже SKIP з причиною, не фейковий PASS. З'явиться `deny.toml` — крок сам почне ганяти `cargo deny check licenses bans advisories` (нема бінарника cargo-deny = теж SKIP). Ratio тут не in-process (аудит живе тільки в біні на 4.2k рядків) — теплий прогін 0.5s, холодний лінк біна платить один раз і гріє лібу для test-кроку. Головний дубль канону: clippy і test компілюють ті самі цілі різними драйверами/профілями — не лікується без зміни канону, тільки теплий `target/` + `--quick` на ітераціях. Профілі збірки не мінялись.
+- Гейт Linux цифрами (ця VM): `--quick` PASS 64.4s (fmt 3.2 / ratio 2.2, 95.79% підлога ✅ stretch 96% ще ні / clippy 58.9 холодний), повний локальний PASS 123.4s (fmt 3.0 / ratio 0.5 / deny SKIP нема deny.toml / clippy 0.6 теплий / lib-тести 119.3, з них сам прогін 643/0/1 ignored за 59.4s). `K8S_OPENAPI_ENABLED_VERSION=1.28` gate підставляє дочірнім cargo, якщо не задано; решта env недоторкана.
+- **SubQ під Windows (MSYS2, канон):** `export PATH="/c/Users/plati/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"; unset RUSTUP_TOOLCHAIN; export K8S_OPENAPI_ENABLED_VERSION=1.28; cd /s/rust/poolAI; cargo gate` — одна команда замість fmt/clippy/check вручну; повний `cargo test-ci` як і раніше тільки CI (або `cargo gate --test-ci` на машині, де це дозволено). Ризик Windows той самий, що в GSV: test-крок релінкує біни, запущений `poolai-gate.exe` залочений — у нормі зовнішній `cargo run` щойно зібрав його з тих самих сорсів (перелінку нема), правки посеред гейту можуть дати locked-exe помилку — перезапустити. Windows-збірка цією бандою НЕ перевірялась.
+- Лишилось: Windows-гейт SubQ; `deny.toml`/CI advisories — owner-банда (gate підхопить автоматично); clippy свідомо не розширено до `--workspace` (канон root package; розширення може підняти нові warnings у crates — окреме рішення).
+
+## 🔴 ПРИЙМАННЯ 2026-12-18 — Muse (Linux) → SubQ (Windows S:/rust)
+
+Власник скаже: **«продовжуй згідно планів»** — це і є інструкція прийняти цю гілку.
+Автор роботи нижче: **Muse у Linux** (2026-12-18), Windows-збірка НЕ перевірялась — її перевіряє **SubQ під Windows**.
+
+- **Гілка:** `linux-port` поверх `main`; пуш у GitHub заблокований, доки власник не вибере репозиторії для GitHub App (403 Resource not accessible by integration). Коли гілка з'явиться на remote — `git fetch origin && git checkout linux-port`.
+- **Коміти Muse (від бази до HEAD, без цього handoff-коміту):**
+  - `f8a2a20` UIX-8.8: galaxy_horizon_bands_02 required-features test-utils,prometheus (63 помилки clippy)
+  - `402c76f` спільний env/global-state лок lib-тестів, RAII EnvGuard
+  - `fc01113` міграція 44 інтеграційних ENV_LOCK на спільний лок
+  - `6513fa6` README + анімовані SVG + SECURITY.md
+- **Що зроблено:** blocking CI clippy no-features знову зелений; флакі env-тестів убито спільним локом (fn-local static ENV_LOCK ніколи не синхронізував); README чесний про dev-only дефолтну збірку.
+- **Безпека (банда 2026-12-18, окремий коміт поверх `a4152e0`):** `/raft/*` shared-secret auth (`POOLAI_RAFT_SECRET` → header `x-poolai-raft-secret`, constant-time, 401; транспорт шле секрет; без секрету — dev-сумісний open + гучний startup warn, harness не ламається); паролі — salted PBKDF2-HMAC-SHA256 210k (тільки наявні `hmac`/`sha2`/`rand`, без нових залежностей), legacy `sha256$`/plaintext верифікуються й апгрейдяться при логіні, порівняння constant-time; TLS: https enabled + невалідна політика/сертифікати = fail-closed exit, HTTP-fallback лише за явним `POOLAI_TLS_ALLOW_HTTP_FALLBACK=1`. Глобальний auth-middleware свідомо НЕ додано (зламав би UI shell/login/health/discovery) — per-route write-auth лишається owner-paced, див. SECURITY.md п.1. Плюс 4 pre-existing clippy warnings у `tests/raft_integration.rs`.
+- **Гейт на Linux (Muse):** fmt чисто, clippy 0 (no-features і jwt,https), lib 641/0 стабільно на --test-threads=2 і =4, bands_02 93/93, OpenAPI gap 0, vision-sync rev 514 ok, ratio 95.78%. Security-банда: fmt чисто, clippy `--all-targets --features raft,https,jwt,test-utils -D warnings` 0 (лише pre-existing manifest-warning `urlencoding`), lib 643/0/1 ignored, raft_auth 2/2 + raft_wire 3/3, ratio 95.78%.
+- **Ризики саме Windows-збірки:** повний cargo test-ci вердикт тільки CI (270 тест-файлів, локально не ганявся); UX-3 CI для закриття UIX-8.8; Windows MSYS2 гейт обов'язковий.
+- **Наступні банди за планом:** CI test-ci + UX-3; ~30 іменованих не-ENV локів у тестах; безпека owner-банди лишилось: per-route write-auth покриття / глобальний auth-middleware (рішення власника, SECURITY.md п.1), argon2 + persistent user store, rate-limit wiring, deny.toml/CI advisories; openraft міграція — рішення власника. Власнику для кластера: задати `POOLAI_RAFT_SECRET` на всіх членах.
+
+**Кроки приймання SubQ (MSYS2 bash, канон):**
+```bash
+export PATH="/c/Users/plati/.cargo/bin:$HOME/.cargo/bin:/ucrt64/bin:/usr/bin:$PATH"
+unset RUSTUP_TOOLCHAIN  # rust-toolchain.toml пінить stable-x86_64-pc-windows-gnu; ${USER} в MSYS порожній
+cd /s/rust/poolAI
+git fetch origin && git checkout linux-port && git status -sb
+cargo fmt --all -- --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+# ratio: канонічний loc-audit проєкту/GSV --stretch-96, де він є
+git checkout main && git merge --no-ff linux-port
+git push origin main && git branch -d linux-port && git push origin --delete linux-port
+```
+
+**Критерії готовності приймання:** MSYS2-гейт зелений на Windows, merge у базову гілку, гілку `linux-port` видалено локально й на remote, цей handoff оновлено одним рядком про merge (дата, merge-коміт). Якщо гейт червоний — не мерджити, зафіксувати першу помилку тут і окремою бандою фіксити; Windows-гілки коду не переписувати заради Linux.
+**Не чіпати без власника:** RS27-5 рішення, owner-gate проєкти, секрети/`.env*`/`data/*`, `git add -A` заборонено.
+
+---
+
 > **Екосистемний канон (2026-11-17):** [`../../../GSV/docs/gsv/GSV_ECOSYSTEM_SYMBIOSIS.md`](../../../GSV/docs/gsv/GSV_ECOSYSTEM_SYMBIOSIS.md) — GSV «тато» (операційний план) · poolAI «мама» (FM/management план); повний стан усіх 17 дерев, дублі poolAI↔GSV, адаптований план розвантаження poolAI (P0–P4), протокол пошуку зламаних функцій/дублів. До P1-owner-go poolAI-trunk не рухати; лише вказівник тут.
 
 **Оновлено:** 2026-12-02 (UIX-6.1..6.7 read-only `/ui/*` complete · UIX-6.5..6.7 `b0ed5b9d4` · GSV ticket `t-1796175536773089600`)

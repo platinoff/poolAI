@@ -131,13 +131,10 @@ mod tests {
     use super::*;
     use crate::job::{JobId, JobKind, JobSpec};
     use chrono::Utc;
-    use std::sync::{Mutex, OnceLock};
     use tempfile::TempDir;
 
-    static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
     fn env_lock() -> std::sync::MutexGuard<'static, ()> {
-        ENV_LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
+        crate::test_support::env_lock()
     }
 
     #[test]

@@ -12,6 +12,8 @@
 
 **UIX-8.6 done (2026-12-12, session 3):** owner picked **disabled by default** + **env config**. `RaftEnvConfig` (`POOLAI_RAFT_{ENABLED,NODE_ID,MEMBERS,PEERS,DATA_DIR,ELECTION_TIMEOUT_MS,HEARTBEAT_MS}`), node built in `main` from the **global** `RaidManager`, `attach_raft_node` (no longer test-only), `/raft/*` merged into the server router only when attached. Gates: `cargo test-raft-ci` green (10 tests across 3 binaries), `raft_integration` 14/14, clippy `raft,test-utils` lib 0, live `/raft/vote` 404 → 422 when enabled. `openraft` migration stays a separate owner band; `/raft/*` auth is an open owner decision. Remaining UI queue: **UIX-8.8** (full gate, CI).
 
+**UIX-8.8 Linux gate (2026-12-18, branch `linux-port`):** P6.2 collapse had dropped the `required-features` of the merged suites, so blocking CI clippy `--all-targets --no-default-features` failed with 63 unresolved imports in `galaxy_horizon_bands_02`; restored `[[test]] required-features = ["test-utils", "prometheus"]`. Local Linux evidence: fmt clean, clippy all-targets no-features and `jwt,https` green (`-D warnings`), `cargo test --lib --test-threads=1` 638/0, `galaxy_horizon_bands_02` 93/93, OpenAPI gap audit 0 missing, vision-sync `--check` rev 514 ok, ratio 95.78%. Remaining for UIX-8.8 close: full `cargo test-ci` verdict in CI + UX-3 CI. Note: lib tests at `--test-threads=2` flake on env/global-state races (per-test `static ENV_LOCK` does not exclude other tests); canon `--test-threads=1` is the mitigation until a shared test lock lands.
+
 Maintenance mode (FM §5.15) · band 127 drained.
 
 Enterprise horizon v2 (FM §5.14b / §5.17) · Project close extension (FM §5.18 @ S2278).

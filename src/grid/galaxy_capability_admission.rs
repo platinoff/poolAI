@@ -114,6 +114,7 @@ mod tests {
 
     #[test]
     fn rejects_telegram_edge_gpu_without_probe_ph_s540() {
+        let _guard = crate::test_support::global_state_lock();
         reset_probe_success_for_test();
         let err = check_telegram_edge_capability_admission(Some("tg-edge"), "inference:gpu")
             .expect_err("reject");
@@ -124,6 +125,7 @@ mod tests {
 
     #[test]
     fn admits_after_probe_success_ph_s540() {
+        let _guard = crate::test_support::global_state_lock();
         reset_probe_success_for_test();
         reset_peer_capabilities_for_test();
         record_raid_artifact_probe_success("tg-edge");
@@ -135,6 +137,7 @@ mod tests {
 
     #[test]
     fn rejects_gpu_without_passthrough_capability_ph_s562() {
+        let _guard = crate::test_support::global_state_lock();
         reset_probe_success_for_test();
         reset_peer_capabilities_for_test();
         record_raid_artifact_probe_success("tg-edge");

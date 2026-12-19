@@ -41,8 +41,7 @@ async fn get_json(app: &Router, uri: &str) -> (StatusCode, serde_json::Value) {
 
 #[tokio::test]
 async fn grid_telegram_seats_read_api_ph_s505() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     reset_telegram_seats_for_test();
     VirtualNodeTelegramWalletService::clear_all();
     std::env::set_var(ENV_TELEGRAM_SEAT_LIMIT, "5");

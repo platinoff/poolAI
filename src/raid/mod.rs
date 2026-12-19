@@ -1557,6 +1557,7 @@ mod tests {
 
     #[test]
     fn test_raid_config_respects_poolai_raid_base_path_env() {
+        let _guard = crate::test_support::env_lock();
         const KEY: &str = "POOLAI_RAID_BASE_PATH";
         let custom = PathBuf::from("./data/test-raid-env-override");
         std::env::set_var(KEY, custom.as_os_str());

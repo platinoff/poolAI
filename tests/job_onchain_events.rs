@@ -8,15 +8,8 @@ use poolai::core::state::ApiContext;
 use poolai::job::{events_dir_from_env, JobStore};
 use poolai::network::api::create_api_routes;
 use serde_json::json;
-use std::sync::{Mutex, OnceLock};
 use tempfile::TempDir;
 use tower::ServiceExt;
-
-static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
-fn env_lock() -> std::sync::MutexGuard<'static, ()> {
-    ENV_LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
-}
 
 fn jobs_app() -> Router {
     Router::new()
@@ -26,7 +19,7 @@ fn jobs_app() -> Router {
 
 #[tokio::test]
 async fn patch_to_rewarded_appends_job_completed_ndjson() {
-    let _guard = env_lock();
+    let _guard = poolai::test_support::env_lock();
     let tmp = TempDir::new().expect("tempdir");
     std::env::set_var(
         "POOLAI_ONCHAIN_EVENTS_DIR",

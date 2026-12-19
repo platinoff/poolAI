@@ -257,10 +257,8 @@ mod tests {
     /// test binary on LAN stands (production verify key seeded in the shell profile).
     /// Tests signing with the dev fixture key must clear both overrides deterministically
     /// (same env-hygiene law as the band-234 bus-flake hardening).
-    static CAP_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
     fn lock_dev_verify_env() -> std::sync::MutexGuard<'static, ()> {
-        let guard = CAP_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let guard = crate::test_support::env_lock();
         std::env::remove_var(ENV_CAPABILITY_VERIFY_KEY);
         std::env::remove_var(ENV_CAPABILITY_VERIFY_PK_HEX);
         guard

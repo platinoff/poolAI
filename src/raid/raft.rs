@@ -77,6 +77,7 @@ impl Default for RaftConfig {
 /// | `POOLAI_RAFT_DATA_DIR` | `$POOLAI_DATA_PATH/raft` or `data/raft` | log/snapshot dir |
 /// | `POOLAI_RAFT_ELECTION_TIMEOUT_MS` | `1000` | election timeout |
 /// | `POOLAI_RAFT_HEARTBEAT_MS` | `100` | heartbeat interval |
+/// | `POOLAI_RAFT_SECRET` | unset (open + startup warning) | shared secret required on `/raft/*` when set; same value on every member |
 #[cfg(feature = "raft")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RaftEnvConfig {

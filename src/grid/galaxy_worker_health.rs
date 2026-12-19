@@ -87,8 +87,7 @@ mod tests {
 
     #[test]
     fn consecutive_misses_mark_unhealthy_ph_s522() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         reset_worker_health_for_test();
         std::env::set_var(ENV_HEARTBEAT_UNHEALTHY_THRESHOLD, "3");
         assert!(!on_heartbeat_miss("peer-a"));

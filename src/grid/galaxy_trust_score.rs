@@ -369,6 +369,7 @@ mod tests {
 
     #[test]
     fn evaluate_result_settlement_gate_uses_default_score() {
+        let _guard = crate::test_support::global_state_lock();
         reset_settlement_gate_metrics_for_test();
         let cfg = TrustScoreGateConfig::default_stub();
         assert_eq!(
@@ -389,6 +390,7 @@ mod tests {
 
     #[test]
     fn record_settlement_gate_verdict_increments_counters() {
+        let _guard = crate::test_support::global_state_lock();
         reset_settlement_gate_metrics_for_test();
         record_settlement_gate_verdict(SettlementGateVerdict::PayoutEligible);
         record_settlement_gate_verdict(SettlementGateVerdict::PayoutEligible);
@@ -402,6 +404,7 @@ mod tests {
 
     #[test]
     fn record_settlement_gate_verdict_not_applicable_ph_s364() {
+        let _guard = crate::test_support::global_state_lock();
         reset_settlement_gate_metrics_for_test();
         record_settlement_gate_verdict(SettlementGateVerdict::NotApplicable);
         record_settlement_gate_verdict(SettlementGateVerdict::NotApplicable);
@@ -412,6 +415,7 @@ mod tests {
 
     #[test]
     fn observe_last_trust_score_stores_effective_score() {
+        let _guard = crate::test_support::global_state_lock();
         reset_last_trust_score_for_test();
         observe_last_trust_score(72);
         assert_eq!(last_trust_score(), 72);
@@ -425,6 +429,7 @@ mod tests {
 
     #[test]
     fn gate_evaluations_and_default_score_counters_ph_s394_s395() {
+        let _guard = crate::test_support::global_state_lock();
         reset_settlement_gate_metrics_for_test();
         let cfg = TrustScoreGateConfig::default_stub();
         evaluate_result_settlement_gate(Some("tg-peer"), Some(80), &cfg);
@@ -438,6 +443,7 @@ mod tests {
 
     #[test]
     fn explicit_score_counter_ph_s405() {
+        let _guard = crate::test_support::global_state_lock();
         reset_settlement_gate_metrics_for_test();
         let cfg = TrustScoreGateConfig::default_stub();
         evaluate_result_settlement_gate(Some("tg-peer"), Some(55), &cfg);
@@ -450,6 +456,7 @@ mod tests {
 
     #[test]
     fn configured_min_trust_for_payout_reads_env_ph_s374() {
+        let _guard = crate::test_support::env_lock();
         let prior = std::env::var(ENV_MIN_TRUST_PAYOUT).ok();
         std::env::set_var(ENV_MIN_TRUST_PAYOUT, "62");
         assert_eq!(configured_min_trust_for_payout(), 62);
@@ -461,6 +468,7 @@ mod tests {
 
     #[test]
     fn apply_verification_trust_delta_ph_s456() {
+        let _guard = crate::test_support::global_state_lock();
         reset_settlement_gate_metrics_for_test();
         assert_eq!(apply_verification_trust_delta("match", 50), 60);
         assert_eq!(apply_verification_trust_delta("mismatch", 50), 0);

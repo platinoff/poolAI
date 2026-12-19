@@ -19,14 +19,7 @@ use poolai::grid::stand_smoke_metrics_parity::{
 };
 use poolai::network::api::create_api_routes;
 use serde_json::json;
-use std::sync::{Mutex, OnceLock};
 use tower::ServiceExt;
-
-static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
-fn env_lock() -> std::sync::MutexGuard<'static, ()> {
-    ENV_LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
-}
 
 fn grid_app() -> Router {
     Router::new()
@@ -54,7 +47,7 @@ async fn get_json(app: &Router, uri: &str) -> (StatusCode, serde_json::Value) {
 
 #[tokio::test]
 async fn horizon_s870_band_solana_onchain_cleared_ph_s879() {
-    let _guard = env_lock();
+    let _guard = poolai::test_support::env_lock();
     reset_onchain_submit_metrics_for_test();
 
     assert_eq!(

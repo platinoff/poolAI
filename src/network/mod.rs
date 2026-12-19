@@ -88,7 +88,16 @@ pub async fn start_server(addr: SocketAddr, app_state: ApiContext) {
         // Raft RPC (`/raft/*`) exists only when a Raft node was attached at startup.
         #[cfg(feature = "raft")]
         let router = match app_state.raft_node() {
-            Some(node) => router.merge(api::raft_rpc::create_raft_rpc_routes(node)),
+            Some(node) => {
+                if crate::raid::raft_transport::raft_secret_from_env().is_none() {
+                    tracing::warn!(
+                        "⚠️ Raft RPC (/raft/*) is UNAUTHENTICATED: set POOLAI_RAFT_SECRET \
+                         (same long random value on every cluster member) or keep this \
+                         port on a trusted cluster network only"
+                    );
+                }
+                router.merge(api::raft_rpc::create_raft_rpc_routes(node))
+            }
             None => router,
         };
 
@@ -142,10 +151,22 @@ pub async fn start_server(addr: SocketAddr, app_state: ApiContext) {
         let tls_policy = match tls_config::TlsConfig::from_https_config(&https_config) {
             Ok(policy) => policy,
             Err(e) => {
-                warn!("Invalid TLS policy: {}. Falling back to HTTP.", e);
-                let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
-                serve_app(listener, app, topcoat_ctx).await;
-                return;
+                if tls_http_fallback_allowed() {
+                    warn!(
+                        "⚠️ Invalid TLS policy: {}. POOLAI_TLS_ALLOW_HTTP_FALLBACK is set — \
+                         serving plain HTTP (INSECURE).",
+                        e
+                    );
+                    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+                    serve_app(listener, app, topcoat_ctx).await;
+                    return;
+                }
+                tracing::error!(
+                    "Invalid TLS policy: {}. Refusing to fall back to plain HTTP \
+                     (set POOLAI_TLS_ALLOW_HTTP_FALLBACK=1 to opt in explicitly).",
+                    e
+                );
+                std::process::exit(1);
             }
         };
 
@@ -173,14 +194,27 @@ pub async fn start_server(addr: SocketAddr, app_state: ApiContext) {
                     .unwrap();
             }
             Err(e) => {
-                warn!(
-                    "Failed to load TLS certificates (cert={}, key={}): {}. Falling back to HTTP.",
-                    cert_paths.cert, cert_paths.key, e
+                if tls_http_fallback_allowed() {
+                    warn!(
+                        "⚠️ Failed to load TLS certificates (cert={}, key={}): {}. \
+                         POOLAI_TLS_ALLOW_HTTP_FALLBACK is set — serving plain HTTP (INSECURE).",
+                        cert_paths.cert, cert_paths.key, e
+                    );
+                    info!("Starting HTTP server on {}", addr);
+                    let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
+                    info!("Server listening on {}", addr);
+                    serve_app(listener, app, topcoat_ctx).await;
+                    return;
+                }
+                tracing::error!(
+                    "Failed to load TLS certificates (cert={}, key={}): {}. \
+                     Refusing to fall back to plain HTTP \
+                     (set POOLAI_TLS_ALLOW_HTTP_FALLBACK=1 to opt in explicitly).",
+                    cert_paths.cert,
+                    cert_paths.key,
+                    e
                 );
-                info!("Starting HTTP server on {}", addr);
-                let listener = tokio::net::TcpListener::bind(addr).await.unwrap();
-                info!("Server listening on {}", addr);
-                serve_app(listener, app, topcoat_ctx).await;
+                std::process::exit(1);
             }
         }
     }
@@ -195,6 +229,26 @@ pub async fn start_server(addr: SocketAddr, app_state: ApiContext) {
     }
 }
 
+/// TLS downgrade guard (security band 2026-12-18): when HTTPS is enabled in
+/// config but the TLS policy/certificates are invalid, the server fails
+/// closed instead of silently serving plain HTTP. The old fallback remains
+/// available only as an explicit operator opt-in:
+/// `POOLAI_TLS_ALLOW_HTTP_FALLBACK=1` (also `true`/`yes`/`on`).
+#[cfg(feature = "https")]
+fn tls_http_fallback_allowed() -> bool {
+    tls_http_fallback_allowed_from(|key| std::env::var(key).ok())
+}
+
+#[cfg(feature = "https")]
+fn tls_http_fallback_allowed_from(lookup: impl Fn(&str) -> Option<String>) -> bool {
+    matches!(
+        lookup("POOLAI_TLS_ALLOW_HTTP_FALLBACK")
+            .as_deref()
+            .map(str::trim),
+        Some("1" | "true" | "yes" | "on")
+    )
+}
+
 /// TC-9a: serve the app with Topcoat as the outer router when the
 /// `topcoat-ui` feature is on; the default path stays plain axum.
 #[cfg(feature = "topcoat-ui")]
@@ -207,4 +261,22 @@ async fn serve_app(listener: tokio::net::TcpListener, app: axum::Router, ctx: Ap
 #[cfg(not(feature = "topcoat-ui"))]
 async fn serve_app(listener: tokio::net::TcpListener, app: axum::Router, _ctx: ApiContext) {
     axum::serve(listener, app).await.unwrap();
+}
+
+#[cfg(all(test, feature = "https"))]
+mod tests {
+    use super::tls_http_fallback_allowed_from;
+
+    #[test]
+    fn tls_http_fallback_is_explicit_opt_in_only() {
+        assert!(!tls_http_fallback_allowed_from(|_| None));
+        assert!(!tls_http_fallback_allowed_from(|_| Some("0".into())));
+        assert!(!tls_http_fallback_allowed_from(|_| Some("".into())));
+        for raw in ["1", "true", "yes", "on", " 1 "] {
+            assert!(
+                tls_http_fallback_allowed_from(|_| Some(raw.into())),
+                "{raw:?} must opt in"
+            );
+        }
+    }
 }

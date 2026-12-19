@@ -219,6 +219,10 @@ name = "poolai-loc-audit"
 path = "src/bin/poolai_loc_audit.rs"
 
 [[bin]]
+name = "poolai-gate"
+path = "src/bin/poolai_gate.rs"
+
+[[bin]]
 name = "poolai-openapi-gap-audit"
 path = "src/bin/poolai_openapi_gap_audit.rs"
 
@@ -292,6 +296,11 @@ required-features = ["test-utils"]
 [[test]]
 name = "raft_wire_integration"
 path = "tests/raft_wire_integration.rs"
+required-features = ["raft", "test-utils"]
+
+[[test]]
+name = "raft_auth_integration"
+path = "tests/raft_auth_integration.rs"
 required-features = ["raft", "test-utils"]
 
 [[test]]
@@ -752,6 +761,41 @@ required-features = ["test-utils", "prometheus"]
 [[test]]
 name = "galaxy_cross_region_egress_mb_integration"
 path = "tests/galaxy_cross_region_egress_mb_integration.rs"
+required-features = ["test-utils", "prometheus"]
+
+# These four take the shared env lock from `poolai::test_support`, which is
+# compiled only under `test-utils` (never into production builds), so they
+# join the gated set above. `cargo test-ci` enables the feature and runs
+# them; a bare no-feature `cargo test` now skips them, same as the rest of
+# the test-utils integration suites.
+[[test]]
+name = "discovery_capability_production_verify_integration"
+path = "tests/discovery_capability_production_verify_integration.rs"
+required-features = ["test-utils"]
+
+[[test]]
+name = "galaxy_protocol_register_integration"
+path = "tests/galaxy_protocol_register_integration.rs"
+required-features = ["test-utils"]
+
+[[test]]
+name = "job_onchain_events"
+path = "tests/job_onchain_events.rs"
+required-features = ["test-utils"]
+
+[[test]]
+name = "telegram_wallet_devnet_verify_integration"
+path = "tests/telegram_wallet_devnet_verify_integration.rs"
+required-features = ["test-utils"]
+
+# P6.2 collapse merged 93 galaxy_horizon suites into bands_02; several call
+# `test-utils` reset helpers and the prometheus scrape surface, so the merged
+# target needs the same required-features the individual suites had. Without
+# this, blocking CI clippy `--all-targets --no-default-features` fails with
+# 63 unresolved-import errors. `cargo test-ci` enables both features.
+[[test]]
+name = "galaxy_horizon_bands_02"
+path = "tests/galaxy_horizon_bands_02.rs"
 required-features = ["test-utils", "prometheus"]
 
 [features]

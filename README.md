@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="docs/assets/presentations/poolai-hero.svg" alt="PoolAI — AI Mining Pool Management System, Rust-first." width="100%">
+  <img src="docs/assets/hero.svg" alt="PoolAI — AI mining pool management: glowing pool core with orbiting worker nodes, Rust-first" width="100%">
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-yellow.svg" alt="MIT"></a>
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-90%E2%80%9395%25-orange?logo=rust" alt="Rust 90–95%"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-95.78%25-orange?logo=rust" alt="Rust 95.78% (poolai-loc-audit)"></a>
   <a href="https://github.com/sponsors/platinoff"><img src="https://img.shields.io/badge/sponsor-GitHub-ea4aaa?logo=github-sponsors" alt="Sponsor"></a>
   <img src="https://img.shields.io/badge/live_UI-127.0.0.1%3A8080-22d3ee" alt="Live UI port 8080">
 </p>
@@ -14,6 +14,10 @@
 > 🇺🇦 Українськомовні матеріали: концепція та індекс у [`docs/concept/`](docs/concept/) та [`docs/INDEX_2026-03-17.md`](docs/INDEX_2026-03-17.md) (окремого `README.uk.md` у корені немає).
 
 PoolAI is a comprehensive distributed system for managing AI mining pools with integration of generative models, GPU optimization, and automated resource management.
+
+**Role in the ecosystem:** PoolAI is a standalone product and the *genetic parent* of the [GSV](https://github.com/platinoff/GSV) ecosystem — the GSV hub (vision server + VDT kit) grew out of PoolAI's multi-agent workflow DNA, but PoolAI is not a subfolder of GSV and ships from its own repository. Ecosystem canon (symbiosis, product registry, shared skills) lives in the GSV repo; the pointer stub here is [`GSV/README.md`](GSV/README.md). Canon rules that bind this repo: Rust-first (≥95% product LOC, audited by `poolai-loc-audit`), no Python, one band → one commit, full `cargo test-ci` verdict in CI.
+
+> ⚠️ **Default build is development-only:** default Cargo features are empty — without `--features jwt,https` tokens are unsigned dev tokens over plain HTTP, the server binds `0.0.0.0:8080`, and a bootstrap admin is seeded. Read [`SECURITY.md`](SECURITY.md) before exposing the port anywhere.
 
 ## Galaxy docs vision (інтерактивна карта доків — проєкт GSV)
 
@@ -48,6 +52,12 @@ PoolAI is a comprehensive distributed system for managing AI mining pools with i
 
 **Strategy:** [`docs/development/RUST_RATIO_STRATEGY_2026-06-13.md`](docs/development/RUST_RATIO_STRATEGY_2026-06-13.md) · testing [`.cursor/rules/poolai-testing-policy.mdc`](.cursor/rules/poolai-testing-policy.mdc).
 
+<p align="center">
+  <img src="docs/assets/architecture.svg" alt="PoolAI architecture: clients, axum network layer, services, domain modules (pool, raid/Raft, vm, ml, cloud), workspace crates" width="100%">
+</p>
+
+Layers follow the code: `src/network/` (axum router, auth, discovery, enterprise API) → `src/services/` → domain modules (`pool`, `raid`, `vm`, `ml`, `cloud`, `grid`, `job`, `memory`, `rewards`, `runtime`, `platform`) → workspace crates (`poolai-ui-core`, `poolai-ui-wasm`, `poolai-solana-adapter`, `poolai-rig-sandbox`). Binaries: `poolai` (server, default-run), `poolai-worker`, `poolai-telegram-bot`, plus audit/stand tools (`poolai-loc-audit`, `poolai-openapi-gap-audit`, `poolai-vision-sync`, …).
+
 **No Python** in the repository (0× `.py`; ML/TurboQuant — `src/ml/` on Rust). OpenAPI route audit: `cargo run --bin poolai-openapi-gap-audit`. Cursor agents: [`.cursor/rules/runtime-stack-policy.mdc`](.cursor/rules/runtime-stack-policy.mdc).
 
 1. **Кореневий [`README.md`](README.md)** (цей файл) — швидкий старт, збірка, CI, посилання нижче.
@@ -67,7 +77,7 @@ PoolAI is a comprehensive distributed system for managing AI mining pools with i
 
 **Версія в репозиторії:** `0.2.2` (див. `Cargo.toml`). **Робоча гілка:** `main`.
 
-Зрілий **MVP і модулі Stage 1–3** здані й покриті тестами; **Galaxy Grid wire:** PH-S65…S1918 ✅ (phase F Ratio96 stand smoke). **Rust ratio:** **95.15%** (hold **95%** advisory). **Vision:** manifest rev **514**. **§5.12:** **1** відкритих (band 114 ✅ · band 115 next) · tech **PH-SVC75…SVC84** Cursor **3.13.21** ✅ · наступна сесія **`абракадабра`** (band 115) — [`NEXT_SESSION_PROMPT.md`](docs/development/NEXT_SESSION_PROMPT.md).
+Зрілий **MVP і модулі Stage 1–3** здані й покриті тестами; **Galaxy Grid wire:** PH-S65…S1918 ✅ (phase F Ratio96 stand smoke). **Rust ratio:** **95.78%** (`poolai-loc-audit`, 2026-12-18; hold **95%** advisory; docs/.md/.svg excluded from the denominator). **Vision:** manifest rev **514**. **§5.12:** **1** відкритих (band 114 ✅ · band 115 next) · tech **PH-SVC75…SVC84** Cursor **3.13.21** ✅ · наступна сесія **`абракадабра`** (band 115) — [`NEXT_SESSION_PROMPT.md`](docs/development/NEXT_SESSION_PROMPT.md).
 
 **Репозиторій:** [github.com/platinoff/poolAI](https://github.com/platinoff/poolAI)
 
@@ -233,7 +243,7 @@ For a detailed status view see `docs/status/STABLE_STATE_SUMMARY.md`. Documentat
 - **JWT authentication** with role-based access control
 - **WebSocket security** with token validation
 - **HTTPS/TLS support** with self-signed certificates
-- **Rate limiting** and DDoS protection
+- **Rate limiting** module (not yet wired into the router — see [`SECURITY.md`](SECURITY.md))
 
 ### 🌐 **Real-time Communication**
 - **WebSocket endpoints** for live metrics
@@ -296,6 +306,10 @@ If the MSYS2 dirs are not on your Windows `PATH`, add permanently:
 Then restart your terminal.
 
 ### Quick Start
+
+<p align="center">
+  <img src="docs/assets/quickstart.svg" alt="PoolAI quickstart flow: clone, cargo build, cargo run on port 8080, cargo test-ci" width="100%">
+</p>
 
 1. **Clone the repository**
    ```bash
@@ -361,6 +375,25 @@ cargo run --features enterprise,ml,cloud
 POOLAI_CONFIG_PATH=./custom_config.toml RUST_LOG=debug cargo run --features enterprise
 ```
 
+**Cargo features** (verified against `Cargo.toml`; default = none):
+
+| Feature | What it enables |
+|---|---|
+| `jwt` | Signed JWT auth (jsonwebtoken, rust_crypto). **Without it: unsigned dev tokens — dev only.** Set `POOLAI_JWT_SECRET`. |
+| `https` | TLS via axum-server + rustls (config: `config.https.example.toml`). Without it: plain HTTP. |
+| `enterprise` | `/api/enterprise/*` (tenancy, OAuth/SAML, audit, monitoring) |
+| `ml` | AI/ML pipeline, AutoML, federated, TurboQuant (`src/ml/`) |
+| `cloud` / `cloud-sdk` | Cloud integration; SDKs (k8s-openapi, AWS, Azure) — needs `K8S_OPENAPI_ENABLED_VERSION=1.28` |
+| `raft` | Raft consensus for distributed RAID; `/raft/*` mounted only with `POOLAI_RAFT_ENABLED=1` |
+| `prometheus` / `otel` | `GET /metrics` pull metrics / OpenTelemetry OTLP tracing |
+| `tgbot` | Telegram bot binary (`poolai-telegram-bot`) |
+| `job-store-sqlite` | SQLite job store (`POOLAI_JOB_STORE=sqlite`) |
+| `topcoat-ui` / `topcoat-pilot` | Server-rendered Rust UI shell / pilot harness |
+| `vm-isolation-linux` / `-windows` | VM isolation backends |
+| `test-utils` | Test-only state attach helpers |
+
+Key env vars: `POOLAI_HTTP_PORT` (default `8080`, binds `0.0.0.0`), `POOLAI_JWT_SECRET`, `POOLAI_BOOTSTRAP_ADMIN_PASSWORD`, `POOLAI_RAFT_ENABLED`, `RUST_LOG`.
+
 ### Default users and first login
 
 On first startup the server seeds built-in accounts (see `UserManager::initialize` in `src/core/user_manager.rs`): **Admin** `admin` / `admin123`, plus operator and viewer test users. For a fresh dev install you can sign in at `/ui/auth` with those credentials; you do **not** need to create the primary admin via API first.
@@ -400,62 +433,63 @@ The JWT token is stored in localStorage (and refreshed via `/api/v1/refresh`) fo
 - **Advanced UI**: Modern dashboard with real-time monitoring (**implemented**, further polish optional)
 - **CI/CD**: Automated testing and deployment pipelines (**configured**, can be extended with perf benchmarks)
 
-## 🔒 Security & HTTPS
+## 🔒 Security
 
-### Security Architecture
+**Honest status first:** the default build is development-only (unsigned dev
+tokens, plain HTTP, `0.0.0.0:8080`, seeded bootstrap admin). Production
+minimum is `--features jwt,https` + `POOLAI_JWT_SECRET` +
+`POOLAI_BOOTSTRAP_ADMIN_PASSWORD`, behind a firewall/proxy. The full posture,
+known limitations (per-route auth coverage, `/raft/*` auth as an open owner
+decision, password hashing, TLS HTTP-fallback, unmaintained `chrono`
+RUSTSEC-2026-0543) and an operator hardening checklist live in
+[`SECURITY.md`](SECURITY.md); design notes in [`docs/SECURITY.md`](docs/SECURITY.md).
 
-PoolAI implements a comprehensive security model with multiple deployment options:
+What is in place today:
 
-#### Development Mode (HTTPS)
-- HTTPS on localhost with self-signed certificates
-- JWT authentication for API access
-- CORS enabled for local development
-
-#### Production Mode (HTTPS)
-- TLS 1.3 encryption for all communications
-- Automatic certificate management with Let's Encrypt
-- HSTS headers for enhanced security
-- Rate limiting and DDoS protection
-
-### Security Features
-
-- **Authentication**: JWT-based API authentication ✅
-- **Authorization**: Role-based access control (Admin, Operator, Viewer) ✅
-- **Encryption**: TLS 1.3 for transport, AES-256 for data at rest ✅
-- **Rate Limiting**: Configurable request limits ✅
-- **CORS**: Configurable cross-origin resource sharing ✅
-- **Security Headers**: HSTS, CSP, X-Frame-Options ✅
-- **WebSocket Security**: WSS with JWT authentication ✅
+- **Authentication**: JWT (feature `jwt`, signature + expiry, secret rotation
+  with grace window); RBAC roles Admin / Operator / Viewer with per-route
+  permission checks (`check_permission`)
+- **Transport**: TLS via rustls (feature `https`); security-headers
+  middleware on all responses
+- **Audit**: `cargo deny check advisories` — no RUSTSEC vulnerabilities and
+  no yanked crates in the lockfile at the 2026-12-18 audit (one unmaintained
+  advisory: `chrono`); no tracked secrets/keys; `unsafe` limited to 5
+  Windows FFI blocks
 
 ## 🧪 Testing
 
-### Unit Tests
+Canon: the full matrix verdict lives in **GitHub Actions**
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml), ubuntu + windows) —
+local boxes run fmt/clippy/check plus targeted tests (owner policy
+2026-11-18: `test-ci` does not run on the small Windows box).
 
 ```bash
-cargo test
+cargo fmt --all -- --check
+cargo clippy --all-targets --no-default-features -- -D warnings
+cargo clippy --all-targets --features jwt,https -- -D warnings
+
+# Full suite (alias in .cargo/config.toml):
+# test -j 1 --lib --tests --features ml,enterprise,cloud,test-utils,job-store-sqlite,prometheus -- --test-threads=1
+cargo test-ci
+
+# Raft wire suite:
+cargo test-raft-ci
+
+# Lib tests only (fast local signal):
+cargo test --lib -- --test-threads=1
+
+# Rust ratio audit (hold ≥95%):
+cargo run --bin poolai-loc-audit -- --warn-below 0.93 --target 0.95 --stretch 0.96 --min-ratio 0.95 --advisory
+
+# Dependency advisories:
+cargo deny check advisories
 ```
 
-### Integration Tests
-
-```bash
-cargo test --test integration
-```
-
-### Security Tests
-
-```bash
-# Run security audit
-cargo audit
-
-# Test HTTPS endpoints
-curl -k https://localhost:8080/api/v1/status
-
-# Test WebSocket secure connection
-wscat -c wss://localhost:8080/ws/metrics
-
-# Test rewards system
-curl -k https://localhost:8080/api/v1/rewards
-```
+**`--test-threads=1` is canon, not superstition:** tests mutate process-global
+state (env vars, registries), so they serialize through a shared test-support
+lock (`crate::test_support::env_lock`, migrated 2026-12-18) and the suite runs
+single-threaded in CI. Cloud SDK builds additionally need
+`K8S_OPENAPI_ENABLED_VERSION=1.28`.
 
 ## 🤝 Contributing
 
@@ -466,7 +500,7 @@ We welcome contributions! Please see our [Contributing Guidelines](.github/CONTR
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Make your changes following our [coding standards](.github/CONTRIBUTING.md#coding-standards)
-4. Commit using [Conventional Commits](docs/GIT_COMMIT_GUIDELINES.md) format
+4. Commit using [Conventional Commits](docs/archive/2026-11/GIT_COMMIT_GUIDELINES.md) format
 5. Push to the branch (`git push origin feature/amazing-feature`)
 6. Open a Pull Request using our [PR template](.github/PULL_REQUEST_TEMPLATE.md)
 
@@ -492,7 +526,7 @@ We welcome contributions! Please see our [Contributing Guidelines](.github/CONTR
 | [`docs/development/README.md`](docs/development/README.md) | Індекс планів у `development/` |
 | [`docs/openapi.yaml`](docs/openapi.yaml) | OpenAPI (REST) |
 
-**Додатково (історія та зрізи):** [`docs/status/CURRENT_STATUS.md`](docs/status/CURRENT_STATUS.md), [`docs/status/STABLE_STATE_SUMMARY.md`](docs/status/STABLE_STATE_SUMMARY.md), [`docs/development/NEXT_DEVELOPMENT_PHASE.md`](docs/development/NEXT_DEVELOPMENT_PHASE.md), [`docs/development/NEXT_STEPS_PLAN.md`](docs/development/NEXT_STEPS_PLAN.md), [`docs/concept/poolAI_concept.txt`](docs/concept/poolAI_concept.txt).
+**Додатково (історія та зрізи):** [`docs/status/CURRENT_STATUS.md`](docs/status/CURRENT_STATUS.md), [`docs/status/STABLE_STATE_SUMMARY.md`](docs/status/STABLE_STATE_SUMMARY.md), [`docs/development/NEXT_DEVELOPMENT_PHASE.md`](docs/development/NEXT_DEVELOPMENT_PHASE.md), [`docs/development/NEXT_STEPS_PLAN.md`](docs/development/NEXT_STEPS_PLAN.md), [`docs/concept/poolAI_concept_root.txt`](docs/concept/poolAI_concept_root.txt).
 
 ## 📄 License
 
@@ -532,5 +566,5 @@ PoolAI is MIT and maintained in the open. If the dashboard or the kit saves you 
 ---
 
 **PoolAI** — distributed AI mining pool management.  
-**Version:** 0.2.2 (`Cargo.toml`) · **Docs updated:** 2026-05-19 · **Repository:** [github.com/platinoff/poolAI](https://github.com/platinoff/poolAI)  
+**Version:** 0.2.2 (`Cargo.toml`) · **Docs updated:** 2026-12-18 · **Repository:** [github.com/platinoff/poolAI](https://github.com/platinoff/poolAI)  
 **Наступні орієнтири:** Stage 4.3–4.4 (cloud / ML); канонічний план — [`docs/development/NEXT_STEPS_ARCHITECT_2026-03-17.md`](docs/development/NEXT_STEPS_ARCHITECT_2026-03-17.md); старт сесії — [`docs/development/HANDOFF_NEW_SESSION.md`](docs/development/HANDOFF_NEW_SESSION.md); витяг функціоналу — [`docs/catalog/FUNCTIONALITY_DIGEST_2026-04-06.md`](docs/catalog/FUNCTIONALITY_DIGEST_2026-04-06.md); беклог функцій — [`docs/catalog/FUNCTION_MANAGEMENT.md`](docs/catalog/FUNCTION_MANAGEMENT.md).

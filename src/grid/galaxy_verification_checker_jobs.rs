@@ -82,6 +82,7 @@ mod tests {
 
     #[test]
     fn submit_shadow_checker_job_ph_s534() {
+        let _guard = crate::test_support::global_state_lock();
         reset_verification_checker_job_submit_for_test();
         let jobs = JobStore::open_for_test(None);
         let id = submit_shadow_verification_checker_job(&jobs, "job-edge-1").expect("submit");

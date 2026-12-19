@@ -40,6 +40,7 @@ mod tests {
 
     #[test]
     fn locality_metrics_snapshot_ph_s760() {
+        let _guard = crate::test_support::global_state_lock();
         reset_last_shard_local_hit_ratio_for_test();
         reset_last_hot_tier_hit_ratio_for_test();
         reset_last_cross_region_egress_mb_for_test();

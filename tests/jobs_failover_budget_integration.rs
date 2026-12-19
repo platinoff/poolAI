@@ -34,8 +34,7 @@ fn leased_record(id: &str) -> JobRecord {
 
 #[test]
 fn promote_requeue_sets_fail_reason_ph_s518() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     std::env::set_var(ENV_JOB_MAX_MIGRATIONS_PER_JOB, "3");
 
     let store = JobStore::open_for_test(None);
@@ -53,6 +52,9 @@ fn promote_requeue_sets_fail_reason_ph_s518() {
 
 #[test]
 fn acquire_lease_increments_epoch_after_failover_requeue_ph_s518() {
+    // JobLeaseConfig::from_env() below reads the var the sibling test
+    // mutates; hold the shared env lock on the reader side too.
+    let _guard = poolai::test_support::env_lock();
     let mut record = leased_record("job-failover-2");
     record.status = JobStatus::Submitted;
     record.worker_id = None;

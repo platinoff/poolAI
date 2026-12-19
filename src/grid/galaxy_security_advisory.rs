@@ -91,6 +91,7 @@ mod tests {
 
     #[test]
     fn advisory_list_ph_s586() {
+        let _guard = crate::test_support::global_state_lock();
         reset_security_advisory_for_test();
         let rows = list_security_advisories();
         assert_eq!(rows.len(), 3);
@@ -106,6 +107,7 @@ mod tests {
 
     #[test]
     fn advisory_ack_ph_s573() {
+        let _guard = crate::test_support::global_state_lock();
         reset_security_advisory_for_test();
         assert!(acknowledge_security_advisory("CVE-2026-0001"));
         assert_eq!(advisory_acknowledged_total(), 1);

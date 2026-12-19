@@ -15,14 +15,7 @@ use poolai::grid::galaxy_verify_sampling::ENV_VERIFY_BASE_SAMPLE_RATE;
 use poolai::network::api::create_api_routes;
 use poolai::observability::{self, metrics_handler};
 use serde_json::{json, Value};
-use std::sync::{Mutex, OnceLock};
 use tower::ServiceExt;
-
-static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
-fn env_lock() -> std::sync::MutexGuard<'static, ()> {
-    ENV_LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
-}
 
 fn grid_app() -> Router {
     observability::init_prometheus();
@@ -62,7 +55,7 @@ async fn request_json(
 
 #[tokio::test]
 async fn replication_quorum_strict_tier_blocks_cleared_on_http_ph_s890() {
-    let _guard = env_lock();
+    let _guard = poolai::test_support::env_lock();
     reset_replication_quorum_gate_for_test();
     reset_settlement_pending_verification_metrics_for_test();
     std::env::set_var(ENV_VERIFY_BASE_SAMPLE_RATE, "0");

@@ -6849,8 +6849,7 @@ mod galaxy_horizon_s494_integration {
 
     #[tokio::test]
     async fn metrics_export_horizon_s494_band_ph_s500() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = poolai::test_support::env_lock();
 
         reset_prefetch_metrics_for_test();
         reset_verification_metrics_for_test();
@@ -6989,8 +6988,7 @@ mod galaxy_horizon_s504_integration {
 
     #[tokio::test]
     async fn metrics_export_horizon_s504_band_ph_s513() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = poolai::test_support::env_lock();
 
         reset_verification_metrics_for_test();
         reset_verification_checker_tasks_for_test();
@@ -7100,8 +7098,7 @@ mod galaxy_horizon_s514_integration {
 
     #[tokio::test]
     async fn horizon_s514_band_read_apis_and_metrics_ph_s523() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = poolai::test_support::env_lock();
 
         reset_telegram_seats_for_test();
         reset_worker_health_for_test();
@@ -7208,8 +7205,7 @@ mod galaxy_horizon_s524_integration {
 
     #[tokio::test]
     async fn horizon_s524_band_payout_settlement_and_governance_metrics_ph_s533() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = poolai::test_support::env_lock();
 
         reset_worker_health_for_test();
         reset_governance_metrics_for_test();
@@ -7305,8 +7301,7 @@ mod galaxy_horizon_s670_integration {
 
     #[tokio::test]
     async fn horizon_s670_band_verification_replay_metrics_ph_s679() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = poolai::test_support::env_lock();
 
         reset_verification_metrics_for_test();
         reset_replay_pending_metrics_for_test();
@@ -7403,8 +7398,7 @@ mod galaxy_horizon_s680_integration {
 
     #[tokio::test]
     async fn horizon_s680_band_settlement_trust_metrics_ph_s689() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = poolai::test_support::env_lock();
 
         reset_settlement_metrics_for_test();
         reset_settlement_gate_metrics_for_test();
@@ -7518,8 +7512,7 @@ mod galaxy_horizon_s690_integration {
 
     #[tokio::test]
     async fn horizon_s690_band_replication_pricing_metrics_ph_s699() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = poolai::test_support::env_lock();
 
         reset_replication_strict_metrics_for_test();
         reset_fresh_served_total_for_test();
@@ -7627,8 +7620,7 @@ mod galaxy_horizon_s700_integration {
 
     #[tokio::test]
     async fn horizon_s700_band_admin_wasm_slim_ph_s709() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = poolai::test_support::env_lock();
 
         reset_replication_strict_metrics_for_test();
         reset_fresh_served_total_for_test();
@@ -8685,13 +8677,10 @@ mod galaxy_horizon_s900_integration {
     };
     use poolai_ui_core::pricing::render_grid_pricing_freshness_strip_html;
     use serde_json::{json, Value};
-    use std::sync::{Mutex, OnceLock};
     use tower::ServiceExt;
 
-    static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
     fn env_lock() -> std::sync::MutexGuard<'static, ()> {
-        ENV_LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
+        poolai::test_support::env_lock()
     }
 
     fn grid_app() -> Router {

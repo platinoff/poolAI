@@ -113,6 +113,7 @@ mod tests {
 
     #[test]
     fn submit_replay_job_on_mismatch_ph_s535() {
+        let _guard = crate::test_support::global_state_lock();
         reset_replay_job_submit_for_test();
         let jobs = JobStore::open_for_test(None);
         let id = submit_replay_verification_job(

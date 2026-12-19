@@ -69,6 +69,7 @@ mod tests {
 
     #[test]
     fn record_provider_catalog_lookup_increments_counters_ph_s172() {
+        let _guard = crate::test_support::global_state_lock();
         reset_provider_catalog_metrics_for_test();
         record_provider_catalog_lookup(2);
         record_provider_catalog_lookup(0);
@@ -79,6 +80,7 @@ mod tests {
 
     #[test]
     fn record_provider_fetch_error_increments_counter_ph_s173() {
+        let _guard = crate::test_support::global_state_lock();
         reset_provider_catalog_metrics_for_test();
         record_provider_fetch_error();
         record_provider_fetch_error();
@@ -88,6 +90,7 @@ mod tests {
 
     #[test]
     fn record_provider_fetch_timeout_increments_counter_ph_s900() {
+        let _guard = crate::test_support::global_state_lock();
         reset_provider_catalog_metrics_for_test();
         record_provider_fetch_timeout();
         assert_eq!(provider_timeouts_total(), 1);

@@ -1,33 +1,33 @@
 {
-  "generated_at": "2026-08-14",
+  "generated_at": "2026-12-18",
   "sprint": "PH-S1010",
   "formal_band_min": 0.9,
   "formal_band_max": 0.95,
   "warn_below": 0.93,
   "target_ratio": 0.95,
   "stretch_spirit": 0.96,
-  "advisory_mode": false,
-  "min_ratio": null,
-  "rust_loc": 190888,
-  "non_rust_product_loc": 9921,
-  "product_loc_total": 200809,
-  "rust_ratio": 0.9515,
-  "rust_ratio_pct": 95.15,
+  "advisory_mode": true,
+  "min_ratio": 0.95,
+  "rust_loc": 198568,
+  "non_rust_product_loc": 8738,
+  "product_loc_total": 207306,
+  "rust_ratio": 0.9578497486806943,
+  "rust_ratio_pct": 95.78497486806943,
   "in_formal_band": false,
   "below_warn_threshold": false,
   "below_target": false,
   "below_stretch_spirit": true,
-  "meets_min_ratio": null,
-  "ui_js_loc": 1922,
+  "meets_min_ratio": true,
+  "ui_js_loc": 1923,
   "ui_js_band28_baseline_loc": 2141,
-  "ui_js_loc_reduction": 219,
+  "ui_js_loc_reduction": 218,
   "ratio_95_formal_gate_met": true,
   "stretch_spirit_gate_met": false,
   "e2e_ts_loc": 1160,
   "e2e_ts_band29_baseline_loc": 1155,
   "e2e_ts_loc_reduction": -5,
   "ops_shell_canon_met": true,
-  "migration_advisory_mode": true,
+  "migration_advisory_mode": false,
   "migration_candidate_total": 14,
   "migration_ui_js_candidate_count": 6,
   "migration_e2e_archived_count": 8,
@@ -211,40 +211,36 @@
   "gpu_limits_mode": false,
   "gpu_limits_criteria_total": 10,
   "gpu_limits_criteria_met_count": 0,
-  "gpu_limits_api_mode": true,
+  "gpu_limits_api_mode": false,
   "gpu_limits_api_criteria_total": 10,
-  "gpu_limits_api_criteria_met_count": 10,
-  "gpu_limits_admin_ops_mode": true,
+  "gpu_limits_api_criteria_met_count": 0,
+  "gpu_limits_admin_ops_mode": false,
   "gpu_limits_admin_ops_criteria_total": 10,
-  "gpu_limits_admin_ops_criteria_met_count": 10,
+  "gpu_limits_admin_ops_criteria_met_count": 0,
   "by_category": {
     "e2e_ts": {
       "files": 8,
       "loc": 1160
     },
-    "ops_ps1": {
-      "files": 16,
-      "loc": 1532
-    },
     "ops_shell": {
-      "files": 41,
-      "loc": 4255
+      "files": 48,
+      "loc": 4603
     },
     "rust_benches": {
       "files": 7,
       "loc": 606
     },
     "rust_crates": {
-      "files": 128,
-      "loc": 27470
+      "files": 143,
+      "loc": 30457
     },
     "rust_src": {
-      "files": 302,
-      "loc": 117910
+      "files": 306,
+      "loc": 121042
     },
     "rust_tests": {
-      "files": 358,
-      "loc": 44902
+      "files": 276,
+      "loc": 46463
     },
     "ui_css": {
       "files": 2,
@@ -252,32 +248,26 @@
     },
     "ui_js": {
       "files": 6,
-      "loc": 1922
+      "loc": 1923
     }
   },
   "notes": [
-    "Denominator: product code only (strategy \u00c2\u00a71); docs/yaml/png excluded",
+    "Denominator: product code only (strategy §1); docs/yaml/png excluded",
     "GitHub Languages bar is heuristic; this report uses git-tracked LOC buckets",
     "PH-S165: CI --min-ratio 0.95 hold band (advisory); stretch spirit 96% via --stretch",
-    "PH-S933: ratio_95_formal_gate_met when rust_ratio \u00e2\u2030\u00a5 0.95 (advisory hold when false)",
+    "PH-S933: ratio_95_formal_gate_met when rust_ratio ≥ 0.95 (advisory hold when false)",
     "PH-S934: ui_js_loc_reduction vs band-28 baseline (PH-S925 zriz)",
     "PH-S941: e2e_ts_loc_reduction vs band-29 baseline (PH-S940 zriz)",
-    "PH-S942: stretch_spirit_gate_met when rust_ratio \u00e2\u2030\u00a5 0.96",
+    "PH-S942: stretch_spirit_gate_met when rust_ratio ≥ 0.96",
     "PH-S943: ops_shell_canon_met when no .rs under bin/ or scripts/",
-    "PH-S948: stretch advisory \u00e2\u20ac\u201d below_stretch_spirit is expected until band 29+ migration",
-    "PH-S958: digest band 30 hold advisory \u00e2\u20ac\u201d in_formal_band true; target 95% hold until band 31+",
-    "PH-S968: docs legacy band 31 hold advisory \u00e2\u20ac\u201d in_formal_band true; target 95% hold until band 32+",
-    "PH-S978: concept band 32 hold advisory \u00e2\u20ac\u201d in_formal_band true; target 95% hold until band 33+",
-    "PH-S988: STABLE band 33 hold advisory \u00e2\u20ac\u201d in_formal_band true; target 95% hold until band 34+",
-    "PH-S998: integration gap band 34 hold advisory \u00e2\u20ac\u201d in_formal_band true; target 95% hold until band 35+",
-    "PH-S1008: multi-module band 35 hold advisory \u00e2\u20ac\u201d in_formal_band true; target 95% hold until PH-S1010",
-    "PH-S1010: product-complete band 36 \u00e2\u20ac\u201d ratio_95_formal_gate_met; stretch 96% advisory if below_stretch_spirit",
-    "PH-S1018: owner ops band 37 \u00e2\u20ac\u201d run-poolai quick/light + ops power; formal gate held from PH-S1010 zriz",
-    "PH-S1100: migration_advisory_mode \u00e2\u20ac\u201d ui_js + archived e2e registry for stretch 96%",
-    "PH-S1108: band 46 ratio/rust migration advisory \u00e2\u20ac\u201d formal gate held; stretch pending",
-    "PH-S1872: gpu_limits_api_mode \u00e2\u20ac\u201d GPULimits API contracts + GET /api/v1/gpu-limits (band 123)",
-    "PH-S1876: band 123 GPU limits API \u00e2\u20ac\u201d criteria met vs registry",
-    "PH-S1884: gpu_limits_admin_ops_mode \u00e2\u20ac\u201d dashboard store strip / refresh ops glue / verify hooks (band 124)",
-    "PH-S1888: band 124 GPU limits admin/ops \u00e2\u20ac\u201d criteria met vs registry"
+    "PH-S948: stretch advisory — below_stretch_spirit is expected until band 29+ migration",
+    "PH-S958: digest band 30 hold advisory — in_formal_band true; target 95% hold until band 31+",
+    "PH-S968: docs legacy band 31 hold advisory — in_formal_band true; target 95% hold until band 32+",
+    "PH-S978: concept band 32 hold advisory — in_formal_band true; target 95% hold until band 33+",
+    "PH-S988: STABLE band 33 hold advisory — in_formal_band true; target 95% hold until band 34+",
+    "PH-S998: integration gap band 34 hold advisory — in_formal_band true; target 95% hold until band 35+",
+    "PH-S1008: multi-module band 35 hold advisory — in_formal_band true; target 95% hold until PH-S1010",
+    "PH-S1010: product-complete band 36 — ratio_95_formal_gate_met; stretch 96% advisory if below_stretch_spirit",
+    "PH-S1018: owner ops band 37 — run-poolai quick/light + ops power; formal gate held from PH-S1010 zriz"
   ]
 }

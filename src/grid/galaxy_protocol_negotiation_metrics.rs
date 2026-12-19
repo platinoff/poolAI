@@ -43,6 +43,7 @@ mod tests {
 
     #[test]
     fn record_protocol_negotiation_rejected_ph_s449() {
+        let _guard = crate::test_support::global_state_lock();
         reset_protocol_negotiation_metrics_for_test();
         record_protocol_negotiation_rejected();
         assert_eq!(protocol_negotiation_rejected_total(), 1);
@@ -51,6 +52,7 @@ mod tests {
 
     #[test]
     fn record_protocol_negotiation_accepted_ph_s468() {
+        let _guard = crate::test_support::global_state_lock();
         reset_protocol_negotiation_metrics_for_test();
         record_protocol_negotiation_accepted();
         assert_eq!(protocol_negotiation_accepted_total(), 1);

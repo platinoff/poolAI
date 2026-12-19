@@ -40,6 +40,7 @@ mod tests {
 
     #[test]
     fn capability_admission_metrics_ph_s740() {
+        let _guard = crate::test_support::global_state_lock();
         reset_capability_admission_metrics_for_test();
         record_capability_unsigned_rejected();
         record_capability_signed_accepted();

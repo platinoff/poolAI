@@ -90,8 +90,7 @@ async fn get_text(app: &Router, uri: &str) -> (StatusCode, String) {
 
 #[tokio::test]
 async fn horizon_s568_band_onchain_network_profiles_metrics_ph_s577() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     reset_network_profile_store_for_test();
     reset_onchain_submit_metrics_for_test();

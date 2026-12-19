@@ -13,8 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 #[tokio::test]
 async fn hydrate_network_profiles_on_discovery_start_ph_s529() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()

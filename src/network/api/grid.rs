@@ -958,16 +958,10 @@ mod tests {
     use axum::{routing::get, Router};
     use serde_json::json;
     use std::collections::HashMap;
-    use std::sync::{Mutex as StdMutex, OnceLock as StdOnceLock};
     use tokio::net::TcpListener;
 
-    static PRICING_TEST_LOCK: StdOnceLock<StdMutex<()>> = StdOnceLock::new();
-
     fn pricing_test_lock() -> std::sync::MutexGuard<'static, ()> {
-        PRICING_TEST_LOCK
-            .get_or_init(|| StdMutex::new(()))
-            .lock()
-            .expect("pricing test lock")
+        crate::test_support::global_state_lock()
     }
 
     fn reset_oracle(force_fallback: bool, fallback_quote: Option<u64>) {
@@ -1241,6 +1235,7 @@ mod tests {
 
     #[tokio::test]
     async fn grid_verification_checker_tasks_read_ph_s494() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_verification_metrics::{
             enqueue_verification_checker_task, reset_verification_checker_tasks_for_test,
             reset_verification_metrics_for_test, verification_checker_tasks,
@@ -1265,6 +1260,7 @@ mod tests {
 
     #[tokio::test]
     async fn grid_verification_metrics_read_ph_s670() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_verification_metrics::{
             record_verification_match, record_verification_mismatch,
             reset_verification_metrics_for_test, verification_metrics_snapshot,
@@ -1290,6 +1286,7 @@ mod tests {
 
     #[tokio::test]
     async fn grid_replay_metrics_read_ph_s671() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_replay_metrics::{
             record_replay_pending_scheduled, replay_metrics_snapshot,
             reset_replay_pending_metrics_for_test,
@@ -1313,6 +1310,7 @@ mod tests {
 
     #[tokio::test]
     async fn grid_settlement_metrics_read_ph_s680() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_settlement_metrics::{
             record_settlement_cleared, reset_settlement_metrics_for_test,
             settlement_metrics_snapshot,
@@ -1335,6 +1333,7 @@ mod tests {
 
     #[tokio::test]
     async fn grid_trust_metrics_read_ph_s681() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_trust_score::{
             evaluate_result_settlement_gate, reset_settlement_gate_metrics_for_test,
             trust_metrics_snapshot, TrustScoreGateConfig,
@@ -1358,6 +1357,7 @@ mod tests {
 
     #[tokio::test]
     async fn grid_replication_metrics_read_ph_s690() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_replication::{REPLICATION_STANDARD, REPLICATION_STRICT};
         use crate::grid::galaxy_replication_metrics::{
             evaluate_job_replication_strict, replication_metrics_snapshot,
@@ -1384,6 +1384,7 @@ mod tests {
 
     #[tokio::test]
     async fn grid_pricing_metrics_read_ph_s691() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_pricing_metrics::pricing_metrics_snapshot;
         use crate::grid::galaxy_pricing_oracle::{
             bump_fresh_served_for_test, reset_fresh_served_total_for_test,
@@ -1406,6 +1407,7 @@ mod tests {
 
     #[tokio::test]
     async fn grid_prefetch_metrics_read_ph_s750() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_metrics_snapshot, record_prefetch_backpressure, record_prefetch_pull_bytes,
             reset_prefetch_metrics_for_test,
@@ -1433,6 +1435,7 @@ mod tests {
 
     #[tokio::test]
     async fn grid_locality_metrics_read_ph_s760() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_locality::{
             observe_last_hot_tier_hit_ratio, observe_last_shard_local_hit_ratio,
             reset_last_hot_tier_hit_ratio_for_test, reset_last_shard_local_hit_ratio_for_test,
@@ -1470,6 +1473,7 @@ mod tests {
 
     #[tokio::test]
     async fn grid_payout_batch_metrics_read_ph_s770() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_settlement_metrics::{
             record_settlement_payout_batch, reset_settlement_metrics_for_test,
         };
@@ -1544,8 +1548,7 @@ mod tests {
             update_policy_snapshot, ENV_RELEASE_MANIFEST_URL, ENV_UPDATE_POLICY,
         };
 
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_UPDATE_POLICY, "notify");
         std::env::set_var(
             ENV_RELEASE_MANIFEST_URL,
@@ -1572,6 +1575,7 @@ mod tests {
 
     #[tokio::test]
     async fn grid_governance_metrics_read_ph_s791() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_governance_metrics::{
             governance_metrics_snapshot, record_release_verify_success,
             reset_governance_metrics_for_test, set_update_notify_pending,
@@ -1606,6 +1610,7 @@ mod tests {
 
     #[tokio::test]
     async fn grid_network_profile_read_ph_s497() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_network_profile_store::{
             persist_peer_network_profile, reset_network_profile_store_for_test,
         };

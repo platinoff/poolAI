@@ -725,6 +725,7 @@ mod tests {
 
     #[test]
     fn rank_workers_by_locality_observes_top_shard_local_hit_ratio_ph_s183() {
+        let _guard = crate::test_support::global_state_lock();
         reset_last_shard_local_hit_ratio_for_test();
         let job = task(&["w:emb-1", "w:ckpt-7"], "inference:text", 0.0, None);
         let full = worker("full", "eu-west", 20, &["w:emb-1", "w:ckpt-7"]);
@@ -736,6 +737,7 @@ mod tests {
 
     #[test]
     fn rank_workers_by_locality_observes_top_hot_tier_hit_ratio_ph_s580() {
+        let _guard = crate::test_support::global_state_lock();
         reset_last_hot_tier_hit_ratio_for_test();
         let job = task(&["w:emb-1"], "inference:text", 0.0, None);
         let mut hot = worker("hot", "eu-west", 20, &["w:emb-1"]);
@@ -747,6 +749,7 @@ mod tests {
 
     #[test]
     fn rank_workers_by_locality_observes_cross_region_egress_mb_ph_s185() {
+        let _guard = crate::test_support::global_state_lock();
         reset_last_cross_region_egress_mb_for_test();
         let job = task(&["w:emb-1"], "inference:text", 200.0, Some("eu-west"));
         let remote = worker("remote", "us-east", 40, &[]);
@@ -757,6 +760,7 @@ mod tests {
 
     #[test]
     fn tail_latency_penalty_ph_s603() {
+        let _guard = crate::test_support::global_state_lock();
         reset_tail_latency_penalty_metrics_for_test();
         assert_eq!(
             tail_latency_penalty(20, Some(50), DEFAULT_TAIL_LATENCY_RATIO_THRESHOLD, 0.08),
@@ -784,6 +788,7 @@ mod tests {
 
     #[test]
     fn record_locality_rank_miss_ph_s305() {
+        let _guard = crate::test_support::global_state_lock();
         reset_locality_rank_miss_for_test();
         record_locality_rank_miss();
         assert_eq!(locality_rank_miss_total(), 1);
@@ -792,6 +797,7 @@ mod tests {
 
     #[test]
     fn record_locality_rank_empty_workers_ph_s315() {
+        let _guard = crate::test_support::global_state_lock();
         reset_locality_rank_empty_workers_for_test();
         record_locality_rank_empty_workers();
         assert_eq!(locality_rank_empty_workers_total(), 1);
@@ -800,6 +806,7 @@ mod tests {
 
     #[test]
     fn record_locality_rank_skip_ph_s325() {
+        let _guard = crate::test_support::global_state_lock();
         reset_locality_rank_skip_for_test();
         record_locality_rank_skip();
         assert_eq!(locality_rank_skip_total(), 1);

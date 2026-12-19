@@ -7,8 +7,7 @@ use poolai::grid::galaxy_worker_health::{
 
 #[test]
 fn heartbeat_miss_marks_unhealthy_ph_s522() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     reset_worker_health_for_test();
     std::env::set_var(ENV_HEARTBEAT_UNHEALTHY_THRESHOLD, "2");
 

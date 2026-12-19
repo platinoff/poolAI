@@ -263,6 +263,7 @@ mod tests {
 
     #[test]
     fn bind_wallet_roundtrip() {
+        let _guard = crate::test_support::global_state_lock();
         VirtualNodeTelegramWalletService::clear_all();
         let pubkey = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
         let w =
@@ -276,6 +277,7 @@ mod tests {
 
     #[test]
     fn reject_invalid_pubkey() {
+        let _guard = crate::test_support::global_state_lock();
         VirtualNodeTelegramWalletService::clear_all();
         let err = VirtualNodeTelegramWalletService::bind("9001", "-100123", "bad!", None)
             .expect_err("reject");
@@ -284,8 +286,7 @@ mod tests {
 
     #[test]
     fn wallet_rebind_cooldown_ph_s510() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         VirtualNodeTelegramWalletService::clear_all();
         std::env::set_var(ENV_TELEGRAM_WALLET_REBIND_COOLDOWN_SECS, "86400");
         let pk1 = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";

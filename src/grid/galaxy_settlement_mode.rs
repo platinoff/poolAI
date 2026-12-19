@@ -48,8 +48,7 @@ mod tests {
 
     #[test]
     fn settlement_on_chain_toggle_ph_s550() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::remove_var(ENV_SETTLEMENT_ON_CHAIN);
         assert_eq!(current_settlement_mode(), "offline_batch");
         assert!(!settlement_on_chain_pending());
@@ -61,8 +60,7 @@ mod tests {
 
     #[test]
     fn settlement_mode_offline_vs_on_chain_gate_ph_s774() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::remove_var(ENV_SETTLEMENT_ON_CHAIN);
         assert!(offline_batch_payout_enabled());
         assert_eq!(settlement_mode_gate_label(), "offline_batch_queue");

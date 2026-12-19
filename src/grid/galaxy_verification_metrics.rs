@@ -255,15 +255,8 @@ pub fn evaluate_result_verification_sample_completed(metrics: Option<&serde_json
 }
 
 #[cfg(test)]
-static VERIFICATION_METRICS_TEST_LOCK: std::sync::OnceLock<std::sync::Mutex<()>> =
-    std::sync::OnceLock::new();
-
-#[cfg(test)]
 pub(crate) fn verification_metrics_test_lock() -> std::sync::MutexGuard<'static, ()> {
-    VERIFICATION_METRICS_TEST_LOCK
-        .get_or_init(|| std::sync::Mutex::new(()))
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
+    crate::test_support::global_state_lock()
 }
 
 #[cfg(test)]

@@ -920,15 +920,9 @@ impl GalaxyPricingOracle {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{Mutex as StdMutex, OnceLock as StdOnceLock};
-
-    static METRIC_TEST_LOCK: StdOnceLock<StdMutex<()>> = StdOnceLock::new();
 
     fn metric_test_lock() -> std::sync::MutexGuard<'static, ()> {
-        METRIC_TEST_LOCK
-            .get_or_init(|| StdMutex::new(()))
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
+        crate::test_support::global_state_lock()
     }
 
     fn mock_us_blended() -> Vec<MockProviderQuote> {
@@ -1196,6 +1190,7 @@ mod tests {
 
     #[test]
     fn try_quote_observes_l1_cache_age_ph_s168() {
+        let _guard = crate::test_support::global_state_lock();
         reset_pricing_cache_age_for_test();
         let mut oracle = GalaxyPricingOracle::new(GalaxyPricingConfig {
             cache_ttl_secs: 300,
@@ -1215,6 +1210,7 @@ mod tests {
 
     #[test]
     fn try_quote_observes_last_quote_usd_micro_ph_s174() {
+        let _guard = crate::test_support::global_state_lock();
         reset_last_quote_usd_micro_for_test();
         let mut oracle = GalaxyPricingOracle::new(GalaxyPricingConfig {
             cache_ttl_secs: 300,
@@ -1236,6 +1232,7 @@ mod tests {
 
     #[test]
     fn try_quote_observes_last_market_min_usd_micro_ph_s181() {
+        let _guard = crate::test_support::global_state_lock();
         reset_last_market_min_usd_micro_for_test();
         let mut oracle = GalaxyPricingOracle::new(GalaxyPricingConfig {
             cache_ttl_secs: 300,
@@ -1294,6 +1291,7 @@ mod tests {
 
     #[test]
     fn config_from_env_reads_force_fallback_flag() {
+        let _guard = crate::test_support::env_lock();
         const KEY: &str = ENV_FORCE_FALLBACK;
         std::env::set_var(KEY, "1");
         let cfg = GalaxyPricingConfig::from_env();
@@ -1303,6 +1301,7 @@ mod tests {
 
     #[test]
     fn provider_timeout_from_env_uses_override_or_default() {
+        let _guard = crate::test_support::env_lock();
         std::env::remove_var(ENV_PROVIDER_HTTP_TIMEOUT_MS);
         assert_eq!(
             provider_http_timeout_ms_from_env(),
@@ -1315,6 +1314,7 @@ mod tests {
 
     #[test]
     fn clamp_provider_http_timeout_ms_ph_s900() {
+        let _guard = crate::test_support::env_lock();
         assert_eq!(
             clamp_provider_http_timeout_ms(50),
             MIN_PROVIDER_HTTP_TIMEOUT_MS
@@ -1334,6 +1334,7 @@ mod tests {
 
     #[test]
     fn try_quote_force_fallback_skips_l1_cache() {
+        let _guard = crate::test_support::global_state_lock();
         reset_forced_fallback_total_for_test();
         let key = GalaxyPricingCacheKey {
             task_profile: "inference:text".into(),
@@ -1363,6 +1364,7 @@ mod tests {
 
     #[test]
     fn quote_uses_l2_fallback_when_provider_refresh_unavailable() {
+        let _guard = crate::test_support::global_state_lock();
         reset_forced_fallback_total_for_test();
         let mut fallback = HashMap::new();
         fallback.insert(GalaxyPriceUnitKey::InferenceBlendedToken, 470_000);
@@ -1460,6 +1462,7 @@ mod tests {
 
     #[test]
     fn from_env_loads_provider_catalog_when_env_set() {
+        let _guard = crate::test_support::env_lock();
         const KEY: &str = ENV_PRICING_PROVIDERS;
         std::env::set_var(
             KEY,
@@ -1476,6 +1479,7 @@ mod tests {
 
     #[test]
     fn pricing_provider_catalog_from_env_falls_back_to_bundled_on_invalid_json() {
+        let _guard = crate::test_support::env_lock();
         const KEY: &str = ENV_PRICING_PROVIDERS;
         std::env::set_var(KEY, "not-json");
         let catalog = pricing_provider_catalog_from_env();
@@ -1485,7 +1489,9 @@ mod tests {
     }
 
     #[tokio::test]
+    #[allow(clippy::await_holding_lock)] // global_state_lock held across await by design
     async fn fetch_live_provider_quotes_records_errors_on_unreachable_endpoint_ph_s173() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_pricing_provider_metrics::{
             provider_errors_total, reset_provider_catalog_metrics_for_test,
         };

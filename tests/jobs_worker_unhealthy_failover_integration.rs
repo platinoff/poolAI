@@ -34,8 +34,7 @@ fn leased_record(id: &str, owner: &str) -> JobRecord {
 
 #[test]
 fn worker_unhealthy_requeues_with_fail_reason_ph_s524() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     reset_worker_health_for_test();
     std::env::set_var(ENV_JOB_MAX_MIGRATIONS_PER_JOB, "3");
     std::env::set_var("POOLAI_GALAXY_HEARTBEAT_UNHEALTHY_THRESHOLD", "1");

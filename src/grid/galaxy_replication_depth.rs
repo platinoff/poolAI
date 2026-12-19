@@ -69,8 +69,7 @@ mod tests {
 
     #[test]
     fn replication_depth_stub_ph_s894() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
 
         reset_replication_strict_metrics_for_test();
 

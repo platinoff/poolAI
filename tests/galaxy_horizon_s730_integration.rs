@@ -61,8 +61,7 @@ async fn get_json(app: &Router, uri: &str) -> (StatusCode, Value) {
 
 #[tokio::test]
 async fn horizon_s730_band_network_profile_persist_ph_s739() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()

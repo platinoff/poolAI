@@ -37,6 +37,7 @@ mod tests {
 
     #[test]
     fn payout_batch_metrics_snapshot_ph_s770() {
+        let _guard = crate::test_support::global_state_lock();
         reset_settlement_metrics_for_test();
         reset_payout_batch_queue_for_test();
         record_settlement_payout_batch();

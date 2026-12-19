@@ -51,8 +51,7 @@ async fn put_json(app: &Router, uri: &str, body: serde_json::Value) -> StatusCod
 
 #[tokio::test]
 async fn network_profile_put_heartbeat_merge_persist_ph_s731() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()

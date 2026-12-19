@@ -222,16 +222,14 @@ mod tests {
 
     #[test]
     fn max_migrations_default_ph_s518() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::remove_var(ENV_JOB_MAX_MIGRATIONS_PER_JOB);
         assert_eq!(max_migrations_per_job(), 3);
     }
 
     #[test]
     fn migration_budget_exhausted_ph_s518() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_JOB_MAX_MIGRATIONS_PER_JOB, "2");
         assert!(!migration_budget_exhausted(1));
         assert!(migration_budget_exhausted(2));
@@ -265,8 +263,7 @@ mod tests {
 
     #[test]
     fn max_total_runtime_fails_job_ph_s526() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_JOB_MAX_TOTAL_RUNTIME_SECS, "30");
         let mut record = leased_record("rt-1", "w1");
         record.created_at = Utc::now() - Duration::seconds(60);
@@ -278,8 +275,7 @@ mod tests {
 
     #[test]
     fn queue_starvation_requeues_ph_s530() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_JOB_QUEUE_STARVATION_SECS, "10");
         std::env::set_var(ENV_JOB_MAX_MIGRATIONS_PER_JOB, "3");
         let mut record = leased_record("qs-1", "w1");
@@ -293,8 +289,7 @@ mod tests {
 
     #[test]
     fn capacity_preemption_requeues_ph_s547() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_JOB_MAX_MIGRATIONS_PER_JOB, "3");
         let mut record = leased_record("cap-1", "w1");
         assert!(apply_capacity_preemption_failover(&mut record, false));

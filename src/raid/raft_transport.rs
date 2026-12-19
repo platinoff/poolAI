@@ -25,6 +25,25 @@ use tokio::sync::RwLock;
 #[cfg(feature = "raft")]
 use tracing::info;
 
+/// Shared-secret auth for `/raft/*` RPC (security band 2026-12-18), mirroring
+/// the Telegram webhook precedent: when `POOLAI_RAFT_SECRET` is set (non-blank)
+/// on a node, inbound Raft RPC requires header `x-poolai-raft-secret` with the
+/// same value and outbound RPC sends it; when unset, RPC stays open (dev /
+/// trusted-LAN harness) and server startup logs a loud warning. Set the same
+/// long random value on every cluster member.
+#[cfg(feature = "raft")]
+pub const RAFT_SECRET_ENV: &str = "POOLAI_RAFT_SECRET";
+#[cfg(feature = "raft")]
+pub const RAFT_SECRET_HEADER: &str = "x-poolai-raft-secret";
+
+#[cfg(feature = "raft")]
+pub fn raft_secret_from_env() -> Option<String> {
+    std::env::var(RAFT_SECRET_ENV)
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
 /// Node address mapping
 #[cfg(feature = "raft")]
 type NodeAddress = String; // e.g., "http://192.168.1.100:8080"
@@ -37,15 +56,30 @@ pub struct HttpRaftTransport {
     client: Client,
     /// Mapping of node IDs to their addresses
     node_addresses: Arc<RwLock<std::collections::HashMap<NodeId, NodeAddress>>>,
+    /// Shared secret sent as [`RAFT_SECRET_HEADER`] when configured.
+    secret: Option<String>,
 }
 
 #[cfg(feature = "raft")]
 impl HttpRaftTransport {
-    /// Create a new HTTP Raft transport
+    /// Create a new HTTP Raft transport (secret from `POOLAI_RAFT_SECRET`).
     pub fn new() -> Self {
+        Self::with_secret(raft_secret_from_env())
+    }
+
+    /// Create a transport with an explicit shared secret (tests / embedding).
+    pub fn with_secret(secret: Option<String>) -> Self {
         Self {
             client: Client::new(),
             node_addresses: Arc::new(RwLock::new(std::collections::HashMap::new())),
+            secret,
+        }
+    }
+
+    fn apply_secret(&self, req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
+        match &self.secret {
+            Some(secret) => req.header(RAFT_SECRET_HEADER, secret),
+            None => req,
         }
     }
 
@@ -101,8 +135,7 @@ where
 
         let url = format!("{}/raft/append-entries", address);
         let response = self
-            .client
-            .post(&url)
+            .apply_secret(self.client.post(&url))
             .json(&rpc)
             .send()
             .await
@@ -150,8 +183,7 @@ where
 
         let url = format!("{}/raft/install-snapshot", address);
         let response = self
-            .client
-            .post(&url)
+            .apply_secret(self.client.post(&url))
             .json(&rpc)
             .send()
             .await
@@ -195,8 +227,7 @@ where
 
         let url = format!("{}/raft/vote", address);
         let response = self
-            .client
-            .post(&url)
+            .apply_secret(self.client.post(&url))
             .json(&rpc)
             .send()
             .await

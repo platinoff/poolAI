@@ -1830,6 +1830,7 @@ mod tests {
 
     #[test]
     fn galaxy_pricing_quote_usd_micro_gauge_reflects_last_quote_ph_s174() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_pricing_oracle::{
             observe_last_quote_usd_micro, reset_last_quote_usd_micro_for_test,
         };
@@ -1845,6 +1846,7 @@ mod tests {
 
     #[test]
     fn galaxy_pricing_market_min_usd_micro_gauge_reflects_last_observed_ph_s181() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_pricing_oracle::{
             observe_last_market_min_usd_micro, reset_last_market_min_usd_micro_for_test,
         };
@@ -1861,6 +1863,7 @@ mod tests {
 
     #[test]
     fn galaxy_pricing_provider_errors_gauge_reflects_fetch_fail_ph_s173() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_pricing_provider_metrics::{
             record_provider_fetch_error, reset_provider_catalog_metrics_for_test,
         };
@@ -1876,6 +1879,7 @@ mod tests {
 
     #[test]
     fn galaxy_pricing_provider_catalog_gauges_reflect_hits_ph_s172() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_pricing_oracle::bundled_pricing_provider_catalog;
         use crate::grid::galaxy_pricing_provider_metrics::reset_provider_catalog_metrics_for_test;
 
@@ -1892,6 +1896,7 @@ mod tests {
 
     #[test]
     fn galaxy_pricing_cache_age_gauge_reflects_observation() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_pricing_oracle::{
             observe_l1_cache_age_secs, reset_pricing_cache_age_for_test,
         };
@@ -1906,6 +1911,7 @@ mod tests {
 
     #[test]
     fn galaxy_pricing_gauges_reflect_oracle_counters() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_pricing_oracle::{
             bump_forced_fallback_for_test, bump_fresh_served_for_test, bump_stale_served_for_test,
             reset_forced_fallback_total_for_test, reset_fresh_served_total_for_test,
@@ -1964,6 +1970,7 @@ mod tests {
 
     #[test]
     fn galaxy_trust_score_gauge_reflects_last_observed() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_trust_score::{
             observe_last_trust_score, reset_last_trust_score_for_test,
         };
@@ -1987,6 +1994,7 @@ mod tests {
 
     #[test]
     fn galaxy_cross_region_egress_mb_gauge_reflects_last_observed_ph_s185() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_locality::{
             observe_last_cross_region_egress_mb, reset_last_cross_region_egress_mb_for_test,
         };
@@ -2001,6 +2009,7 @@ mod tests {
 
     #[test]
     fn galaxy_hot_tier_hit_ratio_gauge_reflects_last_observed_ph_s580() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_locality::{
             observe_last_hot_tier_hit_ratio, reset_last_hot_tier_hit_ratio_for_test,
         };
@@ -2015,6 +2024,7 @@ mod tests {
 
     #[test]
     fn galaxy_shard_local_hit_ratio_gauge_reflects_last_observed() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_locality::{
             observe_last_shard_local_hit_ratio, reset_last_shard_local_hit_ratio_for_test,
         };
@@ -2029,6 +2039,7 @@ mod tests {
 
     #[test]
     fn galaxy_trust_gauges_reflect_settlement_counters() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_trust_score::{
             record_settlement_gate_verdict, reset_settlement_gate_metrics_for_test,
             SettlementGateVerdict,
@@ -2057,6 +2068,7 @@ mod tests {
 
     #[test]
     fn galaxy_prefetch_bytes_gauge_reflects_counter_ph_s184() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             record_prefetch_plan, reset_prefetch_metrics_for_test,
         };
@@ -2071,6 +2083,7 @@ mod tests {
 
     #[test]
     fn galaxy_prefetch_gauges_reflect_plan_counters() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             record_prefetch_plan, reset_prefetch_metrics_for_test,
         };
@@ -2087,6 +2100,7 @@ mod tests {
 
     #[test]
     fn galaxy_verification_mismatch_gauge_reflects_counter_ph_s175() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_verification_metrics::{
             record_verification_mismatch, reset_verification_mismatch_metrics_for_test,
         };
@@ -2103,6 +2117,7 @@ mod tests {
 
     #[test]
     fn galaxy_verification_match_gauge_reflects_counter_ph_s180() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_verification_metrics::{
             record_verification_match, reset_verification_match_metrics_for_test,
         };
@@ -2119,6 +2134,7 @@ mod tests {
 
     #[test]
     fn galaxy_verification_sample_gauge_reflects_counter_ph_s177() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_verification_metrics::{
             record_verification_sample, reset_verification_sample_metrics_for_test,
         };
@@ -2135,6 +2151,7 @@ mod tests {
 
     #[test]
     fn galaxy_verification_sample_scheduled_gauge_reflects_counter_ph_s186() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_verify_sampling::{
             record_verify_sampling_verdict, reset_verify_sampling_metrics_for_test,
             VerifySamplingVerdict,
@@ -2152,6 +2169,7 @@ mod tests {
 
     #[test]
     fn galaxy_replay_pending_gauge_reflects_stub_ph_s176() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_replay_metrics::{
             record_replay_pending_scheduled, reset_replay_pending_metrics_for_test,
         };
@@ -2168,6 +2186,7 @@ mod tests {
 
     #[test]
     fn galaxy_settlement_pending_verification_gauge_reflects_counter_ph_s178() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_settlement_metrics::{
             record_settlement_pending_verification,
             reset_settlement_pending_verification_metrics_for_test,
@@ -2185,6 +2204,7 @@ mod tests {
 
     #[test]
     fn galaxy_settlement_cleared_gauge_reflects_counter_ph_s187() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_settlement_metrics::{
             record_settlement_cleared, reset_settlement_cleared_metrics_for_test,
         };
@@ -2201,6 +2221,7 @@ mod tests {
 
     #[test]
     fn galaxy_settlement_resolved_gauge_reflects_counter_ph_s404() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_settlement_metrics::{
             record_settlement_resolved, reset_settlement_resolved_metrics_for_test,
         };
@@ -2217,6 +2238,7 @@ mod tests {
 
     #[test]
     fn galaxy_trust_explicit_score_gauge_reflects_counter_ph_s405() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_trust_score::{
             evaluate_result_settlement_gate, reset_settlement_gate_metrics_for_test,
             TrustScoreGateConfig,
@@ -2235,6 +2257,7 @@ mod tests {
 
     #[test]
     fn galaxy_fee_split_applied_gauge_reflects_counter_ph_s194() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_fee_split_metrics::{
             record_fee_split_applied, reset_fee_split_metrics_for_test,
         };
@@ -2251,6 +2274,7 @@ mod tests {
 
     #[test]
     fn galaxy_replication_strict_gauge_reflects_counter_ph_s179() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_replication_metrics::{
             record_replication_strict_ingest, reset_replication_strict_metrics_for_test,
         };
@@ -2267,6 +2291,7 @@ mod tests {
 
     #[test]
     fn galaxy_prefetch_seed_pull_gauge_reflects_counter_ph_s424() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             record_prefetch_seed_pull, reset_prefetch_metrics_for_test,
         };
@@ -2283,6 +2308,7 @@ mod tests {
 
     #[test]
     fn galaxy_prefetch_lease_acquired_gauge_reflects_counter_ph_s425() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             record_prefetch_lease_acquired, reset_prefetch_metrics_for_test,
         };
@@ -2299,6 +2325,7 @@ mod tests {
 
     #[test]
     fn galaxy_replication_enqueue_gauge_reflects_counter_ph_s426() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_replication_metrics::{
             record_replication_enqueue, reset_replication_strict_metrics_for_test,
         };
@@ -2315,6 +2342,7 @@ mod tests {
 
     #[test]
     fn galaxy_settlement_payout_batch_gauge_reflects_counter_ph_s427() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_settlement_metrics::{
             record_settlement_payout_batch, reset_settlement_metrics_for_test,
         };

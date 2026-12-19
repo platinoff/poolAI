@@ -189,17 +189,10 @@ pub fn enqueue_replay_verification(
     }
 }
 
-#[cfg(test)]
-static REPLAY_METRICS_TEST_LOCK: std::sync::OnceLock<std::sync::Mutex<()>> =
-    std::sync::OnceLock::new();
-
 /// Serializes tests that mutate the global replay pending gauge.
 #[cfg(test)]
 pub(crate) fn replay_metrics_test_lock() -> std::sync::MutexGuard<'static, ()> {
-    REPLAY_METRICS_TEST_LOCK
-        .get_or_init(|| std::sync::Mutex::new(()))
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
+    crate::test_support::global_state_lock()
 }
 
 fn replay_verdict_resolved(metrics: Option<&serde_json::Value>) -> bool {

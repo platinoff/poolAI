@@ -95,8 +95,7 @@ async fn metrics_text(app: &Router) -> String {
 
 #[tokio::test]
 async fn horizon_s600_band_strict_locality_wallet_topology_ph_s609() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     reset_network_profile_store_for_test();
     reset_prefetch_metrics_for_test();

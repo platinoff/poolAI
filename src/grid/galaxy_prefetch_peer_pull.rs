@@ -114,6 +114,7 @@ mod tests {
 
     #[test]
     fn fetch_peer_http_miss_without_env_ph_s537() {
+        let _guard = crate::test_support::env_lock();
         std::env::remove_var(ENV_PREFETCH_PEER_HTTP_URL);
         let plan = PrefetchPlan {
             items: vec![PrefetchPlanItem {

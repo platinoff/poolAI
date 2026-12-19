@@ -94,8 +94,7 @@ mod tests {
 
     #[test]
     fn update_policy_notify_tick_ph_s549() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         crate::grid::galaxy_governance_metrics::reset_governance_metrics_for_test();
         std::env::set_var(ENV_UPDATE_POLICY, "notify");
         std::env::set_var(
@@ -114,8 +113,7 @@ mod tests {
 
     #[test]
     fn update_policy_never_skips_tick_ph_s549() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         crate::grid::galaxy_governance_metrics::reset_governance_metrics_for_test();
         std::env::set_var(ENV_UPDATE_POLICY, "never");
         tick_update_notify_from_env();

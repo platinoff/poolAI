@@ -895,8 +895,7 @@ mod tests {
             load_peer_network_profile, reset_network_profile_store_for_test,
             ENV_NETWORK_PROFILE_DATA_DIR,
         };
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         let stamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()

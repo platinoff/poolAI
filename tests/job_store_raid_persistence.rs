@@ -41,6 +41,9 @@ fn sample_record(id: &str) -> JobRecord {
 
 #[test]
 fn job_store_persists_via_raid_snapshot_across_reload() {
+    // Mutates the same POOLAI_RAID_BASE_PATH / POOLAI_JOB_STORE vars as
+    // the HTTP reload test below; both must hold the shared env lock.
+    let _guard = poolai::test_support::env_lock();
     let tmp = TempDir::new().expect("tempdir");
     let raid_base = tmp.path().join("raid");
 
@@ -100,8 +103,7 @@ fn jobs_app() -> Router {
 
 #[tokio::test]
 async fn job_store_raid_http_persist_survives_reload_ph_s850() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     let tmp = TempDir::new().expect("tempdir");
     let raid_base = tmp.path().join("raid-http");
@@ -110,12 +112,19 @@ async fn job_store_raid_http_persist_survives_reload_ph_s850() {
     std::env::remove_var("POOLAI_JOB_DATA_DIR");
 
     let app = jobs_app();
+    // UIX-8.2a: jobs writes require a bearer token (same as job_onchain_events).
+    let token = poolai::network::auth::generate_token(
+        "raid-persistence",
+        poolai::network::auth::UserRole::Admin,
+    )
+    .expect("token");
     let response = app
         .clone()
         .oneshot(
             Request::builder()
                 .method("POST")
                 .uri("/api/v1/jobs")
+                .header("authorization", format!("Bearer {token}"))
                 .header("content-type", "application/json")
                 .body(Body::from(
                     serde_json::to_vec(&json!({

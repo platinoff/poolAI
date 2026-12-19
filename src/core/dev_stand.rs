@@ -14,6 +14,7 @@ mod tests {
 
     #[test]
     fn resolve_http_port_env() {
+        let _guard = crate::test_support::env_lock();
         const KEY: &str = "POOLAI_HTTP_PORT";
         std::env::remove_var(KEY);
         assert_eq!(resolve_http_port(), 8080);

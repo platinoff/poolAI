@@ -72,6 +72,7 @@ mod tests {
 
     #[test]
     fn governance_metrics_ph_s528() {
+        let _guard = crate::test_support::global_state_lock();
         reset_governance_metrics_for_test();
         record_release_verify_success();
         record_release_verify_fail();
