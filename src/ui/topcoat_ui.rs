@@ -85,6 +85,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(raid_artifact_create)
         .route(instance_create)
         .route(vm_delete)
+        .route(vm_action)
         .route(TowerRoute::any("/{*rest}", app));
     if let Some(state) = state {
         builder = builder.with(state);
@@ -541,6 +542,21 @@ async fn vm_delete(cx: &Cx, id: String) -> topcoat::Result<String> {
         .cloned()
         .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
     crate::network::api::vm::delete_instance_from_args(&state, id)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
+/// Run a VM lifecycle action through the guarded write path (TC-9b).
+///
+/// `action` is start, stop or restart - the same service calls as the axum
+/// handlers (`write:all` or `write:vm` there).
+#[procedure("/api/topcoat/vm/action")]
+async fn vm_action(cx: &Cx, id: String, action: String) -> topcoat::Result<String> {
+    require_write(cx, &["write:all", "write:vm"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    crate::network::api::vm::instance_action_from_args(&state, id, action)
         .await
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
@@ -1247,5 +1263,77 @@ mod tests {
         assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
         let listed = manager.list_instances().await;
         assert!(!listed.iter().any(|instance| instance.id.to_string() == id));
+    }
+
+    /// TC-9b: the VM action procedure keeps the write guard and starts.
+    #[cfg(feature = "test-utils")]
+    #[tokio::test]
+    async fn vm_action_guards_write_and_starts() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use crate::vm::{VmIsolation, VmResources, VmStatus};
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let manager = Arc::new(crate::vm::VmManager::new());
+        state.attach_vm_manager_for_test(manager.clone()).unwrap();
+        let base = serve(Some(state)).await;
+        let client = reqwest::Client::new();
+        let resources = VmResources {
+            cpu_cores: 1,
+            memory_mb: 256,
+            gpu_required: false,
+            gpu_scheduling_policy: None,
+        };
+        let instance = manager
+            .create_instance(
+                "tc9b-act".to_string(),
+                resources,
+                VmIsolation::ProcessSandbox,
+            )
+            .await
+            .unwrap();
+        let id = instance.id.to_string();
+        let args = format!("[\"{id}\",\"start\"]");
+        let url = format!("{base}/api/topcoat/vm/action");
+
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        let operator = generate_token("operator", UserRole::Operator).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {operator}"))
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        let admin = generate_token("admin", UserRole::Admin).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let listed = manager.list_instances().await;
+        let found = listed
+            .iter()
+            .find(|instance| instance.id.to_string() == id)
+            .unwrap();
+        assert!(matches!(found.status, VmStatus::Running));
     }
 }

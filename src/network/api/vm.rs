@@ -270,6 +270,42 @@ pub(crate) async fn delete_instance_from_args(
     }
 }
 
+/// Positional entrypoint for the Topcoat VM action procedure (TC-9b).
+///
+/// Same service calls as the axum start/stop/restart handlers; the procedure
+/// owns the `write:all`/`write:vm` guard.
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn instance_action_from_args(
+    ctx: &ApiContext,
+    id: String,
+    action: String,
+) -> Result<String, HttpAppError> {
+    let uuid = Uuid::parse_str(&id).map_err(|_| {
+        HttpAppError::new(AppError::ValidationError(format!(
+            "invalid UUID format for VM instance id: {id}"
+        )))
+    })?;
+    let result = match action.trim() {
+        "start" => VmService::start_instance(ctx, uuid).await,
+        "stop" => VmService::stop_instance(ctx, uuid).await,
+        "restart" => VmService::restart_instance(ctx, uuid).await,
+        other => {
+            return Err(HttpAppError::new(AppError::ValidationError(format!(
+                "unknown VM action: {other}"
+            ))))
+        }
+    };
+    match result {
+        Ok(()) => Ok(format!("{action} {id}")),
+        Err(VmMutationError::ManagerUnavailable) => Err(HttpAppError::new(
+            AppError::SubsystemUnavailable("VM manager not available".to_string()),
+        )),
+        Err(VmMutationError::Operation(error)) => Err(HttpAppError::new(AppError::InternalError(
+            format!("Failed to {action} VM instance: {error} (id={id})"),
+        ))),
+    }
+}
+
 async fn vm_instance_update_handler(
     State(ctx): State<ApiContext>,
     Extension(claims): Extension<Claims>,
