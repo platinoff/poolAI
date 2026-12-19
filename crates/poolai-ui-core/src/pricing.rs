@@ -82,8 +82,8 @@ pub fn format_unix_secs(secs: Option<f64>) -> String {
         return "—".to_string();
     };
     let secs_i64 = n.trunc() as i64;
-    match chrono::DateTime::from_timestamp(secs_i64, 0) {
-        Some(dt) => dt.to_rfc3339_opts(chrono::SecondsFormat::Secs, true),
+    match crate::time::from_unix_secs(secs_i64) {
+        Some(dt) => crate::time::format_rfc3339_secs_z(dt),
         None => secs_i64.to_string(),
     }
 }

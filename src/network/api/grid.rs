@@ -168,7 +168,7 @@ async fn get_grid_seed_inventory(
         Json(GridSeedInventoryResponse {
             ok: true,
             entries,
-            generated_at: chrono::Utc::now().to_rfc3339(),
+            generated_at: crate::core::time::format_rfc3339(crate::core::time::now()),
             memory_persist: persist,
             registered_shard_count: registered_count,
             memory_store_depth: memory_store_depth_wire_label(store_depth),

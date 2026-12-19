@@ -1,6 +1,6 @@
 //! HTML escaping and dashboard shell datetime formatters (PH-S146, PH-S193).
 
-use chrono::{DateTime, Utc};
+use crate::time::{format_hms_utc, format_utc_display, from_unix_secs, now, parse_rfc3339};
 
 /// Escape HTML special characters (`&`, `<`, `>`, `"`).
 pub fn escape_html(s: impl AsRef<str>) -> String {
@@ -16,15 +16,12 @@ pub fn format_iso_datetime_display(raw: Option<&str>) -> String {
     let Some(s) = raw.map(str::trim).filter(|t| !t.is_empty()) else {
         return "—".to_string();
     };
-    if let Ok(dt) = DateTime::parse_from_rfc3339(s) {
-        return dt
-            .with_timezone(&Utc)
-            .format("%Y-%m-%d %H:%M:%S UTC")
-            .to_string();
+    if let Some(dt) = parse_rfc3339(s) {
+        return format_utc_display(dt);
     }
     if let Ok(secs) = s.parse::<i64>() {
-        if let Some(dt) = DateTime::from_timestamp(secs, 0) {
-            return dt.format("%Y-%m-%d %H:%M:%S UTC").to_string();
+        if let Some(dt) = from_unix_secs(secs) {
+            return format_utc_display(dt);
         }
     }
     s.to_string()
@@ -40,11 +37,8 @@ pub fn format_uptime(seconds: u64) -> String {
 
 /// Dashboard `last_updated` clock — UTC `HH:MM:SS` from RFC3339 `now` (PH-S193).
 pub fn format_locale_time_hms(now_rfc3339: Option<&str>) -> String {
-    let now = now_rfc3339
-        .and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-        .map(|dt| dt.with_timezone(&Utc))
-        .unwrap_or_else(Utc::now);
-    now.format("%H:%M:%S").to_string()
+    let now = now_rfc3339.and_then(parse_rfc3339).unwrap_or_else(now);
+    format_hms_utc(now)
 }
 
 /// Dashboard alert severity → `status-badge` CSS class (PH-S406 wasm glue).
@@ -87,8 +81,8 @@ pub fn format_unix_timestamp_display(secs: Option<i64>, never_label: &str) -> St
     let Some(ts) = secs.filter(|&s| s > 0) else {
         return never_label.to_string();
     };
-    if let Some(dt) = DateTime::from_timestamp(ts, 0) {
-        return dt.format("%Y-%m-%d %H:%M:%S UTC").to_string();
+    if let Some(dt) = from_unix_secs(ts) {
+        return format_utc_display(dt);
     }
     ts.to_string()
 }
@@ -108,11 +102,8 @@ pub fn format_topology_timestamp(iso: Option<&str>) -> String {
     let Some(s) = iso.map(str::trim).filter(|t| !t.is_empty()) else {
         return "-".to_string();
     };
-    if let Ok(dt) = DateTime::parse_from_rfc3339(s) {
-        return dt
-            .with_timezone(&Utc)
-            .format("%Y-%m-%d %H:%M:%S UTC")
-            .to_string();
+    if let Some(dt) = parse_rfc3339(s) {
+        return format_utc_display(dt);
     }
     "-".to_string()
 }

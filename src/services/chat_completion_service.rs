@@ -159,7 +159,7 @@ impl ChatCompletionService {
         Ok(ChatCompletionResponse {
             id: format!("chatcmpl-{}", uuid::Uuid::new_v4()),
             object: "chat.completion".to_string(),
-            created: chrono::Utc::now().timestamp(),
+            created: crate::core::time::now_unix_secs(),
             model: model.to_string(),
             choices: vec![ChatCompletionChoice {
                 index: 0,
@@ -187,7 +187,7 @@ impl ChatCompletionService {
         Ok(ChatCompletionResponse {
             id: format!("chatcmpl-{}", uuid::Uuid::new_v4()),
             object: "chat.completion".to_string(),
-            created: chrono::Utc::now().timestamp(),
+            created: crate::core::time::now_unix_secs(),
             model: model.to_string(),
             choices: vec![ChatCompletionChoice {
                 index: 0,
@@ -216,7 +216,7 @@ impl ChatCompletionService {
         let instance_id = instance_id.to_string();
         let model = model.to_string();
         let response_id = format!("chatcmpl-{}", uuid::Uuid::new_v4());
-        let created = chrono::Utc::now().timestamp();
+        let created = crate::core::time::now_unix_secs();
 
         if let Some(manager_arc) = manager_opt {
             let (tx, rx) = mpsc::unbounded_channel();
@@ -284,7 +284,7 @@ impl ChatCompletionService {
     ) -> impl Stream<Item = Result<Event, Infallible>> {
         let model = model.to_string();
         let response_id = format!("chatcmpl-{}", uuid::Uuid::new_v4());
-        let created = chrono::Utc::now().timestamp();
+        let created = crate::core::time::now_unix_secs();
         let response_text = format!("Processed: {}", request.input);
         let chunks: Vec<String> = response_text
             .chars()

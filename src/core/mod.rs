@@ -8,6 +8,8 @@ pub mod discovery_types;
 pub mod error;
 pub mod model_interface;
 pub mod state;
+/// Central UTC time helpers (jiff) — chrono migration, see poolai-ui-core::time.
+pub use poolai_ui_core::time;
 pub mod user_manager;
 pub mod ws_manager;
 

@@ -10,7 +10,7 @@
 //! cargo run --bin poolai-rust-diagnostics -- --from-json path/to/cargo.json
 //! ```
 
-use chrono::Utc;
+use poolai_ui_core::time::{format_rfc3339_secs_z, now as time_now};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::env;
@@ -200,7 +200,7 @@ fn record_snapshot(
     wall_secs: Option<f64>,
     codes: Vec<String>,
 ) {
-    let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let now = format_rfc3339_secs_z(time_now());
     index.schema_version = 1;
     index.generated_at = now[..10].to_string();
     index.host_label = host.clone();
@@ -530,7 +530,7 @@ fn main() -> ExitCode {
     // default / --print
     if !output.exists() && !mode_print {
         index.schema_version = 1;
-        index.generated_at = Utc::now().format("%Y-%m-%d").to_string();
+        index.generated_at = time_now().strftime("%Y-%m-%d").to_string();
         index.host_label = host;
         index.git_head = head;
         index.source = source;

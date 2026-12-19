@@ -2,7 +2,6 @@
 //!
 //! Wraps [`poolai_ui_core`] formatters so the same logic runs in the browser via WASM.
 
-use chrono::{DateTime, Utc};
 use poolai_ui_core::admin_dom::{admin_inline_error_html, admin_loading_html};
 use poolai_ui_core::api_error::{api_error_detail_from_body, format_fetch_error};
 use poolai_ui_core::format::{
@@ -960,10 +959,8 @@ fn empty_as_none(s: &str) -> Option<&str> {
     }
 }
 
-fn parse_rfc3339_utc(raw: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(raw)
-        .ok()
-        .map(|dt| dt.with_timezone(&Utc))
+fn parse_rfc3339_utc(raw: &str) -> Option<poolai_ui_core::time::UtcTimestamp> {
+    poolai_ui_core::time::parse_rfc3339(raw)
 }
 
 /// Admin payout batch panel HTML (PH-S564).
@@ -1007,19 +1004,18 @@ pub fn short_topology_node_id_wasm(node_id: &str) -> String {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn fallback_now_utc() -> DateTime<Utc> {
-    Utc::now()
+fn fallback_now_utc() -> poolai_ui_core::time::UtcTimestamp {
+    poolai_ui_core::time::now()
 }
 
 #[cfg(target_arch = "wasm32")]
-fn fallback_now_utc() -> DateTime<Utc> {
-    DateTime::from_timestamp(0, 0).expect("unix epoch")
+fn fallback_now_utc() -> poolai_ui_core::time::UtcTimestamp {
+    jiff::Timestamp::UNIX_EPOCH
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
     use poolai_ui_core::lease::LeaseDisplayState;
 
     #[test]
@@ -1084,8 +1080,7 @@ mod tests {
 
     #[test]
     fn lease_state_label_active() {
-        let now = Utc.with_ymd_and_hms(2026, 6, 13, 12, 0, 0).unwrap();
-        let label = lease_state_label_wasm("2026-06-13T13:00:00Z", &now.to_rfc3339());
+        let label = lease_state_label_wasm("2026-06-13T13:00:00Z", "2026-06-13T12:00:00+00:00");
         assert_eq!(label, LeaseDisplayState::Active.as_str());
     }
 

@@ -1,6 +1,5 @@
 //! Verification replay wire DTO (PH-S447, Galaxy §6.3).
 
-use chrono::Utc;
 use serde::{Deserialize, Serialize};
 
 /// Structured replay verification record emitted on mismatch enqueue (Galaxy §6.3).
@@ -38,7 +37,7 @@ pub fn build_verification_replay_record(
         primary_job_id: primary_job_id.to_string(),
         replay_job_id,
         verdict,
-        observed_at: Utc::now().to_rfc3339(),
+        observed_at: crate::core::time::format_rfc3339(crate::core::time::now()),
     }
 }
 

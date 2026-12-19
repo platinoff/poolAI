@@ -2,7 +2,7 @@
 
 use crate::format::escape_html;
 use crate::table::{empty_state_html, render_table_html};
-use chrono::{DateTime, Duration, Utc};
+use crate::time::{format_rfc3339, now as time_now, parse_rfc3339, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -464,10 +464,8 @@ pub fn build_metrics_window_url(start_time: &str, end_time: &str, limit: u32) ->
     )
 }
 
-fn parse_rfc3339_utc(raw: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(raw)
-        .ok()
-        .map(|dt| dt.with_timezone(&Utc))
+fn parse_rfc3339_utc(raw: &str) -> Option<UtcTimestamp> {
+    parse_rfc3339(raw)
 }
 
 /// Mirrors `poolaiFetchMetricHistory` with relative hours window (PH-S334).
@@ -477,16 +475,21 @@ pub fn build_metric_history_url_with_hours(
     limit: u32,
     now_rfc3339: &str,
 ) -> String {
-    let now = parse_rfc3339_utc(now_rfc3339).unwrap_or_else(Utc::now);
-    let start = now - Duration::hours(hours as i64);
-    build_metric_history_url(metric_name, &start.to_rfc3339(), &now.to_rfc3339(), limit)
+    let now = parse_rfc3339_utc(now_rfc3339).unwrap_or_else(time_now);
+    let start = now - jiff::SignedDuration::from_hours(hours as i64);
+    build_metric_history_url(
+        metric_name,
+        &format_rfc3339(start),
+        &format_rfc3339(now),
+        limit,
+    )
 }
 
 /// Mirrors `poolaiFetchMetricsWindow` with relative hours window (PH-S337).
 pub fn build_metrics_window_url_with_hours(hours: u32, limit: u32, now_rfc3339: &str) -> String {
-    let now = parse_rfc3339_utc(now_rfc3339).unwrap_or_else(Utc::now);
-    let start = now - Duration::hours(hours as i64);
-    build_metrics_window_url(&start.to_rfc3339(), &now.to_rfc3339(), limit)
+    let now = parse_rfc3339_utc(now_rfc3339).unwrap_or_else(time_now);
+    let start = now - jiff::SignedDuration::from_hours(hours as i64);
+    build_metrics_window_url(&format_rfc3339(start), &format_rfc3339(now), limit)
 }
 
 /// Mirrors `poolaiFetchMlPipelines` URL (PH-S324).
