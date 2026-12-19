@@ -1,0 +1,78 @@
+# cargo-deny policy — poolAI (security band 2026-12-19, Muse Linux).
+#
+# Mirrors the GSV kit policy (GSV/deny.toml): checked PER GRAPH by
+# `cargo deny --target <triple> check licenses bans advisories` for each
+# [graph] target below — the `deny` step of `cargo gate`
+# (src/bin/poolai_gate.rs) runs both triples and fails if either fails.
+# A single combined run unifies features across targets and can invent
+# phantom ban errors (windows native-tls edges + linux unix edges), while
+# a lone host-target run would silently never check the other graph.
+# Stream separation, as in GSV:
+#   - licenses + bans → supply-chain policy, hard gate
+#   - advisories      → same run, hard gate here (poolAI has no separate
+#                       rustsec/OSV radar gate yet); known findings are
+#                       ignored explicitly below, never silently.
+
+[graph]
+# Both shipping graphs: windows-gnu (owner box, MSYS2 canon) and
+# linux-gnu (CI ubuntu + this delivery lane). all-features stays OFF
+# (canon): the graphs must match what actually compiles by default
+# (default = []), not every optional dep in the lockfile. Optional
+# feature graphs (jwt/https/raft/cloud-sdk/…) are covered by CI builds,
+# not by this policy run.
+targets = [
+    "x86_64-pc-windows-gnu",
+    "x86_64-unknown-linux-gnu",
+]
+
+[licenses]
+# MIT / Apache-2.0 / BSD-3-Clause + companions actually present in the
+# windows-gnu / linux-gnu default dependency graphs (cargo deny list):
+# 0BSD, BSL-1.0, Unlicense, Zlib, Unicode-3.0 — the GSV kit allowlist
+# minus ISC, which neither poolAI graph encounters (cargo-deny warned
+# license-not-encountered on both triples, so it is not pre-allowed). A new license in the graph fails the gate until a human
+# adds it here with a reason.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "0BSD",
+    "BSL-1.0",
+    "Unlicense",
+    "Zlib",
+    "Unicode-3.0",
+]
+
+[bans]
+# Duplicate crates are a signal, not a build break — warn so the gate
+# reports them without failing the drain.
+multiple-versions = "warn"
+
+# Kit ban list (same as GSV): the openssl C stack must never compile
+# into poolAI on either graph. TLS here is rustls (https feature,
+# teloxide rustls); openssl/openssl-sys sit in Cargo.lock only behind
+# optional deps that the default graph never enables. The ban is the
+# tripwire if a dep ever hard-depends on it for either target — a
+# vendored OpenSSL build would need perl/NASM on the owner box.
+deny = [
+    { name = "openssl" },
+    { name = "openssl-sys" },
+]
+
+[advisories]
+# Known finding, ignored explicitly (not silently):
+# - RUSTSEC-2026-0543: chrono is unmaintained (all versions). chrono
+#   0.4.45 is a direct
+#   dependency of poolai + poolai-ui-core with ~85 call sites in src/
+#   (timestamps, serde wire formats); swapping it in this band would be
+#   a wide, risky refactor for zero security gain today — unmaintained
+#   is not a vulnerability, and no CVE applies to 0.4.45.
+#   Migration plan (handoff, docs/development/HANDOFF_NEW_SESSION.md):
+#   evaluate `time` 0.3 (already in the lockfile transitively) or
+#   `jiff` in a dedicated band: inventory chrono:: call sites, keep
+#   serde formats byte-identical, then drop chrono and this ignore.
+#   Until then this ignore keeps the gate honest-green; any NEW
+#   advisory still fails the gate.
+ignore = [
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, not a vulnerability; direct dep with ~85 call sites, migration to time/jiff planned in HANDOFF_NEW_SESSION.md" },
+]

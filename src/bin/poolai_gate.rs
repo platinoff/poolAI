@@ -11,11 +11,14 @@
 //!    95%; stretch 96% is reported by the audit, advisory). The output is
 //!    redirected into `target/` so a gate run never dirties the tracked
 //!    `docs/development/rust_ratio.json`.
-//! 3. `deny`   — cargo-deny only when the surface exists: today there is
-//!    no `deny.toml` in this repo, so the step is an honest `SKIP` (never
-//!    a fake PASS). Add a `deny.toml` (owner decision) and the step runs
-//!    `cargo deny check licenses bans advisories`; a missing cargo-deny
-//!    binary is likewise SKIP. `--skip-deny` / `--quick` skip explicitly.
+//! 3. `deny`   — cargo-deny per graph (policy in `deny.toml`, GSV kit
+//!    shape): `cargo deny --target <triple> check licenses bans
+//!    advisories` for BOTH shipping graphs, windows-gnu and linux-gnu,
+//!    fail if either fails. Per-graph, never one combined run: feature
+//!    unification across targets invents phantom ban errors, and a lone
+//!    host-target run would silently never check the other graph. A
+//!    missing cargo-deny binary is an honest `SKIP` (never a fake PASS);
+//!    `--skip-deny` / `--quick` skip explicitly.
 //! 4. `clippy` — `cargo clippy --all-targets -- -D warnings` (canon local
 //!    gate, root package; not widened to `--workspace` here)
 //! 5. `test`   — `cargo test --lib` by default. `--test-ci` replaces it
@@ -72,8 +75,8 @@ fn parse_args(args: &[String]) -> Result<GateOptions, String> {
                     "Usage: cargo gate [--quick] [--test-ci] [--keep-going] [--skip-deny]\n\
                      \n\
                      One-command local gate: fmt --check -> ratio (floor 95%) -> deny\n\
-                     (SKIP: no deny.toml yet) -> clippy --all-targets -D warnings ->\n\
-                     lib tests. --quick drops tests+deny; --test-ci swaps lib tests\n\
+                     (per graph: windows-gnu + linux-gnu) -> clippy --all-targets\n\
+                     -D warnings -> lib tests. --quick drops tests+deny; --test-ci swaps lib tests\n\
                      for the full cargo test-ci matrix (CI verdict lane)."
                 );
                 std::process::exit(0);
@@ -118,7 +121,9 @@ impl Step {
             Step::Ratio => {
                 "cargo run --bin poolai-loc-audit -- --min-ratio 0.95 (output -> target/)"
             }
-            Step::Deny => "cargo deny check licenses bans advisories (needs deny.toml)",
+            Step::Deny => {
+                "cargo deny --target <windows-gnu|linux-gnu> check licenses bans advisories"
+            }
             Step::Clippy => "cargo clippy --all-targets -- -D warnings",
             Step::Test => {
                 if opts.test_ci {
@@ -200,8 +205,29 @@ fn run_cargo(root: &Path, args: &[&str]) -> (Verdict, String) {
     }
 }
 
-/// Deny step: only real when the policy surface exists. No `deny.toml`
-/// (today) or no cargo-deny binary => honest SKIP with the reason.
+/// Shipping graphs checked by the deny step — must match `[graph]
+/// targets` in `deny.toml` (windows-gnu owner box + linux-gnu CI).
+const DENY_TARGETS: [&str; 2] = ["x86_64-pc-windows-gnu", "x86_64-unknown-linux-gnu"];
+
+fn deny_args(target: &str) -> Vec<String> {
+    [
+        "deny",
+        "--target",
+        target,
+        "check",
+        "licenses",
+        "bans",
+        "advisories",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect()
+}
+
+/// Deny step: per-graph cargo-deny over `deny.toml`. Missing policy file
+/// or missing cargo-deny binary => honest SKIP with the reason; any
+/// graph failing fails the step (both graphs still run, so one gate
+/// pass shows the whole picture).
 fn run_deny(root: &Path, opts: GateOptions) -> (Verdict, String) {
     if opts.quick {
         return (Verdict::Skip, "--quick".to_string());
@@ -210,20 +236,32 @@ fn run_deny(root: &Path, opts: GateOptions) -> (Verdict, String) {
         return (Verdict::Skip, "--skip-deny".to_string());
     }
     if !root.join("deny.toml").is_file() {
-        return (
-            Verdict::Skip,
-            "no deny.toml in repo (policy is an owner decision)".to_string(),
-        );
+        return (Verdict::Skip, "no deny.toml in repo".to_string());
     }
     // Probe first so a missing subcommand is SKIP, not a red gate.
     match cargo_command(root, &["deny", "--version"]).output() {
-        Ok(out) if out.status.success() => {
-            run_cargo(root, &["deny", "check", "licenses", "bans", "advisories"])
+        Ok(out) if out.status.success() => {}
+        _ => {
+            return (
+                Verdict::Skip,
+                "cargo-deny not installed (cargo install cargo-deny)".to_string(),
+            )
         }
-        _ => (
-            Verdict::Skip,
-            "cargo-deny not installed (cargo install cargo-deny)".to_string(),
-        ),
+    }
+    let mut failed: Vec<String> = Vec::new();
+    for target in DENY_TARGETS {
+        println!("gate deny graph {target}:");
+        let args = deny_args(target);
+        let arg_refs: Vec<&str> = args.iter().map(|s| s.as_str()).collect();
+        let (verdict, note) = run_cargo(root, &arg_refs);
+        if verdict == Verdict::Fail {
+            failed.push(format!("{target} ({note})"));
+        }
+    }
+    if failed.is_empty() {
+        (Verdict::Pass, format!("{} graphs ok", DENY_TARGETS.len()))
+    } else {
+        (Verdict::Fail, format!("failed: {}", failed.join(", ")))
     }
 }
 
@@ -385,6 +423,28 @@ mod tests {
         assert!(overall_ok(&[mk(Verdict::Pass), mk(Verdict::Skip)]));
         assert!(!overall_ok(&[mk(Verdict::Pass), mk(Verdict::Fail)]));
         assert!(overall_ok(&[]));
+    }
+
+    #[test]
+    fn deny_checks_both_shipping_graphs_per_target() {
+        assert_eq!(
+            DENY_TARGETS,
+            ["x86_64-pc-windows-gnu", "x86_64-unknown-linux-gnu"]
+        );
+        for target in DENY_TARGETS {
+            assert_eq!(
+                deny_args(target),
+                vec![
+                    "deny",
+                    "--target",
+                    target,
+                    "check",
+                    "licenses",
+                    "bans",
+                    "advisories"
+                ]
+            );
+        }
     }
 
     #[test]
