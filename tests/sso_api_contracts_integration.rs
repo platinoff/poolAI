@@ -6,8 +6,8 @@
 use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::Router;
-use chrono::{Duration, Utc};
 use poolai::core::state::ApiContext;
+use poolai::core::time::{self, SignedDuration};
 use poolai::enterprise::security::validate_saml_audience_and_time;
 use poolai::network::auth::{generate_token, UserRole};
 use poolai::network::enterprise_api::create_enterprise_api_routes;
@@ -397,8 +397,8 @@ async fn sso_callback_fixtures_http_ph_s1274() {
     );
 
     // Audience/time unit stub (band 61) still green under API contracts suite.
-    let now = Utc::now();
-    let future = (now + Duration::hours(1)).to_rfc3339();
+    let now = time::now();
+    let future = time::format_rfc3339(now + SignedDuration::from_hours(1));
     let ok_xml = format!(
         r#"<saml:Audience>https://poolai.example.com</saml:Audience><saml:Conditions NotOnOrAfter="{future}"/>"#
     );

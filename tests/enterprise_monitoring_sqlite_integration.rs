@@ -7,9 +7,9 @@
 //! - Fallback to in-memory history when database is unavailable
 
 #[cfg(feature = "enterprise")]
-use chrono::{Duration, Utc};
-#[cfg(feature = "enterprise")]
 use poolai::core::error::AppError;
+#[cfg(feature = "enterprise")]
+use poolai::core::time::{self, SignedDuration};
 #[cfg(feature = "enterprise")]
 use poolai::enterprise::monitoring::{MetricDataPoint, MonitoringManager};
 #[cfg(feature = "enterprise")]
@@ -43,7 +43,7 @@ async fn test_sqlite_persistence_record_metric() -> Result<(), AppError> {
     tags.insert("region".to_string(), "us-east-1".to_string());
 
     let data_point = MetricDataPoint {
-        timestamp: Utc::now(),
+        timestamp: time::now(),
         metric: "cpu_usage".to_string(),
         value: 75.5,
         tags: tags.clone(),
@@ -79,12 +79,12 @@ async fn test_sqlite_persistence_multiple_metrics() -> Result<(), AppError> {
     manager.initialize().await?;
 
     let tenant_id = Uuid::new_v4();
-    let now = Utc::now();
+    let now = time::now();
 
     // Record multiple metrics
     for i in 0..10 {
         let data_point = MetricDataPoint {
-            timestamp: now + Duration::seconds(i),
+            timestamp: now + SignedDuration::from_secs(i),
             metric: format!("metric_{}", i % 3),
             value: i as f64 * 10.0,
             tags: HashMap::new(),
@@ -122,12 +122,12 @@ async fn test_sqlite_persistence_time_range_filter() -> Result<(), AppError> {
     manager.initialize().await?;
 
     let tenant_id = Uuid::new_v4();
-    let base_time = Utc::now() - Duration::hours(2);
+    let base_time = time::now() - SignedDuration::from_hours(2);
 
     // Record metrics at different times
     for i in 0..5 {
         let data_point = MetricDataPoint {
-            timestamp: base_time + Duration::minutes(i * 30),
+            timestamp: base_time + SignedDuration::from_mins(i * 30),
             metric: "test_metric".to_string(),
             value: i as f64,
             tags: HashMap::new(),
@@ -139,8 +139,8 @@ async fn test_sqlite_persistence_time_range_filter() -> Result<(), AppError> {
     tokio::time::sleep(tokio::time::Duration::from_millis(200)).await;
 
     // Query with time range (last hour)
-    let start_time = base_time + Duration::hours(1);
-    let end_time = base_time + Duration::hours(3);
+    let start_time = base_time + SignedDuration::from_hours(1);
+    let end_time = base_time + SignedDuration::from_hours(3);
 
     let history = manager
         .get_metric_history(
@@ -167,12 +167,12 @@ async fn test_sqlite_persistence_limit_filter() -> Result<(), AppError> {
     manager.initialize().await?;
 
     let tenant_id = Uuid::new_v4();
-    let now = Utc::now();
+    let now = time::now();
 
     // Record 20 metrics
     for i in 0..20 {
         let data_point = MetricDataPoint {
-            timestamp: now + Duration::seconds(i),
+            timestamp: now + SignedDuration::from_secs(i),
             metric: "test_metric".to_string(),
             value: i as f64,
             tags: HashMap::new(),
@@ -206,12 +206,12 @@ async fn test_sqlite_persistence_tenant_filter() -> Result<(), AppError> {
 
     let tenant_1 = Uuid::new_v4();
     let tenant_2 = Uuid::new_v4();
-    let now = Utc::now();
+    let now = time::now();
 
     // Record metrics for tenant_1
     for i in 0..5 {
         let data_point = MetricDataPoint {
-            timestamp: now + Duration::seconds(i),
+            timestamp: now + SignedDuration::from_secs(i),
             metric: "test_metric".to_string(),
             value: i as f64,
             tags: HashMap::new(),
@@ -223,7 +223,7 @@ async fn test_sqlite_persistence_tenant_filter() -> Result<(), AppError> {
     // Record metrics for tenant_2
     for i in 0..3 {
         let data_point = MetricDataPoint {
-            timestamp: now + Duration::seconds(i + 10),
+            timestamp: now + SignedDuration::from_secs(i + 10),
             metric: "test_metric".to_string(),
             value: i as f64,
             tags: HashMap::new(),
@@ -265,7 +265,7 @@ async fn test_sqlite_persistence_tags_serialization() -> Result<(), AppError> {
     tags.insert("environment".to_string(), "production".to_string());
 
     let data_point = MetricDataPoint {
-        timestamp: Utc::now(),
+        timestamp: time::now(),
         metric: "test_metric".to_string(),
         value: 42.0,
         tags: tags.clone(),
@@ -302,7 +302,7 @@ async fn test_sqlite_persistence_fallback_to_memory() -> Result<(), AppError> {
     manager.initialize().await?;
 
     let data_point = MetricDataPoint {
-        timestamp: Utc::now(),
+        timestamp: time::now(),
         metric: "test_metric".to_string(),
         value: 50.0,
         tags: HashMap::new(),
@@ -341,7 +341,7 @@ async fn test_sqlite_persistence_invalid_db_path() -> Result<(), AppError> {
 
     // Try to record metric - should not panic even if DB is unavailable
     let data_point = MetricDataPoint {
-        timestamp: Utc::now(),
+        timestamp: time::now(),
         metric: "test_metric".to_string(),
         value: 50.0,
         tags: HashMap::new(),
@@ -363,8 +363,8 @@ async fn test_sqlite_persistence_cleanup_old_metrics() -> Result<(), AppError> {
     manager.initialize().await?;
 
     let tenant_id = Uuid::new_v4();
-    let old_time = Utc::now() - Duration::days(31); // Older than 30 days
-    let recent_time = Utc::now() - Duration::days(10); // Within 30 days
+    let old_time = time::now() - SignedDuration::from_hours(31 * 24); // Older than 30 days
+    let recent_time = time::now() - SignedDuration::from_hours(10 * 24); // Within 30 days
 
     // Record old metric
     let old_data_point = MetricDataPoint {
@@ -389,7 +389,7 @@ async fn test_sqlite_persistence_cleanup_old_metrics() -> Result<(), AppError> {
     // Trigger cleanup by recording 1000 metrics (cleanup happens every 1000th insert)
     for i in 0..1000 {
         let data_point = MetricDataPoint {
-            timestamp: Utc::now() + Duration::seconds(i),
+            timestamp: time::now() + SignedDuration::from_secs(i),
             metric: "cleanup_trigger".to_string(),
             value: i as f64,
             tags: HashMap::new(),
@@ -429,12 +429,12 @@ async fn test_sqlite_persistence_empty_filters() -> Result<(), AppError> {
     manager.initialize().await?;
 
     let tenant_id = Uuid::new_v4();
-    let now = Utc::now();
+    let now = time::now();
 
     // Record metrics with different names
     for i in 0..5 {
         let data_point = MetricDataPoint {
-            timestamp: now + Duration::seconds(i),
+            timestamp: now + SignedDuration::from_secs(i),
             metric: format!("metric_{}", i),
             value: i as f64,
             tags: HashMap::new(),

@@ -20,7 +20,7 @@
 //! logger.initialize().await?;
 //!
 //! logger.log_event(AuditEvent {
-//!     timestamp: chrono::Utc::now(),
+//!     timestamp: poolai::core::time::now(),
 //!     level: AuditLevel::Info,
 //!     user_id: Some("user123".to_string()),
 //!     tenant_id: Some("tenant-abc".to_string()),
@@ -35,7 +35,7 @@
 //! ```
 
 use crate::core::error::AppError;
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -155,7 +155,8 @@ impl AuditLevel {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AuditEvent {
     /// Timestamp when the event occurred
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub timestamp: UtcTimestamp,
     /// Severity level of the event
     pub level: AuditLevel,
     /// User ID who performed the action (if applicable)
@@ -178,7 +179,7 @@ impl AuditEvent {
     /// Creates a new audit event with current timestamp
     pub fn new(level: AuditLevel, action: String, resource_type: String, result: String) -> Self {
         Self {
-            timestamp: Utc::now(),
+            timestamp: time::now(),
             level,
             user_id: None,
             tenant_id: None,
@@ -412,7 +413,7 @@ impl AuditLogger {
         }
 
         // Generate new filename with timestamp
-        let timestamp = Utc::now().format("%Y%m%d_%H%M%S");
+        let timestamp = time::now().strftime("%Y%m%d_%H%M%S");
         let filename = format!("audit_{}.log", timestamp);
         let file_path = self.config.log_directory.join(&filename);
 
@@ -861,9 +862,9 @@ pub struct AuditQueryFilters {
     /// Filter by minimum level
     pub min_level: Option<AuditLevel>,
     /// Filter by time range (start)
-    pub start_time: Option<DateTime<Utc>>,
+    pub start_time: Option<UtcTimestamp>,
     /// Filter by time range (end)
-    pub end_time: Option<DateTime<Utc>>,
+    pub end_time: Option<UtcTimestamp>,
     /// Maximum number of results to return
     pub limit: Option<usize>,
 }

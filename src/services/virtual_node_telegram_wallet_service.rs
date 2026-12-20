@@ -3,7 +3,7 @@
 //! Links `telegram_user_id` → `payout_pubkey` for settlement identity.
 //! No live Solana on-chain verification wire.
 
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -52,7 +52,8 @@ pub struct TelegramWalletBinding {
     pub chain: String,
     /// Stub flag — `true` when devnet verify passes or verify env disabled (PH-S559).
     pub verified: bool,
-    pub bound_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub bound_at: UtcTimestamp,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -213,9 +214,9 @@ impl VirtualNodeTelegramWalletService {
         if let Some(existing) = guard.get(telegram_user_id) {
             if existing.payout_pubkey != payout_pubkey && !admin_override {
                 let cooldown = wallet_rebind_cooldown_secs_from_env();
-                let elapsed = Utc::now()
-                    .signed_duration_since(existing.bound_at)
-                    .num_seconds()
+                let elapsed = time::now()
+                    .duration_since(existing.bound_at)
+                    .as_secs()
                     .max(0) as u64;
                 if elapsed < cooldown {
                     return Err(WalletBindError::RebindCooldown {
@@ -230,7 +231,7 @@ impl VirtualNodeTelegramWalletService {
             payout_pubkey: payout_pubkey.to_string(),
             chain,
             verified: resolve_wallet_verified(payout_pubkey),
-            bound_at: Utc::now(),
+            bound_at: time::now(),
         };
         guard.insert(telegram_user_id.to_string(), binding.clone());
         persist_all(&guard);

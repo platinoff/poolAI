@@ -2976,7 +2976,7 @@ fn build_report(
     }
 
     Ok(RustRatioReport {
-        generated_at: chrono::Utc::now().format("%Y-%m-%d").to_string(),
+        generated_at: poolai_ui_core::time::now().strftime("%Y-%m-%d").to_string(),
         sprint: SPRINT,
         formal_band_min: FORMAL_BAND_MIN,
         formal_band_max: FORMAL_BAND_MAX,

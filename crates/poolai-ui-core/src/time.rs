@@ -108,6 +108,17 @@ pub fn format_utc_display(ts: UtcTimestamp) -> String {
     ts.strftime("%Y-%m-%d %H:%M:%S UTC").to_string()
 }
 
+/// Byte-identical to chrono `DateTime<Utc>` `Display`:
+/// `2026-06-13 12:00:00.100 UTC` (fraction grouped to 3/6/9 digits,
+/// omitted when zero). Used where error/log text embedded `{timestamp}`.
+pub fn format_chrono_display(ts: UtcTimestamp) -> String {
+    format!(
+        "{}{} UTC",
+        ts.strftime("%Y-%m-%d %H:%M:%S"),
+        fraction_autosi(ts)
+    )
+}
+
 /// Clock `HH:MM:SS` in UTC (chrono `format("%H:%M:%S")` on a UTC value).
 pub fn format_hms_utc(ts: UtcTimestamp) -> String {
     ts.strftime("%H:%M:%S").to_string()
@@ -288,6 +299,15 @@ mod tests {
         let parsed = parse_rfc3339("2026-06-15T14:05:07+02:00").unwrap();
         assert_eq!(format_hms_utc(parsed), "12:05:07");
         assert_eq!(format_utc_display(parsed), "2026-06-15 12:05:07 UTC");
+        // chrono DateTime<Utc> Display, incl. grouped fraction.
+        assert_eq!(
+            format_chrono_display(ts(1_718_280_000, 0)),
+            "2024-06-13 12:00:00 UTC"
+        );
+        assert_eq!(
+            format_chrono_display(ts(1_718_280_000, 100_000_000)),
+            "2024-06-13 12:00:00.100 UTC"
+        );
         assert!(parse_rfc3339("not-a-date").is_none());
         assert_eq!(
             from_unix_secs(1_718_280_000).unwrap().as_second(),

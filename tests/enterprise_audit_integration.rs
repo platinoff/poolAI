@@ -6,7 +6,7 @@
 //! - Query filtering (user_id, tenant_id, action, level, time range)
 
 #[cfg(feature = "enterprise")]
-use chrono::Utc;
+use poolai::core::time::{self, SignedDuration};
 #[cfg(feature = "enterprise")]
 use poolai::enterprise::audit::{
     AuditConfig, AuditEvent, AuditLevel, AuditLogger, AuditQueryFilters,
@@ -208,9 +208,9 @@ async fn test_query_audit_events_by_time_range() {
     let (logger, _tmp) = create_test_logger();
     logger.initialize().await.unwrap();
 
-    let now = Utc::now();
-    let start_time = now - chrono::Duration::hours(1);
-    let end_time = now + chrono::Duration::hours(1);
+    let now = time::now();
+    let start_time = now - SignedDuration::from_hours(1);
+    let end_time = now + SignedDuration::from_hours(1);
 
     // Log test event
     let event = AuditEvent::new(

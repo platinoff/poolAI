@@ -41,7 +41,7 @@
 //! ```
 
 use crate::core::error::AppError;
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, SignedDuration, UtcTimestamp};
 use rusqlite::{params, Connection, Result as SqliteResult};
 use serde::{Deserialize, Serialize};
 use serde_json;
@@ -234,7 +234,8 @@ pub struct Alert {
     /// Alert severity
     pub severity: AlertSeverity,
     /// Timestamp when alert was triggered
-    pub triggered_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub triggered_at: UtcTimestamp,
     /// Whether alert is acknowledged
     pub acknowledged: bool,
     /// Optional tenant ID
@@ -245,7 +246,8 @@ pub struct Alert {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MetricDataPoint {
     /// Timestamp
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub timestamp: UtcTimestamp,
     /// Metric name
     pub metric: String,
     /// Metric value
@@ -277,7 +279,8 @@ pub struct Dashboard {
     /// Optional tenant ID for tenant-specific dashboards
     pub tenant_id: Option<Uuid>,
     /// Created timestamp
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
 }
 
 /// Monitoring manager
@@ -447,15 +450,13 @@ impl MonitoringManager {
                     rusqlite::Error::InvalidColumnType(0, "id".into(), rusqlite::types::Type::Text)
                 })?;
                 let metrics: Vec<String> = serde_json::from_str(&metrics_json).unwrap_or_default();
-                let created_at = DateTime::parse_from_rfc3339(&created_at_str)
-                    .map_err(|_| {
-                        rusqlite::Error::InvalidColumnType(
-                            7,
-                            "created_at".into(),
-                            rusqlite::types::Type::Text,
-                        )
-                    })?
-                    .with_timezone(&Utc);
+                let created_at = time::parse_rfc3339(&created_at_str).ok_or_else(|| {
+                    rusqlite::Error::InvalidColumnType(
+                        7,
+                        "created_at".into(),
+                        rusqlite::types::Type::Text,
+                    )
+                })?;
                 Ok(Dashboard {
                     id,
                     name,
@@ -510,7 +511,7 @@ impl MonitoringManager {
                 &dashboard.layout,
                 i64::from(dashboard.is_public),
                 tenant_id_str,
-                dashboard.created_at.to_rfc3339(),
+                time::format_rfc3339(dashboard.created_at),
             ],
         )
         .map_err(|e| format!("upsert dashboard {}: {e}", dashboard.id))?;
@@ -621,7 +622,7 @@ impl MonitoringManager {
 
                 // Insert metric into database
                 let tenant_id_str = data_point_clone.tenant_id.map(|id| id.to_string());
-                let timestamp_str = data_point_clone.timestamp.to_rfc3339();
+                let timestamp_str = time::format_rfc3339(data_point_clone.timestamp);
 
                 if let Err(e) = conn.execute(
                     "INSERT INTO metrics_history (timestamp, metric, value, tags, tenant_id) VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -638,7 +639,9 @@ impl MonitoringManager {
                     // Cleanup old metrics (older than 30 days) periodically
                     // Only cleanup every 1000th insert to avoid performance impact
                     if history_len % 1000 == 0 {
-                        let cutoff = (Utc::now() - chrono::Duration::days(30)).to_rfc3339();
+                        let cutoff = time::format_rfc3339(
+                            time::now() - SignedDuration::from_hours(30 * 24),
+                        );
                         if let Err(e) = conn.execute(
                             "DELETE FROM metrics_history WHERE timestamp < ?1",
                             params![cutoff],
@@ -703,7 +706,7 @@ impl MonitoringManager {
                     current_value: data_point.value,
                     threshold: rule.threshold,
                     severity: rule.severity,
-                    triggered_at: Utc::now(),
+                    triggered_at: time::now(),
                     acknowledged: false,
                     tenant_id: data_point.tenant_id,
                 };
@@ -938,16 +941,16 @@ impl MonitoringManager {
     pub async fn get_metric_history(
         &self,
         metric: Option<&str>,
-        start_time: Option<DateTime<Utc>>,
-        end_time: Option<DateTime<Utc>>,
+        start_time: Option<UtcTimestamp>,
+        end_time: Option<UtcTimestamp>,
         tenant_id: Option<Uuid>,
         limit: Option<usize>,
     ) -> Result<Vec<MetricDataPoint>, AppError> {
         // Query from SQLite database if db_path is configured
         if let Some(ref db_path) = self.db_path {
             let metric_clone = metric.map(|s| s.to_string());
-            let start_time_clone = start_time.map(|t| t.to_rfc3339());
-            let end_time_clone = end_time.map(|t| t.to_rfc3339());
+            let start_time_clone = start_time.map(time::format_rfc3339);
+            let end_time_clone = end_time.map(time::format_rfc3339);
             let tenant_id_clone = tenant_id.map(|id| id.to_string());
             let limit_clone = limit;
             let db_path_clone = db_path.clone();
@@ -1009,9 +1012,13 @@ impl MonitoringManager {
                         let tags_json: String = row.get(3)?;
                         let tenant_id_str: Option<String> = row.get(4)?;
 
-                        let timestamp = DateTime::parse_from_rfc3339(&timestamp_str)
-                            .map_err(|_| rusqlite::Error::InvalidColumnType(0, "timestamp".to_string(), rusqlite::types::Type::Text))?
-                            .with_timezone(&Utc);
+                        let timestamp = time::parse_rfc3339(&timestamp_str).ok_or_else(|| {
+                            rusqlite::Error::InvalidColumnType(
+                                0,
+                                "timestamp".to_string(),
+                                rusqlite::types::Type::Text,
+                            )
+                        })?;
 
                         let tags: HashMap<String, String> = serde_json::from_str(&tags_json)
                             .unwrap_or_else(|_| HashMap::new());
@@ -1220,7 +1227,7 @@ mod tests {
 
         // Record metric that triggers alert
         let data_point = MetricDataPoint {
-            timestamp: Utc::now(),
+            timestamp: time::now(),
             metric: "cpu_usage".to_string(),
             value: 95.0,
             tags: HashMap::new(),
@@ -1249,7 +1256,7 @@ mod tests {
             layout: "{}".to_string(),
             is_public: false,
             tenant_id: None,
-            created_at: Utc::now(),
+            created_at: time::now(),
         };
 
         assert!(manager.create_dashboard(dashboard).await.is_ok());
@@ -1281,7 +1288,7 @@ mod tests {
             layout: "{}".to_string(),
             is_public: true,
             tenant_id: None,
-            created_at: Utc::now(),
+            created_at: time::now(),
         };
 
         {

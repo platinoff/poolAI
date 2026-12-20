@@ -46,6 +46,7 @@
 //! ```
 
 use crate::core::error::AppError;
+use crate::core::time::{self, UtcTimestamp};
 use base64::Engine;
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
@@ -158,7 +159,7 @@ fn extract_xml_attr<'a>(xml: &'a str, attr: &str) -> Option<&'a str> {
 pub fn validate_saml_audience_and_time(
     xml: &str,
     expected_audience: &str,
-    now: chrono::DateTime<chrono::Utc>,
+    now: UtcTimestamp,
 ) -> Result<(), AppError> {
     let audience = extract_xml_element(xml, "<saml:Audience>", "</saml:Audience>")
         .or_else(|| extract_xml_element(xml, "<Audience>", "</Audience>"))
@@ -183,25 +184,22 @@ pub fn validate_saml_audience_and_time(
                 .to_string(),
         )
     })?;
-    let expiry = chrono::DateTime::parse_from_rfc3339(not_on_or_after)
-        .map(|dt| dt.with_timezone(&chrono::Utc))
-        .or_else(|_| {
-            // SAML often uses "…Z" without fractional seconds — chrono RFC3339 covers that;
-            // also try replacing space with T for lenient fixtures.
-            let normalized = not_on_or_after.replace(' ', "T");
-            chrono::DateTime::parse_from_rfc3339(&normalized)
-                .map(|dt| dt.with_timezone(&chrono::Utc))
-        })
-        .map_err(|e| {
+    // SAML often uses "…Z" without fractional seconds — RFC3339 covers that;
+    // also try replacing space with T for lenient fixtures.
+    let expiry = time::parse_rfc3339(not_on_or_after)
+        .or_else(|| time::parse_rfc3339(&not_on_or_after.replace(' ', "T")))
+        .ok_or_else(|| {
             AppError::ValidationError(format!(
-                "SAML NotOnOrAfter parse failed (`{not_on_or_after}`): {e}. \
+                "SAML NotOnOrAfter parse failed (`{not_on_or_after}`). \
                 Suggestion: use RFC3339 timestamps."
             ))
         })?;
     if now >= expiry {
         return Err(AppError::ValidationError(format!(
-            "SAML assertion expired at {expiry} (now {now}). Context: NotOnOrAfter window. \
-            Suggestion: request a fresh assertion from the IdP."
+            "SAML assertion expired at {} (now {}). Context: NotOnOrAfter window. \
+            Suggestion: request a fresh assertion from the IdP.",
+            time::format_chrono_display(expiry),
+            time::format_chrono_display(now)
         )));
     }
     Ok(())
@@ -285,7 +283,7 @@ pub fn verify_telegram_widget_query(
     let auth_date: i64 = auth_date_str
         .parse()
         .map_err(|_| AppError::ValidationError("Telegram auth: invalid auth_date".to_string()))?;
-    let now = chrono::Utc::now().timestamp();
+    let now = time::now_unix_secs();
     let max_age = telegram_auth_max_age_secs();
     if (now - auth_date).abs() > max_age {
         return Err(AppError::ValidationError(format!(
@@ -985,7 +983,7 @@ impl SecurityManager {
         // Generate SAML AuthnRequest
         // Create basic SAML 2.0 AuthnRequest XML
         let request_id = uuid::Uuid::new_v4().to_string();
-        let issue_instant = chrono::Utc::now().to_rfc3339();
+        let issue_instant = time::format_rfc3339(time::now());
 
         // Build AuthnRequest XML
         // SAML 2.0 AuthnRequest format (simplified - without signing)
@@ -1085,7 +1083,7 @@ impl SecurityManager {
         })?;
 
         // PH-S1250: audience + NotOnOrAfter production-verify stub (signature verify = later band).
-        validate_saml_audience_and_time(&xml_str, &provider.config.entity_id, chrono::Utc::now())?;
+        validate_saml_audience_and_time(&xml_str, &provider.config.entity_id, time::now())?;
 
         // Extract user attributes from SAML response (simplified parsing)
         // In production, use proper XML parsing library (e.g., quick-xml) and verify signature
@@ -1500,10 +1498,7 @@ mod tests {
     fn telegram_widget_verify_roundtrip() {
         let token = "1234567:AAbb_ccDDeeFF_gghh";
         let mut q = HashMap::new();
-        q.insert(
-            "auth_date".into(),
-            chrono::Utc::now().timestamp().to_string(),
-        );
+        q.insert("auth_date".into(), time::now_unix_secs().to_string());
         q.insert("first_name".into(), "Ann".into());
         q.insert("id".into(), "424242".into());
         let dcs = build_telegram_data_check_string(&q).unwrap();
@@ -1516,10 +1511,7 @@ mod tests {
 
     fn telegram_widget_query_for_id(token: &str, id: u64) -> HashMap<String, String> {
         let mut q = HashMap::new();
-        q.insert(
-            "auth_date".into(),
-            chrono::Utc::now().timestamp().to_string(),
-        );
+        q.insert("auth_date".into(), time::now_unix_secs().to_string());
         q.insert("id".into(), id.to_string());
         let dcs = build_telegram_data_check_string(&q).unwrap();
         let digest = telegram_login_hmac_digest(token, &dcs).unwrap();
@@ -1543,10 +1535,7 @@ mod tests {
     fn sign_telegram_login_widget_query_roundtrip() {
         let token = "1234567:AAbb_ccDDeeFF_gghh";
         let mut q = HashMap::new();
-        q.insert(
-            "auth_date".into(),
-            chrono::Utc::now().timestamp().to_string(),
-        );
+        q.insert("auth_date".into(), time::now_unix_secs().to_string());
         q.insert("id".into(), "1001".into());
         let signed = sign_telegram_login_widget_query(token, q).unwrap();
         let (id, _) = verify_telegram_widget_query(token, &signed).unwrap();
@@ -1776,7 +1765,7 @@ mod tests {
     </saml:AudienceRestriction>
   </saml:Conditions>
 </saml:Assertion>"#;
-        let now = chrono::Utc::now();
+        let now = time::now();
         assert!(validate_saml_audience_and_time(xml, "poolai-sp", now).is_ok());
     }
 
@@ -1785,8 +1774,7 @@ mod tests {
         let xml = r#"<saml:Conditions NotOnOrAfter="2099-06-01T12:00:00Z">
   <saml:Audience>other-sp</saml:Audience>
 </saml:Conditions>"#;
-        let err =
-            validate_saml_audience_and_time(xml, "poolai-sp", chrono::Utc::now()).unwrap_err();
+        let err = validate_saml_audience_and_time(xml, "poolai-sp", time::now()).unwrap_err();
         let msg = format!("{err}");
         assert!(msg.contains("Audience mismatch"), "{msg}");
     }
@@ -1796,8 +1784,7 @@ mod tests {
         let xml = r#"<saml:Conditions NotOnOrAfter="2020-01-01T00:00:00Z">
   <saml:Audience>poolai-sp</saml:Audience>
 </saml:Conditions>"#;
-        let err =
-            validate_saml_audience_and_time(xml, "poolai-sp", chrono::Utc::now()).unwrap_err();
+        let err = validate_saml_audience_and_time(xml, "poolai-sp", time::now()).unwrap_err();
         let msg = format!("{err}");
         assert!(msg.contains("expired"), "{msg}");
     }
