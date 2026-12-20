@@ -4,8 +4,6 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use chrono::Utc;
-
 use crate::core::error::AppError;
 use crate::grid::galaxy_replication::{ReplicationProfile, ReplicationTierConfig};
 use crate::job::{JobId, JobKind, JobRecord, JobSpec, JobStatus, JobStore};
@@ -157,7 +155,7 @@ pub fn enqueue_replication_executor_jobs(
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -191,15 +189,8 @@ pub fn evaluate_job_replication_strict(replication_tier: ReplicationTierConfig) 
 }
 
 #[cfg(test)]
-static REPLICATION_METRICS_TEST_LOCK: std::sync::OnceLock<std::sync::Mutex<()>> =
-    std::sync::OnceLock::new();
-
-#[cfg(test)]
 pub(crate) fn replication_metrics_test_lock() -> std::sync::MutexGuard<'static, ()> {
-    REPLICATION_METRICS_TEST_LOCK
-        .get_or_init(|| std::sync::Mutex::new(()))
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
+    crate::test_support::global_state_lock()
 }
 
 #[cfg(test)]
@@ -253,7 +244,7 @@ mod tests {
 
     #[test]
     fn replication_rate_limit_ph_s457() {
-        let _lock = replication_metrics_test_lock();
+        let _guard = crate::test_support::env_lock();
         reset_replication_strict_metrics_for_test();
         let prior = std::env::var(ENV_REPLICATION_MAX_PER_HOUR).ok();
         std::env::set_var(ENV_REPLICATION_MAX_PER_HOUR, "1");

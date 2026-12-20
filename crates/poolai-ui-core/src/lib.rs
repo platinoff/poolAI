@@ -122,6 +122,7 @@ pub mod tenant_ratio_advisory_depth;
 pub mod tenant_stand_smoke_depth;
 pub mod tenant_vision_sync_depth;
 pub mod theme;
+pub mod time;
 pub mod topology;
 pub mod trust;
 pub mod ui_debug_depth;

@@ -8,6 +8,7 @@
 
 use crate::core::error::AppError;
 use crate::core::state::ApiContext;
+use crate::core::time::{self, UtcTimestamp};
 use crate::raid::protocol::*;
 use crate::raid::ArtifactRef;
 use crate::services::raid_service::{RaidService, RaidServiceError};
@@ -17,7 +18,6 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use chrono::Utc;
 use std::collections::{HashMap, HashSet};
 use tracing::{error, info, warn};
 use uuid::Uuid;
@@ -71,7 +71,7 @@ impl RaidDistributedProtocolService {
                     let response = PutArtifactResponse {
                         status: OperationStatus::Success,
                         artifact_id: payload.artifact_id,
-                        stored_at: Utc::now(),
+                        stored_at: time::now(),
                         error: None,
                     };
                     create_success_response(&message, response)
@@ -104,7 +104,7 @@ impl RaidDistributedProtocolService {
                 let response = PutArtifactResponse {
                     status: OperationStatus::Success,
                     artifact_id: payload.artifact_id,
-                    stored_at: Utc::now(),
+                    stored_at: time::now(),
                     error: None,
                 };
                 create_success_response(&message, response)
@@ -251,7 +251,7 @@ impl RaidDistributedProtocolService {
                 let response = DeleteArtifactResponse {
                     status: OperationStatus::Success,
                     artifact_id: payload.artifact_id,
-                    deleted_at: Utc::now(),
+                    deleted_at: time::now(),
                     error: None,
                 };
                 create_success_response(&message, response)
@@ -266,7 +266,7 @@ impl RaidDistributedProtocolService {
                 let response = DeleteArtifactResponse {
                     status: OperationStatus::Success, // Idempotent - already deleted
                     artifact_id: payload.artifact_id,
-                    deleted_at: Utc::now(),
+                    deleted_at: time::now(),
                     error: None,
                 };
                 create_success_response(&message, response)
@@ -412,7 +412,7 @@ impl RaidDistributedProtocolService {
             //        0
             //    };
             raft_term: 0,
-            last_heartbeat: Utc::now(),
+            last_heartbeat: time::now(),
         };
 
         create_success_response(&message, response)
@@ -697,7 +697,7 @@ fn diff_sync_catalog(
 fn build_sync_conflicts(
     local: &[ArtifactRef],
     remote_ids: Option<&[String]>,
-    remote_versions: Option<&HashMap<String, chrono::DateTime<Utc>>>,
+    remote_versions: Option<&HashMap<String, UtcTimestamp>>,
 ) -> Vec<ArtifactConflict> {
     let Some(remote) = remote_versions else {
         return Vec::new();
@@ -740,7 +740,7 @@ fn create_success_response<T: serde::Serialize>(
     let response_message = ProtocolMessage {
         message_type: format!("{}_response", original_message.message_type),
         id: Uuid::new_v4().to_string(),
-        timestamp: Utc::now(),
+        timestamp: time::now(),
         // Future improvement: Use actual node ID instead of copying from request
         // 1. Get node ID from RaidManager using manager.get_node_id().await
         //    - This returns the actual node ID from Raft configuration
@@ -770,7 +770,7 @@ fn create_error_response(
     let response_message = ProtocolMessage {
         message_type: "error".to_string(),
         id: Uuid::new_v4().to_string(),
-        timestamp: Utc::now(),
+        timestamp: time::now(),
         node_id: original_message.node_id.clone(),
         payload: serde_json::to_value(error).unwrap_or(serde_json::Value::Null),
     };
@@ -793,9 +793,9 @@ fn base64_decode(data: &str) -> Result<Vec<u8>, AppError> {
 #[cfg(test)]
 mod sync_catalog_tests {
     use super::{build_sync_conflicts, diff_sync_catalog};
+    use crate::core::time::{self, SignedDuration};
     use crate::raid::protocol::SyncDirection;
     use crate::raid::ArtifactRef;
-    use chrono::Utc;
     use std::collections::HashMap;
     use std::path::PathBuf;
     use uuid::Uuid;
@@ -804,7 +804,7 @@ mod sync_catalog_tests {
         ArtifactRef {
             id: Uuid::parse_str(id).unwrap(),
             name: "n".into(),
-            stored_at: Utc::now(),
+            stored_at: time::now(),
             path: PathBuf::from("/tmp/x"),
         }
     }
@@ -854,7 +854,7 @@ mod sync_catalog_tests {
         let local_ts = local[0].stored_at;
         remote_versions.insert(
             "00000000-0000-0000-0000-00000000000b".to_string(),
-            local_ts - chrono::Duration::seconds(1),
+            local_ts - SignedDuration::from_secs(1),
         );
         let conflicts = build_sync_conflicts(&local, None, Some(&remote_versions));
         assert_eq!(conflicts.len(), 1);
@@ -871,7 +871,7 @@ mod sync_catalog_tests {
         let mut remote_versions = HashMap::new();
         remote_versions.insert(
             "00000000-0000-0000-0000-00000000000c".to_string(),
-            local[0].stored_at - chrono::Duration::seconds(1),
+            local[0].stored_at - SignedDuration::from_secs(1),
         );
         let remote_catalog = vec!["00000000-0000-0000-0000-00000000000d".to_string()];
         let conflicts = build_sync_conflicts(

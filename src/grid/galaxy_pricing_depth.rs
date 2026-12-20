@@ -73,6 +73,7 @@ mod tests {
 
     #[test]
     fn pricing_depth_stub_ph_s904() {
+        let _guard = crate::test_support::global_state_lock();
         reset_fresh_served_total_for_test();
         reset_forced_fallback_total_for_test();
         reset_provider_catalog_metrics_for_test();

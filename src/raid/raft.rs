@@ -23,7 +23,6 @@ use async_raft::{
 #[cfg(feature = "raft")]
 use async_trait::async_trait;
 #[cfg(feature = "raft")]
-use chrono;
 #[cfg(feature = "raft")]
 use std::sync::Arc;
 #[cfg(feature = "raft")]
@@ -77,6 +76,7 @@ impl Default for RaftConfig {
 /// | `POOLAI_RAFT_DATA_DIR` | `$POOLAI_DATA_PATH/raft` or `data/raft` | log/snapshot dir |
 /// | `POOLAI_RAFT_ELECTION_TIMEOUT_MS` | `1000` | election timeout |
 /// | `POOLAI_RAFT_HEARTBEAT_MS` | `100` | heartbeat interval |
+/// | `POOLAI_RAFT_SECRET` | unset (open + startup warning) | shared secret required on `/raft/*` when set; same value on every member |
 #[cfg(feature = "raft")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RaftEnvConfig {
@@ -309,7 +309,7 @@ impl RaidRaftStorage {
         let last_applied_path = self.last_applied_path();
         let metadata = serde_json::json!({
             "last_applied_log": last_applied,
-            "updated_at": chrono::Utc::now().to_rfc3339(),
+            "updated_at": crate::core::time::format_rfc3339(crate::core::time::now()),
         });
 
         let contents = serde_json::to_string_pretty(&metadata)
@@ -741,7 +741,7 @@ impl RaftStorage<RaidRaftOperation, RaidRaftResponse> for RaidRaftStorage {
             "artifacts": artifacts,
             "nodes": nodes,
             "snapshot_id": snapshot_id,
-            "created_at": chrono::Utc::now().to_rfc3339(),
+            "created_at": crate::core::time::format_rfc3339(crate::core::time::now()),
         });
 
         // Write snapshot data to file

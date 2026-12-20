@@ -4,9 +4,9 @@ use axum::body::to_bytes;
 use axum::http::{Request, StatusCode};
 use axum::{body::Body, Router};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
-use chrono::Utc;
 use poolai::core::discovery_handle::DiscoveryHandle;
 use poolai::core::state::ApiContext;
+use poolai::core::time;
 use poolai::network::api::create_api_routes;
 use poolai::network::discovery::{DiscoveryConfig, DiscoveryService};
 use poolai::raid::protocol::{ArtifactMetadata, ProtocolMessage, PutArtifactPayload, SyncMode};
@@ -148,7 +148,7 @@ async fn raid_artifact_probe_wire_from_virtual_node_task() {
             version: "probe-1".to_string(),
             size_bytes: 13,
             checksum: "probe".to_string(),
-            created_at: Utc::now(),
+            created_at: time::now(),
             content_type: None,
             tags: None,
         },

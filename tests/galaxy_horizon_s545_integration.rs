@@ -71,8 +71,7 @@ async fn get_json(app: &Router, uri: &str) -> (StatusCode, serde_json::Value) {
 
 #[tokio::test]
 async fn horizon_s545_band_quorum_prefetch_settlement_ph_s554() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     reset_replication_quorum_gate_for_test();
     reset_prefetch_metrics_for_test();

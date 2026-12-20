@@ -139,8 +139,7 @@ async fn grid_job_result(
 
 #[tokio::test]
 async fn horizon_s640_band_replay_verify_settlement_prefetch_ph_s649() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     reset_replay_pending_metrics_for_test();
     reset_settlement_metrics_for_test();

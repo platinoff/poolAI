@@ -6,6 +6,7 @@
 //! - Thread-safe operations
 
 use crate::core::error::AppError;
+use crate::core::time;
 use crate::libs::{
     dependencies::{DependencyResolver, ResolvedDependency},
     download::{download_library, extract_archive},
@@ -205,7 +206,7 @@ impl LibraryManager {
                                     path: version_path.clone(),
                                     dependencies: Vec::new(),
                                     metadata: LibraryMetadata {
-                                        installed_at: Some(chrono::Utc::now()),
+                                        installed_at: Some(time::now()),
                                         ..Default::default()
                                     },
                                     artifact_ref: None, // Not stored in RAID for loaded libraries
@@ -308,7 +309,7 @@ impl LibraryManager {
             path: library_path,
             dependencies,
             metadata: LibraryMetadata {
-                installed_at: Some(chrono::Utc::now()),
+                installed_at: Some(time::now()),
                 ..Default::default()
             },
             artifact_ref,
@@ -827,7 +828,7 @@ impl LibraryManager {
             path: library_dir,
             dependencies: vec![],
             metadata: LibraryMetadata {
-                installed_at: Some(chrono::Utc::now()),
+                installed_at: Some(time::now()),
                 ..Default::default()
             },
             artifact_ref: Some(artifact_ref),

@@ -3,7 +3,7 @@
 //! Telegram / device workers poll the coordinator, execute lightweight tasks,
 //! and report completion. Set `POOLAI_VIRTUAL_NODE_DATA_DIR` for file-backed queues.
 
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
@@ -18,7 +18,8 @@ pub struct VirtualNodeTask {
     pub task_type: String,
     #[serde(default)]
     pub payload: Value,
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -26,7 +27,8 @@ pub struct TaskCompletionRecord {
     pub task_id: String,
     pub status: String,
     pub detail: Option<String>,
-    pub completed_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub completed_at: UtcTimestamp,
 }
 
 fn queues() -> &'static Mutex<HashMap<String, VecDeque<VirtualNodeTask>>> {
@@ -107,7 +109,7 @@ impl VirtualNodeTaskService {
             id: Uuid::new_v4().to_string(),
             task_type: task_type.to_string(),
             payload,
-            created_at: Utc::now(),
+            created_at: time::now(),
         };
         let mut guard = queues().lock().expect("virtual node task queue lock");
         guard
@@ -159,7 +161,7 @@ impl VirtualNodeTaskService {
             task_id: task_id.to_string(),
             status: status.to_string(),
             detail,
-            completed_at: Utc::now(),
+            completed_at: time::now(),
         };
         let mut guard = completions().lock().expect("virtual node completions lock");
         guard.entry(peer_id.to_string()).or_default().push(record);

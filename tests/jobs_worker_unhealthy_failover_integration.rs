@@ -1,13 +1,13 @@
 //! PH-S524: worker-unhealthy lease failover integration.
 
-use chrono::{Duration, Utc};
+use poolai::core::time::{self, SignedDuration};
 use poolai::grid::galaxy_worker_health::{on_heartbeat_miss, reset_worker_health_for_test};
 use poolai::job::{
     JobId, JobKind, JobRecord, JobSpec, JobStatus, JobStore, ENV_JOB_MAX_MIGRATIONS_PER_JOB,
 };
 
 fn leased_record(id: &str, owner: &str) -> JobRecord {
-    let now = Utc::now();
+    let now = time::now();
     JobRecord {
         spec: JobSpec {
             id: JobId::new(id),
@@ -25,7 +25,7 @@ fn leased_record(id: &str, owner: &str) -> JobRecord {
         vm_id: None,
         lease_owner: Some(owner.into()),
         lease_epoch: Some(1),
-        lease_expires_at: Some(now + Duration::seconds(120)),
+        lease_expires_at: Some(now + SignedDuration::from_secs(120)),
         migration_count: None,
         fail_reason: None,
         leased_at: Some(now),
@@ -34,8 +34,7 @@ fn leased_record(id: &str, owner: &str) -> JobRecord {
 
 #[test]
 fn worker_unhealthy_requeues_with_fail_reason_ph_s524() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     reset_worker_health_for_test();
     std::env::set_var(ENV_JOB_MAX_MIGRATIONS_PER_JOB, "3");
     std::env::set_var("POOLAI_GALAXY_HEARTBEAT_UNHEALTHY_THRESHOLD", "1");

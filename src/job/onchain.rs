@@ -130,14 +130,10 @@ pub fn memory_content_digest(artifact_id: &str, version: &str) -> String {
 mod tests {
     use super::*;
     use crate::job::{JobId, JobKind, JobSpec};
-    use chrono::Utc;
-    use std::sync::{Mutex, OnceLock};
     use tempfile::TempDir;
 
-    static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
     fn env_lock() -> std::sync::MutexGuard<'static, ()> {
-        ENV_LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
+        crate::test_support::env_lock()
     }
 
     #[test]
@@ -159,7 +155,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Rewarded,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: Some("worker-a".into()),
             vm_id: None,
             lease_owner: None,
@@ -207,7 +203,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Completed,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,

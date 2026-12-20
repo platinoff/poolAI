@@ -12,6 +12,7 @@
 
 use poolai::core::discovery_types::{PeerCapabilities, PeerInfo};
 use poolai::core::error::AppError;
+use poolai::core::time;
 use poolai::grid::{
     envelope_from_peer_info, peer_info_from_envelope, GridEnvelope, GRID_ENVELOPE_VERSION,
 };
@@ -388,7 +389,7 @@ fn test_grid_envelope_v1_peer_status_on_network_nodes() {
         peer_id: "grid-node-1".into(),
         address: "127.0.0.1".into(),
         port: 9400,
-        last_seen: chrono::Utc::now(),
+        last_seen: time::now(),
         capabilities: PeerCapabilities {
             cpu_cores: 2,
             gpu_devices: vec![],

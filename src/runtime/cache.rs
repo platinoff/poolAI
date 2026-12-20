@@ -37,7 +37,7 @@
 //! # }
 //! ```
 
-use chrono::{DateTime, Duration, Utc};
+use crate::core::time::{self, SignedDuration, UtcTimestamp};
 use lru::LruCache;
 use serde::{Deserialize, Serialize};
 use std::num::NonZeroUsize;
@@ -52,7 +52,7 @@ const DEFAULT_TTL_SECONDS: i64 = 3600;
 #[derive(Debug, Clone)]
 struct CacheEntry<V> {
     value: V,
-    expires_at: DateTime<Utc>,
+    expires_at: UtcTimestamp,
 }
 
 /// Cache Manager with LRU eviction and TTL support
@@ -134,7 +134,7 @@ impl CacheManager {
 
         // Check if entry exists and is not expired
         if let Some(entry) = cache.get(key) {
-            if entry.expires_at > Utc::now() {
+            if entry.expires_at > time::now() {
                 // Entry is valid - move to front (LRU update)
                 let value = entry.value.clone();
                 stats.hits += 1;
@@ -168,7 +168,7 @@ impl CacheManager {
         let key = key.into();
         let value = value.into();
         let ttl = ttl_seconds.unwrap_or(DEFAULT_TTL_SECONDS);
-        let expires_at = Utc::now() + Duration::seconds(ttl);
+        let expires_at = time::now() + SignedDuration::from_secs(ttl);
 
         let mut cache = self.cache.write().await;
 
@@ -271,7 +271,7 @@ impl CacheManager {
     /// Call this periodically (e.g., in a background task) to clean up expired entries.
     pub async fn evict_expired(&self) -> usize {
         let mut cache = self.cache.write().await;
-        let now = Utc::now();
+        let now = time::now();
         let mut expired_count = 0;
 
         // Collect expired keys

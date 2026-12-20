@@ -63,6 +63,7 @@ mod tests {
 
     #[test]
     fn quorum_gate_blocks_mismatch_ph_s545() {
+        let _guard = crate::test_support::global_state_lock();
         reset_replication_quorum_gate_for_test();
         record_result_executor_digest("job-1", Some(&serde_json::json!({"executor_digest": "a"})));
         record_result_executor_digest("job-1", Some(&serde_json::json!({"executor_digest": "a"})));

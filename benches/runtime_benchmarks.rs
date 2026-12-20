@@ -8,7 +8,6 @@
 //! - RAID protocol JSON (distributed put payload)
 //! - API-shaped health JSON serialization
 
-use chrono::{TimeZone, Utc};
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion};
 use poolai::core::model_interface::{ModelParameters, ModelRequest};
 use poolai::raid::events::EventStore;
@@ -323,7 +322,7 @@ fn bench_raid_replication_engine(c: &mut Criterion) {
 
 /// Distributed RAID wire payload: serde round-trip (no sockets).
 fn bench_raid_protocol_put_payload_serde(c: &mut Criterion) {
-    let created_at = Utc.with_ymd_and_hms(2026, 4, 1, 12, 0, 0).unwrap();
+    let created_at = poolai::core::time::parse_rfc3339("2026-04-01T12:00:00Z").unwrap();
     let metadata = ArtifactMetadata {
         name: "bench-artifact".to_string(),
         version: "1.0.0".to_string(),

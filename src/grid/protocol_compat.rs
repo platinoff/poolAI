@@ -298,8 +298,7 @@ mod tests {
 
     #[test]
     fn build_id_allowlist_ph_s520() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::remove_var(ENV_ALLOWED_BUILD_IDS);
         assert!(check_build_id_allowed(Some("any")).is_ok());
         std::env::set_var(ENV_ALLOWED_BUILD_IDS, "ci-build,prod");
@@ -310,8 +309,7 @@ mod tests {
 
     #[test]
     fn protocol_sunset_min_ph_s576() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::remove_var(ENV_PROTOCOL_SUNSET_MIN);
         assert!(check_protocol_sunset(Some("1.2")).is_ok());
         std::env::set_var(ENV_PROTOCOL_SUNSET_MIN, "1.1");

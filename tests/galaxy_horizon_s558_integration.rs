@@ -59,8 +59,7 @@ async fn get_text(app: &Router, uri: &str) -> (StatusCode, String) {
 
 #[tokio::test]
 async fn horizon_s558_band_routing_wallet_capability_metrics_ph_s567() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     reset_probe_success_for_test();
     reset_peer_capabilities_for_test();

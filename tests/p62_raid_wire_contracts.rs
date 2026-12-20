@@ -5,7 +5,7 @@
 //! suite `distributed_raid_wire_integration.rs`. No ceremony suite is deleted;
 //! no GSV code or fixtures are copied.
 
-use chrono::Utc;
+use poolai::core::time;
 use poolai::raid::protocol::{
     ArtifactConflict, OperationStatus, SyncArtifactsResponse, SyncDirection,
 };
@@ -71,8 +71,8 @@ fn p62_raid_sync_response_carries_canonical_fields() {
             conflicts: vec![ArtifactConflict {
                 artifact_id: "a-1".into(),
                 reason: "local_newer_than_remote".into(),
-                local_version: Utc::now(),
-                remote_version: Utc::now(),
+                local_version: time::now(),
+                remote_version: time::now(),
             }],
             error: None,
         };

@@ -38,6 +38,7 @@ mod tests {
     #[cfg(feature = "otel")]
     #[test]
     fn otel_export_skipped_without_endpoint() {
+        let _guard = crate::test_support::env_lock();
         std::env::remove_var("OTEL_EXPORTER_OTLP_ENDPOINT");
         let guard = init_tracing();
         assert!(!guard.export_enabled());

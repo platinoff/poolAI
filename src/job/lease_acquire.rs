@@ -3,7 +3,7 @@
 //! Populates `lease_owner` / `lease_epoch` / `lease_expires_at` from `JobLeaseConfig`.
 //! Renew (PH-S99) extends `lease_expires_at` with epoch CAS; failover — PH-S101+.
 
-use chrono::{DateTime, Duration, Utc};
+use crate::core::time::{SignedDuration, UtcTimestamp};
 
 use crate::job::{allows_transition, JobLeaseConfig, JobRecord, JobStatus};
 use crate::observability::lease_trace::{trace_acquire_success, LeaseSource};
@@ -47,7 +47,7 @@ pub fn acquire_lease_on_record(
     record: &mut JobRecord,
     owner: &str,
     cfg: &JobLeaseConfig,
-    now: DateTime<Utc>,
+    now: UtcTimestamp,
     reject_if_active: bool,
 ) -> Result<(), AcquireLeaseError> {
     if owner.is_empty() {
@@ -62,7 +62,7 @@ pub fn acquire_lease_on_record(
     let next_epoch = record.lease_epoch.unwrap_or(0).saturating_add(1);
     record.lease_owner = Some(owner.to_string());
     record.lease_epoch = Some(next_epoch);
-    record.lease_expires_at = Some(now + Duration::seconds(cfg.lease_ttl_secs as i64));
+    record.lease_expires_at = Some(now + SignedDuration::from_secs(cfg.lease_ttl_secs as i64));
     maybe_transition_to_leased(record);
     if record.status == JobStatus::Leased {
         record.leased_at = Some(now);
@@ -75,7 +75,7 @@ pub fn renew_lease_on_record(
     record: &mut JobRecord,
     epoch: u64,
     cfg: &JobLeaseConfig,
-    now: DateTime<Utc>,
+    now: UtcTimestamp,
 ) -> Result<(), RenewLeaseError> {
     if !record.has_lease_fields() {
         return Err(RenewLeaseError::NoLeaseOnJob);
@@ -86,12 +86,12 @@ pub fn renew_lease_on_record(
     if !record.lease_active_at(now) {
         return Err(RenewLeaseError::LeaseExpired);
     }
-    record.lease_expires_at = Some(now + Duration::seconds(cfg.lease_ttl_secs as i64));
+    record.lease_expires_at = Some(now + SignedDuration::from_secs(cfg.lease_ttl_secs as i64));
     Ok(())
 }
 
 /// After scheduler binding: acquire when no active lease and an owner id is known.
-pub fn maybe_acquire_lease_on_schedule(record: &mut JobRecord, now: DateTime<Utc>) {
+pub fn maybe_acquire_lease_on_schedule(record: &mut JobRecord, now: UtcTimestamp) {
     let Some(owner) =
         resolve_lease_owner(None, record.worker_id.as_deref(), record.vm_id.as_deref())
     else {
@@ -108,7 +108,6 @@ pub fn maybe_acquire_lease_on_schedule(record: &mut JobRecord, now: DateTime<Utc
 mod tests {
     use super::*;
     use crate::job::{JobId, JobKind, JobRecord, JobSpec, JobStatus};
-    use chrono::TimeZone;
 
     fn sample_record(worker_id: Option<&str>) -> JobRecord {
         JobRecord {
@@ -123,7 +122,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: worker_id.map(str::to_string),
             vm_id: None,
             lease_owner: None,
@@ -137,7 +136,7 @@ mod tests {
 
     #[test]
     fn acquire_sets_epoch_and_expiry() {
-        let now = Utc.with_ymd_and_hms(2026, 5, 27, 12, 0, 0).unwrap();
+        let now = crate::core::time::parse_rfc3339("2026-05-27T12:00:00Z").unwrap();
         let cfg = JobLeaseConfig {
             lease_ttl_secs: 90,
             lease_renew_interval_secs: 30,
@@ -147,13 +146,16 @@ mod tests {
         assert_eq!(record.status, JobStatus::Leased);
         assert_eq!(record.lease_owner.as_deref(), Some("worker-a"));
         assert_eq!(record.lease_epoch, Some(1));
-        assert_eq!(record.lease_expires_at, Some(now + Duration::seconds(90)));
+        assert_eq!(
+            record.lease_expires_at,
+            Some(now + SignedDuration::from_secs(90))
+        );
         assert!(record.lease_active_at(now));
     }
 
     #[test]
     fn acquire_rejects_active_lease_when_explicit() {
-        let now = Utc.with_ymd_and_hms(2026, 5, 27, 12, 0, 0).unwrap();
+        let now = crate::core::time::parse_rfc3339("2026-05-27T12:00:00Z").unwrap();
         let cfg = JobLeaseConfig::default();
         let mut record = sample_record(Some("worker-a"));
         acquire_lease_on_record(&mut record, "worker-a", &cfg, now, true).expect("first");
@@ -165,7 +167,7 @@ mod tests {
 
     #[test]
     fn schedule_acquire_skips_when_active() {
-        let now = Utc.with_ymd_and_hms(2026, 5, 27, 12, 0, 0).unwrap();
+        let now = crate::core::time::parse_rfc3339("2026-05-27T12:00:00Z").unwrap();
         let cfg = JobLeaseConfig::default();
         let mut record = sample_record(Some("worker-a"));
         acquire_lease_on_record(&mut record, "worker-a", &cfg, now, true).expect("acquire");
@@ -176,7 +178,7 @@ mod tests {
 
     #[test]
     fn schedule_acquire_after_binding() {
-        let now = Utc.with_ymd_and_hms(2026, 5, 27, 12, 0, 0).unwrap();
+        let now = crate::core::time::parse_rfc3339("2026-05-27T12:00:00Z").unwrap();
         let mut record = sample_record(Some("worker-b"));
         maybe_acquire_lease_on_schedule(&mut record, now);
         assert_eq!(record.status, JobStatus::Leased);
@@ -187,7 +189,7 @@ mod tests {
 
     #[test]
     fn acquire_on_submitted_transitions_to_leased() {
-        let now = Utc.with_ymd_and_hms(2026, 5, 27, 12, 0, 0).unwrap();
+        let now = crate::core::time::parse_rfc3339("2026-05-27T12:00:00Z").unwrap();
         let cfg = JobLeaseConfig::default();
         let mut record = sample_record(None);
         record.status = JobStatus::Submitted;
@@ -197,7 +199,7 @@ mod tests {
 
     #[test]
     fn renew_extends_expiry_when_epoch_matches() {
-        let now = Utc.with_ymd_and_hms(2026, 5, 27, 12, 0, 0).unwrap();
+        let now = crate::core::time::parse_rfc3339("2026-05-27T12:00:00Z").unwrap();
         let cfg = JobLeaseConfig {
             lease_ttl_secs: 60,
             lease_renew_interval_secs: 20,
@@ -205,11 +207,11 @@ mod tests {
         let mut record = sample_record(Some("worker-a"));
         acquire_lease_on_record(&mut record, "worker-a", &cfg, now, true).expect("acquire");
         let before_expires = record.lease_expires_at;
-        let renew_at = now + Duration::seconds(30);
+        let renew_at = now + SignedDuration::from_secs(30);
         renew_lease_on_record(&mut record, 1, &cfg, renew_at).expect("renew");
         assert_eq!(
             record.lease_expires_at,
-            Some(renew_at + Duration::seconds(60))
+            Some(renew_at + SignedDuration::from_secs(60))
         );
         assert_ne!(record.lease_expires_at, before_expires);
         assert!(record.lease_active_at(renew_at));
@@ -217,7 +219,7 @@ mod tests {
 
     #[test]
     fn renew_rejects_epoch_mismatch_or_expired() {
-        let now = Utc.with_ymd_and_hms(2026, 5, 27, 12, 0, 0).unwrap();
+        let now = crate::core::time::parse_rfc3339("2026-05-27T12:00:00Z").unwrap();
         let cfg = JobLeaseConfig::default();
         let mut record = sample_record(Some("worker-a"));
         acquire_lease_on_record(&mut record, "worker-a", &cfg, now, true).expect("acquire");
@@ -225,7 +227,7 @@ mod tests {
             renew_lease_on_record(&mut record, 0, &cfg, now),
             Err(RenewLeaseError::EpochRejected)
         );
-        let expired_at = now + Duration::seconds(120);
+        let expired_at = now + SignedDuration::from_secs(120);
         assert_eq!(
             renew_lease_on_record(&mut record, 1, &cfg, expired_at),
             Err(RenewLeaseError::LeaseExpired)

@@ -268,7 +268,6 @@ fn vm_meets_gpu(vm: &VmCandidate, resources: &JobResources) -> bool {
 mod tests {
     use super::*;
     use crate::job::{JobId, JobKind, JobRecord, JobSpec, JobStatus};
-    use chrono::Utc;
     use tempfile::TempDir;
 
     fn sample_record(id: &str, priority: u8) -> JobRecord {
@@ -284,7 +283,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -419,7 +418,8 @@ mod tests {
     fn expired_deadline_in_promote() {
         let store = JobStore::open_for_test(None);
         let mut record = sample_record("expired", 0);
-        record.spec.deadline = Some(Utc::now() - chrono::Duration::minutes(5));
+        record.spec.deadline =
+            Some(crate::core::time::now() - crate::core::time::SignedDuration::from_mins(5));
         store.push(record).expect("push");
 
         let outcome = schedule_with_workers(&store, &[], &[]).expect("schedule");
@@ -466,7 +466,8 @@ mod tests {
         record.worker_id = Some("old-worker".into());
         record.lease_owner = Some("old-worker".into());
         record.lease_epoch = Some(7);
-        record.lease_expires_at = Some(Utc::now() - chrono::Duration::seconds(30));
+        record.lease_expires_at =
+            Some(crate::core::time::now() - crate::core::time::SignedDuration::from_secs(30));
         store.push(record).expect("push");
 
         let workers = vec![

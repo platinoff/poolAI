@@ -1,6 +1,6 @@
 //! Shared discovery DTOs (used by `network::discovery`, API, pool topology).
 
-use chrono::{DateTime, Utc};
+use crate::core::time::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -10,7 +10,8 @@ pub struct PeerInfo {
     pub peer_id: String,
     pub address: String,
     pub port: u16,
-    pub last_seen: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub last_seen: UtcTimestamp,
     pub capabilities: PeerCapabilities,
     pub metadata: HashMap<String, String>,
 }

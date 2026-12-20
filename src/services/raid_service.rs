@@ -2,10 +2,10 @@
 
 use crate::core::error::AppError;
 use crate::core::state::ApiContext;
+use crate::core::time::UtcTimestamp;
 use crate::raid::admin::RaidAdmin;
 use crate::raid::events::{EventRecord, Snapshot};
 use crate::raid::{ArtifactRef, RaidManager, RaidMode, RaidNode, RebalanceResult, StrategyStatus};
-use chrono::{DateTime, Utc};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -242,7 +242,7 @@ impl RaidService {
     /// Returns a map `artifact_id -> stored_at` matching `SyncArtifactsPayload.remote_versions`.
     pub async fn local_artifact_versions(
         ctx: &ApiContext,
-    ) -> Result<HashMap<String, DateTime<Utc>>, RaidServiceError> {
+    ) -> Result<HashMap<String, UtcTimestamp>, RaidServiceError> {
         let artifacts = Self::list_artifacts(ctx).await?;
         Ok(artifacts
             .into_iter()
@@ -368,8 +368,8 @@ impl RaidService {
 
     pub async fn load_events_in_range(
         ctx: &ApiContext,
-        start: DateTime<Utc>,
-        end: DateTime<Utc>,
+        start: UtcTimestamp,
+        end: UtcTimestamp,
     ) -> Result<Vec<EventRecord>, RaidServiceError> {
         let manager = require_raid_manager(ctx)?;
         let Some(es) = manager.event_store() else {

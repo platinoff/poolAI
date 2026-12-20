@@ -3,8 +3,8 @@
 use crate::core::discovery_types::{PeerCapabilities, PeerInfo};
 use crate::core::error::AppError;
 use crate::core::state::ApiContext;
+use crate::core::time;
 use crate::grid::galaxy_worker_dto::{galaxy_worker_from_peer, GalaxyWorkerDto};
-use chrono::Utc;
 use serde::Serialize;
 use std::collections::HashMap;
 use std::time::Duration;
@@ -70,7 +70,7 @@ impl DiscoveryService {
             peer_id,
             address,
             port,
-            last_seen: Utc::now(),
+            last_seen: time::now(),
             capabilities,
             metadata,
         };
@@ -100,13 +100,13 @@ impl DiscoveryService {
         stale_after_secs: i64,
     ) -> Result<Vec<VirtualNodeStatus>, DiscoveryNotReady> {
         let snapshot = Self::list_peers(ctx).await?;
-        let now = Utc::now();
+        let now = time::now();
         Ok(snapshot
             .peers
             .into_iter()
             .filter(|p| p.metadata.get("role").map(String::as_str) == Some("virtual_node"))
             .map(|p| {
-                let age = now.signed_duration_since(p.last_seen).num_seconds();
+                let age = now.duration_since(p.last_seen).as_secs();
                 let stale = age > stale_after_secs;
                 if stale {
                     crate::grid::galaxy_worker_health::on_heartbeat_miss(&p.peer_id);

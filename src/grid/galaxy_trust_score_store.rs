@@ -208,8 +208,7 @@ mod tests {
 
     #[test]
     fn trust_score_persist_roundtrip_ph_s552() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         reset_trust_score_store_for_test();
         std::env::remove_var(galaxy_trust_score_store_sqlite::ENV_TRUST_SCORE_STORE);
         std::env::remove_var(galaxy_trust_score_store_sqlite::ENV_TRUST_SCORE_DATA_DIR);
@@ -227,8 +226,7 @@ mod tests {
 
     #[test]
     fn trust_score_sqlite_persist_roundtrip_ph_s910() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         reset_trust_score_store_for_test();
         std::env::remove_var(ENV_TRUST_SCORE_STORE_PATH);
         let tmp = TempDir::new().expect("tempdir");

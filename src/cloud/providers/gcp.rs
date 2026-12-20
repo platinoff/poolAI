@@ -31,7 +31,7 @@ use tokio::sync::RwLock;
 use tracing::info;
 
 #[cfg(feature = "cloud-sdk")]
-use chrono::{DateTime, Duration, Utc};
+use crate::core::time::{self, SignedDuration, UtcTimestamp};
 #[cfg(feature = "cloud-sdk")]
 use jsonwebtoken::{encode, EncodingKey, Header};
 #[cfg(feature = "cloud-sdk")]
@@ -60,7 +60,7 @@ pub struct GcpManager {
 /// Cached token with expiration time
 struct CachedToken {
     token: String,
-    expires_at: DateTime<Utc>,
+    expires_at: UtcTimestamp,
 }
 
 impl GcpManager {
@@ -203,11 +203,11 @@ impl GcpManager {
             let cached_guard = self.cached_token.read().await;
             if let Some(cached) = cached_guard.as_ref() {
                 // Refresh token if it expires in less than 5 minutes
-                let refresh_threshold = Utc::now() + Duration::minutes(5);
+                let refresh_threshold = time::now() + SignedDuration::from_mins(5);
                 if cached.expires_at > refresh_threshold {
                     info!(
                         "GCP access token obtained from cache (expires at {})",
-                        cached.expires_at
+                        time::format_chrono_display(cached.expires_at)
                     );
                     return Ok(cached.token.clone());
                 }
@@ -218,7 +218,7 @@ impl GcpManager {
         let (token, expires_in_seconds) = self.acquire_gcp_token().await?;
 
         // Calculate expiration time
-        let expires_at = Utc::now() + Duration::seconds(expires_in_seconds as i64);
+        let expires_at = time::now() + SignedDuration::from_secs(expires_in_seconds as i64);
 
         // Cache the token
         {
@@ -231,7 +231,7 @@ impl GcpManager {
 
         info!(
             "GCP access token acquired and cached (expires at {})",
-            expires_at
+            time::format_chrono_display(expires_at)
         );
         Ok(token)
     }
@@ -402,9 +402,9 @@ impl GcpManager {
         }
 
         // Step 2: Create JWT claims
-        let now = Utc::now();
-        let iat = now.timestamp();
-        let exp = (now + Duration::hours(1)).timestamp(); // Token valid for 1 hour
+        let now = time::now();
+        let iat = now.as_second();
+        let exp = (now + SignedDuration::from_hours(1)).as_second(); // Token valid for 1 hour
 
         #[derive(serde::Serialize)]
         struct JwtClaims {

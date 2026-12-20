@@ -3,7 +3,7 @@
 //! Coordinator resolves Telegram updates to a registered worker via `telegram_user_id`.
 //! Optional persistence: set `POOLAI_VIRTUAL_NODE_DATA_DIR` (see `virtual_node_store`).
 
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Mutex, OnceLock};
@@ -16,7 +16,8 @@ pub struct TelegramBinding {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chat_id: Option<String>,
     pub peer_id: String,
-    pub bound_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub bound_at: UtcTimestamp,
 }
 
 fn bindings() -> &'static Mutex<HashMap<String, TelegramBinding>> {
@@ -49,7 +50,7 @@ impl VirtualNodeTelegramBindingService {
             telegram_user_id: telegram_user_id.to_string(),
             chat_id,
             peer_id: peer_id.to_string(),
-            bound_at: Utc::now(),
+            bound_at: time::now(),
         };
         let mut guard = bindings().lock().expect("telegram bindings lock");
         guard.insert(telegram_user_id.to_string(), binding.clone());
@@ -97,6 +98,7 @@ mod tests {
 
     #[test]
     fn bind_and_lookup_roundtrip() {
+        let _guard = crate::test_support::global_state_lock();
         VirtualNodeTelegramBindingService::clear_all();
         VirtualNodeTelegramBindingService::bind("tg-42", Some("chat-99".into()), "worker-a");
         let b = VirtualNodeTelegramBindingService::lookup("tg-42").expect("binding");

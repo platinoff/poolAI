@@ -1,13 +1,13 @@
 //! Short-lived OAuth2 CSRF state map (enterprise); stored on `AppState`.
 
-use chrono::{DateTime, Duration, Utc};
+use crate::core::time::{self, SignedDuration, UtcTimestamp};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
 #[derive(Debug, Clone)]
 pub struct OAuth2PendingEntry {
-    pub created_at: DateTime<Utc>,
+    pub created_at: UtcTimestamp,
 }
 
 pub async fn store_oauth2_pending(
@@ -18,10 +18,10 @@ pub async fn store_oauth2_pending(
     states.insert(
         state.clone(),
         OAuth2PendingEntry {
-            created_at: Utc::now(),
+            created_at: time::now(),
         },
     );
-    let cutoff = Utc::now() - Duration::minutes(10);
+    let cutoff = time::now() - SignedDuration::from_mins(10);
     states.retain(|_, s| s.created_at > cutoff);
 }
 
@@ -30,7 +30,7 @@ pub async fn verify_oauth2_pending(
     state: &str,
 ) -> bool {
     let mut states = store.write().await;
-    let cutoff = Utc::now() - Duration::minutes(10);
+    let cutoff = time::now() - SignedDuration::from_mins(10);
     states.retain(|_, s| s.created_at > cutoff);
 
     if let Some(entry) = states.get(state) {

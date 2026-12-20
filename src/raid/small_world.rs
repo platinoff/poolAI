@@ -47,10 +47,10 @@
 //! ```
 
 use crate::core::error::AppError;
+use crate::core::time;
 use crate::pool::topology::TopologyManager;
 use crate::raid::events::EventStore;
 use crate::raid::replication::ReplicationEngine;
-use chrono::Utc;
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -400,7 +400,7 @@ impl SmallWorldStrategy {
             version: "1.0.0".to_string(),
             size_bytes: artifact_data.len() as u64,
             checksum,
-            created_at: Utc::now(),
+            created_at: time::now(),
             content_type: Some("application/octet-stream".to_string()),
             tags: None,
         };
@@ -438,7 +438,7 @@ impl SmallWorldStrategy {
                         .append_event(crate::raid::events::RaidEvent::ArtifactCreated {
                             artifact_id: artifact_id.to_string(),
                             node_id: 0, // Local node ID (will be set by event store)
-                            timestamp: Utc::now(),
+                            timestamp: time::now(),
                             metadata: metadata_json,
                         })
                         .await;

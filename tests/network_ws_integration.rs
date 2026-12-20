@@ -1,6 +1,6 @@
 //! Integration tests for Network WebSocket Module
 
-use chrono::Utc;
+use poolai::core::time;
 use poolai::network::ws::{
     LiveMetrics, SystemEvent, TopologyLiveUpdate, WebSocketManager, WebSocketMessage,
 };
@@ -152,7 +152,7 @@ fn test_topology_live_update_from_topology() {
                 current_load: 0.25,
             },
         )]),
-        last_updated: Utc::now(),
+        last_updated: time::now(),
     };
 
     let update = TopologyLiveUpdate::from_topology(&topology);

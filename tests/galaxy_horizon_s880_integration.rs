@@ -31,14 +31,7 @@ use poolai::network::api::create_api_routes;
 use poolai::observability::{self, metrics_handler};
 use poolai_ui_core::grid_replication_pricing::{admin_wasm_slim_depth_stub, AdminWasmSlimDepth};
 use serde_json::{json, Value};
-use std::sync::{Mutex, OnceLock};
 use tower::ServiceExt;
-
-static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
-fn env_lock() -> std::sync::MutexGuard<'static, ()> {
-    ENV_LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
-}
 
 fn grid_app() -> Router {
     observability::init_prometheus();
@@ -103,7 +96,7 @@ async fn grid_job_result_with_verdict(
 
 #[tokio::test]
 async fn horizon_s880_band_verification_checker_lifecycle_ph_s889() {
-    let _guard = env_lock();
+    let _guard = poolai::test_support::env_lock();
     reset_verification_metrics_for_test();
     reset_verification_checker_tasks_for_test();
     reset_verification_checker_job_submit_for_test();

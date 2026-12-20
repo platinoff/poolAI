@@ -80,7 +80,7 @@ cd /s/rust/poolAI || cd "S:/rust/poolAI"
 | **`.agents/skills/`** | Cursor **і** OpenCode | **Продукт:** `poolai-documentation` + fallback `abracadabra`. Shared marketplace canon — `S:\rust\GSV\.agents\skills\` |
 | `.cursor/skills/` | лише Cursor | Дзеркало канону (ідентичний `SKILL.md`) |
 | `.opencode/skills/` | лише OpenCode | Дзеркало канону (ідентичний `SKILL.md`) |
-| `opencode.json` → `skills.paths` | OpenCode | Завжди `.agents/skills` (страховка discovery) |
+| `opencode.json` → `skills` (масив, OpenCode V2) | OpenCode | Завжди `.agents/skills` (страховка discovery) |
 
 - Редагуй **спочатку** shared kit у `S:\rust\GSV\.agents\skills\` (крім `poolai-documentation` — тут). `name` у frontmatter = ім’я теки; `description` ≤1024 і має WHAT + WHEN.
 - Marketplace git-canon: GSV. Тут лишається fallback `abracadabra` + `poolai-documentation` (кроки 1–12).

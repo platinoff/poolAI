@@ -57,8 +57,7 @@ async fn get_text(app: &Router, uri: &str) -> (StatusCode, String) {
 
 #[tokio::test]
 async fn metrics_export_horizon_s474_band_ph_s481() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     reset_prefetch_metrics_for_test();
     reset_settlement_metrics_for_test();

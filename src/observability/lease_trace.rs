@@ -2,7 +2,7 @@
 //!
 //! Contract: [`OPENTELEMETRY_TRACING.md`](../../docs/development/OPENTELEMETRY_TRACING.md) § Job lease spans.
 
-use chrono::{DateTime, Utc};
+use crate::core::time::UtcTimestamp;
 
 use crate::job::JobRecord;
 
@@ -65,8 +65,8 @@ impl LeaseOutcome {
     }
 }
 
-fn expires_at_iso(expires: Option<DateTime<Utc>>) -> Option<String> {
-    expires.map(|t| t.to_rfc3339())
+fn expires_at_iso(expires: Option<UtcTimestamp>) -> Option<String> {
+    expires.map(crate::core::time::format_rfc3339)
 }
 
 /// Emit `job.lease.acquire` on successful acquire.
@@ -171,12 +171,12 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Leased,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: Some("worker-a".into()),
             vm_id: None,
             lease_owner: Some("worker-a".into()),
             lease_epoch: Some(1),
-            lease_expires_at: Some(Utc::now()),
+            lease_expires_at: Some(crate::core::time::now()),
             migration_count: None,
             fail_reason: None,
             leased_at: None,

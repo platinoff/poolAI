@@ -10,7 +10,7 @@
 //!   --group memory_pool/acquire_release --median-ns 1280 --profile short
 //! ```
 
-use chrono::Utc;
+use poolai_ui_core::time::{format_rfc3339_secs_z, now as time_now};
 use serde::{Deserialize, Serialize};
 use std::env;
 use std::fs;
@@ -143,7 +143,7 @@ fn record_test_ci(
     host: String,
     head: String,
 ) {
-    let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let now = format_rfc3339_secs_z(time_now());
     index.schema_version = 1;
     index.generated_at = now[..10].to_string();
     index.host_label = host.clone();
@@ -176,7 +176,7 @@ fn record_bench(
     host: String,
     head: String,
 ) {
-    let now = Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    let now = format_rfc3339_secs_z(time_now());
     index.schema_version = 1;
     index.generated_at = now[..10].to_string();
     index.host_label = host.clone();
@@ -372,7 +372,7 @@ fn main() -> ExitCode {
     if !output.exists() && !mode_print {
         // bootstrap empty index on first print
         index.schema_version = 1;
-        index.generated_at = Utc::now().format("%Y-%m-%d").to_string();
+        index.generated_at = time_now().strftime("%Y-%m-%d").to_string();
         index.host_label = host;
         index.git_head = head;
         let _ = write_index(&output, &index);

@@ -6,6 +6,7 @@
 //! - Health monitoring
 //! - Auto-scaling capabilities
 
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::io::ErrorKind;
 use std::sync::Arc;
@@ -85,7 +86,7 @@ pub struct WorkerConfig {
 ///
 /// ```rust
 /// use poolai::runtime::worker::WorkerMetrics;
-/// use chrono::Utc;
+/// use poolai::core::time;
 ///
 /// let metrics = WorkerMetrics {
 ///     cpu_usage: 45.5,
@@ -94,7 +95,7 @@ pub struct WorkerConfig {
 ///     tasks_completed: 100,
 ///     tasks_failed: 2,
 ///     avg_task_duration_ms: 250.0,
-///     last_activity: Utc::now(),
+///     last_activity: time::now(),
 /// };
 /// ```
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -112,7 +113,8 @@ pub struct WorkerMetrics {
     /// Average task duration (ms)
     pub avg_task_duration_ms: f32,
     /// Last activity timestamp
-    pub last_activity: chrono::DateTime<chrono::Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub last_activity: UtcTimestamp,
 }
 
 /// Worker instance
@@ -504,7 +506,7 @@ impl Worker {
     ///
     /// ```no_run
     /// use poolai::runtime::worker::{Worker, WorkerMetrics};
-    /// use chrono::Utc;
+    /// use poolai::core::time;
     ///
     /// # async fn example() -> Result<(), Box<dyn std::error::Error>> {
     /// let worker = Worker::new(1);
@@ -515,7 +517,7 @@ impl Worker {
     ///     tasks_completed: 50,
     ///     tasks_failed: 0,
     ///     avg_task_duration_ms: 200.0,
-    ///     last_activity: Utc::now(),
+    ///     last_activity: time::now(),
     /// };
     /// worker.update_metrics(metrics).await;
     /// # Ok(())
@@ -586,7 +588,7 @@ impl Default for WorkerMetrics {
             tasks_completed: 0,
             tasks_failed: 0,
             avg_task_duration_ms: 0.0,
-            last_activity: chrono::Utc::now(),
+            last_activity: time::now(),
         }
     }
 }

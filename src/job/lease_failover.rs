@@ -2,7 +2,7 @@
 //!
 //! PH-S524…S530: worker-unhealthy, queue-starvation, max-total-runtime.
 
-use chrono::{DateTime, Utc};
+use crate::core::time::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::grid::galaxy_worker_health::is_peer_unhealthy;
@@ -80,7 +80,7 @@ pub fn migration_budget_exhausted(migration_count: u32) -> bool {
     migration_count >= max_migrations_per_job()
 }
 
-fn job_past_max_total_runtime(record: &JobRecord, now: DateTime<Utc>) -> bool {
+fn job_past_max_total_runtime(record: &JobRecord, now: UtcTimestamp) -> bool {
     let Some(limit) = max_total_runtime_secs() else {
         return false;
     };
@@ -90,11 +90,11 @@ fn job_past_max_total_runtime(record: &JobRecord, now: DateTime<Utc>) -> bool {
     ) {
         return false;
     }
-    let elapsed = (now - record.created_at).num_seconds().max(0) as u64;
+    let elapsed = now.duration_since(record.created_at).as_secs().max(0) as u64;
     elapsed >= limit
 }
 
-fn leased_queue_starved(record: &JobRecord, now: DateTime<Utc>) -> bool {
+fn leased_queue_starved(record: &JobRecord, now: UtcTimestamp) -> bool {
     let Some(threshold) = queue_starvation_secs() else {
         return false;
     };
@@ -104,7 +104,7 @@ fn leased_queue_starved(record: &JobRecord, now: DateTime<Utc>) -> bool {
     let Some(leased_at) = record.leased_at else {
         return false;
     };
-    let elapsed = (now - leased_at).num_seconds().max(0) as u64;
+    let elapsed = now.duration_since(leased_at).as_secs().max(0) as u64;
     elapsed >= threshold
 }
 
@@ -148,7 +148,7 @@ fn try_requeue_with_budget(record: &mut JobRecord, reason: LeaseFailReason) -> b
 }
 
 /// Apply max-total-runtime cap (PH-S526). Returns true when status changed.
-pub fn apply_max_total_runtime_failover(record: &mut JobRecord, now: DateTime<Utc>) -> bool {
+pub fn apply_max_total_runtime_failover(record: &mut JobRecord, now: UtcTimestamp) -> bool {
     if !job_past_max_total_runtime(record, now) {
         return false;
     }
@@ -157,7 +157,7 @@ pub fn apply_max_total_runtime_failover(record: &mut JobRecord, now: DateTime<Ut
 }
 
 /// Apply lease failover triggers for one row (PH-S518, S524, S530). Returns true when changed.
-pub fn apply_lease_failover(record: &mut JobRecord, now: DateTime<Utc>) -> bool {
+pub fn apply_lease_failover(record: &mut JobRecord, now: UtcTimestamp) -> bool {
     if record.status != JobStatus::Leased {
         return false;
     }
@@ -191,11 +191,11 @@ pub fn apply_capacity_preemption_failover(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::core::time::{self, SignedDuration};
     use crate::job::{JobId, JobKind, JobRecord, JobSpec};
-    use chrono::Duration;
 
     fn leased_record(id: &str, owner: &str) -> JobRecord {
-        let now = Utc::now();
+        let now = time::now();
         JobRecord {
             spec: JobSpec {
                 id: JobId::new(id),
@@ -208,30 +208,28 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Leased,
-            created_at: now - Duration::seconds(10),
+            created_at: now - SignedDuration::from_secs(10),
             worker_id: Some(owner.into()),
             vm_id: None,
             lease_owner: Some(owner.into()),
             lease_epoch: Some(1),
-            lease_expires_at: Some(now + Duration::seconds(90)),
+            lease_expires_at: Some(now + SignedDuration::from_secs(90)),
             migration_count: None,
             fail_reason: None,
-            leased_at: Some(now - Duration::seconds(5)),
+            leased_at: Some(now - SignedDuration::from_secs(5)),
         }
     }
 
     #[test]
     fn max_migrations_default_ph_s518() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::remove_var(ENV_JOB_MAX_MIGRATIONS_PER_JOB);
         assert_eq!(max_migrations_per_job(), 3);
     }
 
     #[test]
     fn migration_budget_exhausted_ph_s518() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_JOB_MAX_MIGRATIONS_PER_JOB, "2");
         assert!(!migration_budget_exhausted(1));
         assert!(migration_budget_exhausted(2));
@@ -265,12 +263,11 @@ mod tests {
 
     #[test]
     fn max_total_runtime_fails_job_ph_s526() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_JOB_MAX_TOTAL_RUNTIME_SECS, "30");
         let mut record = leased_record("rt-1", "w1");
-        record.created_at = Utc::now() - Duration::seconds(60);
-        assert!(apply_max_total_runtime_failover(&mut record, Utc::now()));
+        record.created_at = time::now() - SignedDuration::from_secs(60);
+        assert!(apply_max_total_runtime_failover(&mut record, time::now()));
         assert_eq!(record.status, JobStatus::Failed);
         assert_eq!(record.fail_reason.as_deref(), Some("max-total-runtime"));
         std::env::remove_var(ENV_JOB_MAX_TOTAL_RUNTIME_SECS);
@@ -278,13 +275,12 @@ mod tests {
 
     #[test]
     fn queue_starvation_requeues_ph_s530() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_JOB_QUEUE_STARVATION_SECS, "10");
         std::env::set_var(ENV_JOB_MAX_MIGRATIONS_PER_JOB, "3");
         let mut record = leased_record("qs-1", "w1");
-        record.leased_at = Some(Utc::now() - Duration::seconds(20));
-        assert!(apply_lease_failover(&mut record, Utc::now()));
+        record.leased_at = Some(time::now() - SignedDuration::from_secs(20));
+        assert!(apply_lease_failover(&mut record, time::now()));
         assert_eq!(record.status, JobStatus::Submitted);
         assert_eq!(record.fail_reason.as_deref(), Some("queue-starvation"));
         std::env::remove_var(ENV_JOB_QUEUE_STARVATION_SECS);
@@ -293,8 +289,7 @@ mod tests {
 
     #[test]
     fn capacity_preemption_requeues_ph_s547() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_JOB_MAX_MIGRATIONS_PER_JOB, "3");
         let mut record = leased_record("cap-1", "w1");
         assert!(apply_capacity_preemption_failover(&mut record, false));

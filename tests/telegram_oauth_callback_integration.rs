@@ -6,6 +6,7 @@ use axum::body::to_bytes;
 use axum::http::{Request, StatusCode};
 use axum::{body::Body, Router};
 use poolai::core::state::{ApiContext, AppState};
+use poolai::core::time;
 use poolai::enterprise::security::{sign_telegram_login_widget_query, OAuth2Config};
 use poolai::network::enterprise_api::create_enterprise_api_routes;
 use std::collections::HashMap;
@@ -44,10 +45,7 @@ async fn register_telegram_provider(
 
 fn signed_query(token: &str, id: u64) -> HashMap<String, String> {
     let mut q = HashMap::new();
-    q.insert(
-        "auth_date".into(),
-        chrono::Utc::now().timestamp().to_string(),
-    );
+    q.insert("auth_date".into(), time::now_unix_secs().to_string());
     q.insert("id".into(), id.to_string());
     sign_telegram_login_widget_query(token, q).expect("sign widget query")
 }

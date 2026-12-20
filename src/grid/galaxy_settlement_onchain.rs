@@ -94,12 +94,9 @@ mod tests {
     use super::*;
     use crate::grid::galaxy_settlement::PayoutBatchLedgerEntry;
     use std::fs;
-    use std::sync::{Mutex, OnceLock};
-
-    static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
     fn env_lock() -> std::sync::MutexGuard<'static, ()> {
-        ENV_LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
+        crate::test_support::env_lock()
     }
 
     #[test]

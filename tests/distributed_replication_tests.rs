@@ -8,8 +8,8 @@
 //! - Read replicas with consistency levels
 //! - Async replication queue
 
-use chrono::Utc;
 use poolai::core::error::AppError;
+use poolai::core::time;
 use poolai::raid::{
     events::EventStore,
     protocol::ArtifactMetadata,
@@ -94,7 +94,7 @@ async fn test_multi_node_synchronous_replication() {
         version: "1.0.0".to_string(),
         size_bytes: artifact_data.len() as u64,
         checksum: "sha256-test-hash".to_string(),
-        created_at: Utc::now(),
+        created_at: time::now(),
         content_type: Some("application/octet-stream".to_string()),
         tags: Some(vec!["test".to_string()]),
     };

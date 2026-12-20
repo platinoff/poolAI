@@ -4,7 +4,7 @@
 //! and state reconstruction in the Distributed RAID system.
 
 use crate::core::error::AppError;
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -21,46 +21,53 @@ pub enum RaidEvent {
     ArtifactCreated {
         artifact_id: String,
         node_id: u64,
-        timestamp: DateTime<Utc>,
+        #[serde(with = "crate::core::time::serde_rfc3339_z")]
+        timestamp: UtcTimestamp,
         metadata: serde_json::Value,
     },
     /// Artifact was updated
     ArtifactUpdated {
         artifact_id: String,
         node_id: u64,
-        timestamp: DateTime<Utc>,
+        #[serde(with = "crate::core::time::serde_rfc3339_z")]
+        timestamp: UtcTimestamp,
         changes: serde_json::Value,
     },
     /// Artifact was deleted
     ArtifactDeleted {
         artifact_id: String,
         node_id: u64,
-        timestamp: DateTime<Utc>,
+        #[serde(with = "crate::core::time::serde_rfc3339_z")]
+        timestamp: UtcTimestamp,
     },
     /// Node joined the cluster
     NodeJoined {
         node_id: u64,
         address: String,
-        timestamp: DateTime<Utc>,
+        #[serde(with = "crate::core::time::serde_rfc3339_z")]
+        timestamp: UtcTimestamp,
     },
     /// Node left the cluster
     NodeLeft {
         node_id: u64,
-        timestamp: DateTime<Utc>,
+        #[serde(with = "crate::core::time::serde_rfc3339_z")]
+        timestamp: UtcTimestamp,
     },
     /// Replication started
     ReplicationStarted {
         artifact_id: String,
         source_node: u64,
         target_node: u64,
-        timestamp: DateTime<Utc>,
+        #[serde(with = "crate::core::time::serde_rfc3339_z")]
+        timestamp: UtcTimestamp,
     },
     /// Replication completed
     ReplicationCompleted {
         artifact_id: String,
         source_node: u64,
         target_node: u64,
-        timestamp: DateTime<Utc>,
+        #[serde(with = "crate::core::time::serde_rfc3339_z")]
+        timestamp: UtcTimestamp,
     },
 }
 
@@ -74,7 +81,8 @@ pub struct EventRecord {
     /// Event type and data
     pub event: RaidEvent,
     /// Event timestamp
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub timestamp: UtcTimestamp,
 }
 
 /// Snapshot data structure for fast recovery
@@ -83,7 +91,8 @@ pub struct Snapshot {
     /// Snapshot sequence (last event sequence included)
     pub sequence: u64,
     /// Snapshot timestamp
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub timestamp: UtcTimestamp,
     /// Artifact manifest snapshot
     pub artifacts: serde_json::Value,
     /// Nodes snapshot
@@ -146,7 +155,7 @@ impl EventStore {
             event_id: Uuid::new_v4(),
             sequence: *sequence,
             event: event.clone(),
-            timestamp: Utc::now(),
+            timestamp: time::now(),
         };
 
         // Append to event log file
@@ -170,7 +179,7 @@ impl EventStore {
     ///
     /// ```no_run
     /// use poolai::raid::events::{EventStore, RaidEvent};
-    /// use chrono::Utc;
+    /// use poolai::core::time;
     /// use std::path::PathBuf;
     ///
     /// # async fn example() -> Result<(), poolai::core::error::AppError> {
@@ -181,13 +190,13 @@ impl EventStore {
     ///     RaidEvent::ArtifactCreated {
     ///         artifact_id: "artifact-1".to_string(),
     ///         node_id: 1,
-    ///         timestamp: Utc::now(),
+    ///         timestamp: time::now(),
     ///         metadata: serde_json::json!({}),
     ///     },
     ///     RaidEvent::ArtifactCreated {
     ///         artifact_id: "artifact-2".to_string(),
     ///         node_id: 1,
-    ///         timestamp: Utc::now(),
+    ///         timestamp: time::now(),
     ///         metadata: serde_json::json!({}),
     ///     },
     /// ];
@@ -215,7 +224,7 @@ impl EventStore {
                 event_id: Uuid::new_v4(),
                 sequence: *sequence,
                 event: event.clone(),
-                timestamp: Utc::now(),
+                timestamp: time::now(),
             });
         }
 
@@ -455,8 +464,8 @@ impl EventStore {
     /// Get events in a time range
     pub async fn get_events_in_range(
         &self,
-        start: DateTime<Utc>,
-        end: DateTime<Utc>,
+        start: UtcTimestamp,
+        end: UtcTimestamp,
     ) -> Result<Vec<EventRecord>, AppError> {
         let all_events = self.load_events().await?;
         Ok(all_events
@@ -475,7 +484,7 @@ impl EventStore {
         nodes: &[crate::raid::RaidNode],
     ) -> Result<Snapshot, AppError> {
         let sequence = self.get_current_sequence().await;
-        let timestamp = Utc::now();
+        let timestamp = time::now();
 
         let artifacts_json = serde_json::to_value(artifacts)
             .map_err(|e| AppError::ConfigError(format!(

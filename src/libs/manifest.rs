@@ -5,8 +5,8 @@
 //! - Use atomic writes to avoid corrupt manifests on crash/power loss
 
 use crate::core::error::AppError;
+use crate::core::time::{self, UtcTimestamp};
 use crate::libs::LibraryInfo;
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -15,7 +15,8 @@ use tokio::io::AsyncWriteExt;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InstalledLibrariesManifest {
     pub schema_version: u32,
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub updated_at: UtcTimestamp,
     pub libraries: HashMap<String, LibraryInfo>,
 }
 
@@ -23,7 +24,7 @@ impl InstalledLibrariesManifest {
     pub fn new(libraries: HashMap<String, LibraryInfo>) -> Self {
         Self {
             schema_version: 1,
-            updated_at: Utc::now(),
+            updated_at: time::now(),
             libraries,
         }
     }

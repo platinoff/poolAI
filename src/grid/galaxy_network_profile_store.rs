@@ -141,8 +141,7 @@ mod tests {
 
     #[test]
     fn network_profile_persist_roundtrip_ph_s489() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .unwrap()

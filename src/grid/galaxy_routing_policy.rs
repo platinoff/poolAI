@@ -30,13 +30,10 @@ pub fn enforce_routing_policy_locality_gate(required_shard_ids: &[String]) -> Re
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
-
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn routing_policy_locality_gate_ph_s721() {
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::remove_var(crate::grid::dispatch::ENV_LOCALITY_MODE);
 
         assert_eq!(

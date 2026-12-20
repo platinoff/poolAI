@@ -93,8 +93,6 @@ impl SystemService {
     }
 
     pub fn health_snapshot() -> HealthResponse {
-        use chrono::Utc;
-
         let start_time = std::time::Instant::now();
 
         let health_checks = HealthChecks {
@@ -125,7 +123,7 @@ impl SystemService {
 
         HealthResponse {
             status: "healthy",
-            timestamp: Utc::now().to_rfc3339(),
+            timestamp: crate::core::time::format_rfc3339(crate::core::time::now()),
             version: Self::PACKAGE_VERSION,
             uptime,
             checks: health_checks,

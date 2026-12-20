@@ -39,6 +39,7 @@
 //! ```
 
 use crate::core::error::AppError;
+use crate::core::time::{self, UtcTimestamp};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -182,9 +183,11 @@ pub struct Tenant {
     /// Current resource usage
     pub usage: TenantResourceUsage,
     /// Creation timestamp
-    pub created_at: chrono::DateTime<chrono::Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
     /// Last updated timestamp
-    pub updated_at: chrono::DateTime<chrono::Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub updated_at: UtcTimestamp,
 }
 
 /// Quota check result
@@ -363,7 +366,7 @@ impl TenantManager {
             ));
         }
 
-        let now = chrono::Utc::now();
+        let now = time::now();
         let tenant = Tenant {
             id: Uuid::new_v4(),
             name,
@@ -422,7 +425,7 @@ impl TenantManager {
             tenant.config.active = new_active;
         }
 
-        tenant.updated_at = chrono::Utc::now();
+        tenant.updated_at = time::now();
         let updated_tenant = tenant.clone();
         self.persist_tenant_locked(&updated_tenant)?;
 
@@ -662,7 +665,7 @@ impl TenantManager {
         })?;
 
         tenant.usage = usage;
-        tenant.updated_at = chrono::Utc::now();
+        tenant.updated_at = time::now();
         let snapshot = tenant.clone();
         drop(tenants);
         self.persist_tenant_locked(&snapshot)?;
@@ -723,7 +726,7 @@ impl TenantManager {
         if let Some(vm_inst) = vm_instances {
             tenant.usage.vm_instances += vm_inst;
         }
-        tenant.updated_at = chrono::Utc::now();
+        tenant.updated_at = time::now();
         let snapshot = tenant.clone();
         drop(tenants);
         self.persist_tenant_locked(&snapshot)?;
@@ -812,7 +815,7 @@ impl TenantManager {
             }
         }
 
-        tenant.updated_at = chrono::Utc::now();
+        tenant.updated_at = time::now();
         let snapshot = tenant.clone();
         drop(tenants);
         self.persist_tenant_locked(&snapshot)?;

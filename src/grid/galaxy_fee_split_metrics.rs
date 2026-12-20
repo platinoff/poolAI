@@ -71,15 +71,8 @@ pub fn evaluate_result_fee_split(metrics: Option<&serde_json::Value>) {
 }
 
 #[cfg(test)]
-static FEE_SPLIT_METRICS_TEST_LOCK: std::sync::OnceLock<std::sync::Mutex<()>> =
-    std::sync::OnceLock::new();
-
-#[cfg(test)]
 pub(crate) fn fee_split_metrics_test_lock() -> std::sync::MutexGuard<'static, ()> {
-    FEE_SPLIT_METRICS_TEST_LOCK
-        .get_or_init(|| std::sync::Mutex::new(()))
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
+    crate::test_support::global_state_lock()
 }
 
 #[cfg(test)]

@@ -64,8 +64,7 @@ async fn get_json(app: &Router, uri: &str) -> (StatusCode, serde_json::Value) {
 
 #[tokio::test]
 async fn grid_network_profile_put_roundtrip_ph_s506() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     reset_network_profile_store_for_test();
 
     let app = grid_app();

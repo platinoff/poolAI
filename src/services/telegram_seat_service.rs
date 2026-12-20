@@ -135,8 +135,7 @@ mod tests {
 
     #[test]
     fn try_admit_telegram_edge_ph_s475() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         reset_telegram_seats_for_test();
         std::env::set_var(ENV_TELEGRAM_SEAT_LIMIT, "1");
         assert!(try_admit_telegram_edge("peer-a").is_ok());
@@ -158,8 +157,7 @@ mod tests {
 
     #[test]
     fn compute_seat_limit_bound_wallet_session_ph_s486() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_TELEGRAM_SEAT_POLICY, "bound_wallet_session");
         assert_eq!(compute_seat_limit(10, 3), 3);
         assert_eq!(compute_seat_limit(2, 5), 2);

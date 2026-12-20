@@ -47,8 +47,7 @@ mod tests {
 
     #[test]
     fn settlement_payout_depth_stub_ph_s773() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
 
         reset_settlement_metrics_for_test();
         reset_payout_batch_queue_for_test();

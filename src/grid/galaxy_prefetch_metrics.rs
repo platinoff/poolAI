@@ -514,6 +514,7 @@ mod tests {
 
     #[test]
     fn record_prefetch_plan_increments_counters() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_prefetch_plan(3, 2, 8_388_608);
         record_prefetch_plan(1, 1, 4_194_304);
@@ -525,6 +526,7 @@ mod tests {
 
     #[test]
     fn record_prefetch_enqueue_ph_s283() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_prefetch_enqueue(2);
         assert_eq!(prefetch_enqueue_total(), 2);
@@ -534,6 +536,7 @@ mod tests {
 
     #[test]
     fn record_prefetch_wait_ph_s293() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_prefetch_wait(2, 15_000);
         assert_eq!(prefetch_wait_ms_total(), 30_000);
@@ -543,6 +546,7 @@ mod tests {
 
     #[test]
     fn record_prefetch_strict_mode_ph_s303() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_prefetch_strict_mode();
         assert_eq!(prefetch_strict_mode_total(), 1);
@@ -550,6 +554,7 @@ mod tests {
 
     #[test]
     fn record_prefetch_complete_ph_s307() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_prefetch_complete(2);
         assert_eq!(prefetch_complete_total(), 1);
@@ -559,6 +564,7 @@ mod tests {
 
     #[test]
     fn record_prefetch_ingest_ph_s313() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_prefetch_ingest();
         assert_eq!(prefetch_ingest_total(), 1);
@@ -566,6 +572,7 @@ mod tests {
 
     #[test]
     fn record_prefetch_skip_ingest_ph_s323() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_prefetch_skip_ingest();
         assert_eq!(prefetch_skip_ingest_total(), 1);
@@ -573,6 +580,7 @@ mod tests {
 
     #[test]
     fn record_prefetch_seed_pull_ph_s424() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_prefetch_seed_pull(2);
         assert_eq!(prefetch_seed_pull_total(), 2);
@@ -582,6 +590,7 @@ mod tests {
 
     #[test]
     fn record_prefetch_lease_acquired_ph_s425() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_prefetch_lease_acquired();
         assert_eq!(prefetch_lease_acquired_total(), 1);
@@ -589,6 +598,7 @@ mod tests {
 
     #[test]
     fn record_prefetch_re_migrate_ph_s454() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_prefetch_re_migrate();
         assert_eq!(prefetch_re_migrate_total(), 1);
@@ -596,6 +606,7 @@ mod tests {
 
     #[test]
     fn hot_promote_evict_ph_s458() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_hot_promote(2);
         record_hot_evict(1);
@@ -605,6 +616,7 @@ mod tests {
 
     #[test]
     fn prefetch_pull_bytes_ph_s484() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_prefetch_pull_bytes(DEFAULT_PREFETCH_BYTES_PER_SHARD_RAM);
         assert_eq!(
@@ -615,8 +627,7 @@ mod tests {
 
     #[test]
     fn hot_promote_threshold_ph_s487() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_HOT_PROMOTE_THRESHOLD, "2");
         assert!(!should_hot_promote(1));
         assert!(should_hot_promote(2));
@@ -626,6 +637,7 @@ mod tests {
 
     #[test]
     fn shard_access_and_queue_depth_ph_s459() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         record_shard_access(3);
         observe_prefetch_queue_depth(5);
@@ -635,6 +647,7 @@ mod tests {
 
     #[test]
     fn observe_shard_fetch_latency_ms_p50_ph_s626() {
+        let _guard = crate::test_support::global_state_lock();
         reset_prefetch_metrics_for_test();
         observe_shard_fetch_latency_ms_p50(42);
         assert_eq!(shard_fetch_latency_ms_p50(), 42);

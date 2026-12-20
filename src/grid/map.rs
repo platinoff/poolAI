@@ -3,7 +3,6 @@
 use crate::core::discovery_types::{PeerCapabilities, PeerInfo};
 use crate::grid::envelope::{GridEnvelope, GridMemoryShardBody, GridMessage, GridPeerStatusBody};
 use crate::raid::protocol::{ArtifactMetadata, PutArtifactPayload, SyncMode};
-use chrono::Utc;
 use std::collections::HashMap;
 
 /// Build a v1 envelope from discovery [`PeerInfo`].
@@ -100,7 +99,7 @@ pub fn put_artifact_from_memory_shard(
             version: body.version.clone(),
             size_bytes: 0,
             checksum: String::new(),
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             content_type: None,
             tags: body.seed_hints.clone(),
         },
@@ -120,7 +119,7 @@ mod tests {
             peer_id: "p-42".into(),
             address: "10.0.0.2".into(),
             port: 9090,
-            last_seen: Utc::now(),
+            last_seen: crate::core::time::now(),
             capabilities: PeerCapabilities {
                 cpu_cores: 4,
                 gpu_devices: vec![0, 1],
@@ -156,7 +155,7 @@ mod tests {
                 version: "1.0.0".into(),
                 size_bytes: 1024,
                 checksum: "sha256:abc".into(),
-                created_at: Utc::now(),
+                created_at: crate::core::time::now(),
                 content_type: Some("application/octet-stream".into()),
                 tags: Some(vec!["seed".into()]),
             },
@@ -187,7 +186,7 @@ mod tests {
                     version: "1".into(),
                     size_bytes: 0,
                     checksum: String::new(),
-                    created_at: Utc::now(),
+                    created_at: crate::core::time::now(),
                     content_type: None,
                     tags: None,
                 },

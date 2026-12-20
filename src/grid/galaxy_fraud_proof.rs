@@ -47,8 +47,7 @@ mod tests {
 
     #[test]
     fn fraud_proof_hold_ph_s571() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         reset_fraud_proof_metrics_for_test();
         std::env::remove_var(ENV_FRAUD_PROOF);
         assert!(!evaluate_fraud_proof_hold(true));

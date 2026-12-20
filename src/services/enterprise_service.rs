@@ -4,6 +4,7 @@
 
 use crate::core::error::AppError;
 use crate::core::state::ApiContext;
+use crate::core::time::{self, UtcTimestamp};
 use crate::enterprise::audit::{AuditEvent, AuditLevel, AuditQueryFilters};
 use crate::enterprise::monitoring::{Alert, AlertRule, AlertSeverity, Dashboard, MetricDataPoint};
 use crate::enterprise::multi_tenancy::{
@@ -13,7 +14,6 @@ use crate::enterprise::security::{
     OAuth2Config, OAuth2Provider, OAuth2TokenResponse, OAuth2UserInfo, SamlConfig, SamlProvider,
     SecurityPolicy,
 };
-use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -124,16 +124,8 @@ fn audit_filters_from_query(q: AuditEventsQuery) -> AuditQueryFilters {
                 "CRITICAL" => Some(AuditLevel::Critical),
                 _ => None,
             }),
-        start_time: q.start_time.and_then(|s| {
-            chrono::DateTime::parse_from_rfc3339(&s)
-                .ok()
-                .map(|dt| dt.with_timezone(&Utc))
-        }),
-        end_time: q.end_time.and_then(|s| {
-            chrono::DateTime::parse_from_rfc3339(&s)
-                .ok()
-                .map(|dt| dt.with_timezone(&Utc))
-        }),
+        start_time: q.start_time.and_then(|s| time::parse_rfc3339(&s)),
+        end_time: q.end_time.and_then(|s| time::parse_rfc3339(&s)),
         limit: q.limit,
     }
 }
@@ -150,12 +142,8 @@ fn parse_alert_severity(severity: &Option<String>) -> Option<AlertSeverity> {
         })
 }
 
-fn parse_rfc3339_utc(s: Option<String>) -> Option<DateTime<Utc>> {
-    s.and_then(|raw| {
-        chrono::DateTime::parse_from_rfc3339(&raw)
-            .ok()
-            .map(|dt| dt.with_timezone(&Utc))
-    })
+fn parse_rfc3339_utc(s: Option<String>) -> Option<UtcTimestamp> {
+    s.and_then(|raw| time::parse_rfc3339(&raw))
 }
 
 pub struct EnterpriseService;
@@ -295,7 +283,7 @@ impl EnterpriseService {
             layout: input.layout.unwrap_or_else(|| "{}".to_string()),
             is_public: input.is_public.unwrap_or(false),
             tenant_id,
-            created_at: Utc::now(),
+            created_at: time::now(),
         };
         ctx.enterprise_monitoring_manager
             .create_dashboard(dashboard.clone())

@@ -51,8 +51,7 @@ async fn post_register(app: &Router, body: Value) -> (StatusCode, Value) {
 
 #[tokio::test]
 async fn register_remote_invalid_capability_sig_forbidden_ph_s561() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     std::env::set_var(
         ENV_CAPABILITY_VERIFY_KEY,

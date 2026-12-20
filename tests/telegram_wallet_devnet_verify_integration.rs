@@ -15,8 +15,7 @@ fn devnet_verify_pubkey_stub_ph_s559() {
 
 #[test]
 fn bind_respects_devnet_verify_env_ph_s559() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     std::env::set_var(ENV_WALLET_VERIFY_DEVNET, "1");
     assert!(wallet_verify_devnet_enabled());

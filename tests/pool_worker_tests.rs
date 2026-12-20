@@ -2,6 +2,7 @@
 //!
 //! Tests for worker pool functionality, worker management, and worker lifecycle.
 
+use poolai::core::time;
 use poolai::pool::worker::{Worker, WorkerConfig, WorkerStatus};
 
 #[test]
@@ -11,7 +12,7 @@ fn test_worker_status_creation() {
         is_healthy: true,
         active_connections: 0,
         queue_size: 0,
-        last_health_check: chrono::Utc::now(),
+        last_health_check: time::now(),
         total_requests_processed: 0,
         average_response_time_ms: 0.0,
         cpu_usage: 0.0,
@@ -31,7 +32,7 @@ fn test_worker_status_debug() {
         is_healthy: true,
         active_connections: 0,
         queue_size: 0,
-        last_health_check: chrono::Utc::now(),
+        last_health_check: time::now(),
         total_requests_processed: 0,
         average_response_time_ms: 0.0,
         cpu_usage: 0.0,
@@ -51,7 +52,7 @@ fn test_worker_status_fields() {
         is_healthy: true,
         active_connections: 5,
         queue_size: 10,
-        last_health_check: chrono::Utc::now(),
+        last_health_check: time::now(),
         total_requests_processed: 100,
         average_response_time_ms: 50.0,
         cpu_usage: 75.0,

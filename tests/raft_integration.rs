@@ -12,8 +12,6 @@ use poolai::raid::{
     RaidConfig, RaidManager, RaidMode,
 };
 #[cfg(feature = "raft")]
-use std::path::PathBuf;
-#[cfg(feature = "raft")]
 use std::sync::Arc;
 #[cfg(feature = "raft")]
 use tempfile::TempDir;
@@ -54,7 +52,7 @@ async fn test_raft_node_creation() {
 
     // Test basic methods
     // Note: In single-node cluster, node should become leader
-    let is_leader = raft_node.is_leader().await;
+    let _is_leader = raft_node.is_leader().await;
     let term = raft_node.current_term().await;
     let role = raft_node.current_role().await;
 
@@ -649,7 +647,7 @@ async fn test_raft_log_replication_single_node() {
     // Verify log entries can be read
     let log_entries = raft_node.get_log_entries().await.unwrap();
     assert!(
-        log_entries.len() > 0,
+        !log_entries.is_empty(),
         "Log should contain entries after operation"
     );
 
@@ -891,7 +889,7 @@ async fn test_raft_failover_continuity() {
     let log_index_before = raft_node.get_last_log_index().await;
 
     // Simulate "failover" by checking metrics
-    let metrics_before = raft_node.get_metrics().await.unwrap();
+    let _metrics_before = raft_node.get_metrics().await.unwrap();
 
     // Wait a bit (simulating recovery time)
     tokio::time::sleep(tokio::time::Duration::from_millis(200)).await;

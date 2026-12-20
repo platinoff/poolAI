@@ -7,8 +7,7 @@ use poolai::job::{
 
 #[test]
 fn schedule_skips_unhealthy_worker_ph_s525() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     reset_worker_health_for_test();
     std::env::set_var("POOLAI_GALAXY_HEARTBEAT_UNHEALTHY_THRESHOLD", "1");
     on_heartbeat_miss("w-sick");
@@ -27,7 +26,7 @@ fn schedule_skips_unhealthy_worker_ph_s525() {
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: chrono::Utc::now(),
+            created_at: poolai::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,

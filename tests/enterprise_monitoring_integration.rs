@@ -8,9 +8,9 @@
 //! - Metric history retrieval
 
 #[cfg(feature = "enterprise")]
-use chrono::Utc;
-#[cfg(feature = "enterprise")]
 use poolai::core::error::AppError;
+#[cfg(feature = "enterprise")]
+use poolai::core::time::{self, SignedDuration};
 #[cfg(feature = "enterprise")]
 use poolai::enterprise::monitoring::{
     get_global_monitoring_manager, AlertRule, AlertSeverity, Dashboard, MetricDataPoint,
@@ -64,7 +64,7 @@ async fn test_get_active_alerts() {
 
     // Record metric that triggers alert
     let data_point = MetricDataPoint {
-        timestamp: Utc::now(),
+        timestamp: time::now(),
         metric: "cpu_usage".to_string(),
         value: 95.0,
         tags: std::collections::HashMap::new(),
@@ -119,7 +119,7 @@ async fn test_get_active_alerts_with_filters() {
 
     // Record metrics that trigger alerts
     let data_point1 = MetricDataPoint {
-        timestamp: Utc::now(),
+        timestamp: time::now(),
         metric: "cpu_usage".to_string(),
         value: 85.0,
         tags: std::collections::HashMap::new(),
@@ -128,7 +128,7 @@ async fn test_get_active_alerts_with_filters() {
     manager.record_metric(data_point1).await.unwrap();
 
     let data_point2 = MetricDataPoint {
-        timestamp: Utc::now(),
+        timestamp: time::now(),
         metric: "memory_usage".to_string(),
         value: 96.0,
         tags: std::collections::HashMap::new(),
@@ -163,7 +163,7 @@ async fn test_acknowledge_alert() {
     manager.create_alert_rule(rule).await.unwrap();
 
     let data_point = MetricDataPoint {
-        timestamp: Utc::now(),
+        timestamp: time::now(),
         metric: "cpu_usage".to_string(),
         value: 95.0,
         tags: std::collections::HashMap::new(),
@@ -201,7 +201,7 @@ async fn test_create_dashboard() {
         layout: "{}".to_string(),
         is_public: false,
         tenant_id: None,
-        created_at: Utc::now(),
+        created_at: time::now(),
     };
 
     assert!(manager.create_dashboard(dashboard.clone()).await.is_ok());
@@ -228,7 +228,7 @@ async fn test_list_dashboards_with_tenant_filter() {
         layout: "{}".to_string(),
         is_public: false,
         tenant_id: Some(tenant_id),
-        created_at: Utc::now(),
+        created_at: time::now(),
     };
 
     let dashboard2 = Dashboard {
@@ -239,7 +239,7 @@ async fn test_list_dashboards_with_tenant_filter() {
         layout: "{}".to_string(),
         is_public: true,
         tenant_id: None,
-        created_at: Utc::now(),
+        created_at: time::now(),
     };
 
     manager.create_dashboard(dashboard1).await.unwrap();
@@ -264,7 +264,7 @@ async fn test_delete_dashboard() {
         layout: "{}".to_string(),
         is_public: false,
         tenant_id: None,
-        created_at: Utc::now(),
+        created_at: time::now(),
     };
 
     manager.create_dashboard(dashboard.clone()).await.unwrap();
@@ -284,7 +284,7 @@ async fn test_get_metric_history() {
     // Record multiple metrics
     for i in 0..10 {
         let data_point = MetricDataPoint {
-            timestamp: Utc::now() - chrono::Duration::minutes(i as i64),
+            timestamp: time::now() - SignedDuration::from_mins(i as i64),
             metric: "cpu_usage".to_string(),
             value: 50.0 + (i as f64),
             tags: std::collections::HashMap::new(),
@@ -308,14 +308,14 @@ async fn test_get_metric_history_with_time_range() {
     let manager = get_global_monitoring_manager();
     manager.initialize().await.unwrap();
 
-    let now = Utc::now();
-    let start_time = now - chrono::Duration::hours(1);
+    let now = time::now();
+    let start_time = now - SignedDuration::from_hours(1);
     let end_time = now;
 
     // Record metrics
     for i in 0..5 {
         let data_point = MetricDataPoint {
-            timestamp: now - chrono::Duration::minutes(i as i64 * 10),
+            timestamp: now - SignedDuration::from_mins(i as i64 * 10),
             metric: "cpu_usage".to_string(),
             value: 50.0 + (i as f64),
             tags: std::collections::HashMap::new(),
@@ -349,7 +349,7 @@ async fn test_get_metric_history_with_limit() {
     // Record multiple metrics
     for i in 0..20 {
         let data_point = MetricDataPoint {
-            timestamp: Utc::now() - chrono::Duration::minutes(i as i64),
+            timestamp: time::now() - SignedDuration::from_mins(i as i64),
             metric: "cpu_usage".to_string(),
             value: 50.0 + (i as f64),
             tags: std::collections::HashMap::new(),

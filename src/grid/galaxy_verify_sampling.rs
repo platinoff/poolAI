@@ -302,6 +302,7 @@ mod tests {
 
     #[test]
     fn from_env_reads_base_sample_rate() {
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_VERIFY_BASE_SAMPLE_RATE, "0.25");
         let cfg = VerifySamplingConfig::from_env();
         assert_eq!(cfg.base_sample_rate, 0.25);
@@ -310,6 +311,7 @@ mod tests {
 
     #[test]
     fn from_env_falls_back_on_invalid() {
+        let _guard = crate::test_support::env_lock();
         std::env::set_var(ENV_VERIFY_BASE_SAMPLE_RATE, "2.0");
         let cfg = VerifySamplingConfig::from_env();
         assert_eq!(cfg, VerifySamplingConfig::default_stub());
@@ -334,6 +336,7 @@ mod tests {
 
     #[test]
     fn evaluate_result_verify_sampling_local_not_applicable() {
+        let _guard = crate::test_support::global_state_lock();
         reset_verify_sampling_metrics_for_test();
         let cfg = VerifySamplingConfig::default_stub();
         assert_eq!(
@@ -346,6 +349,7 @@ mod tests {
 
     #[test]
     fn evaluate_result_verify_sampling_edge_schedules_counter() {
+        let _guard = crate::test_support::global_state_lock();
         reset_verify_sampling_metrics_for_test();
         let cfg = VerifySamplingConfig {
             base_sample_rate: 1.0,
@@ -366,6 +370,7 @@ mod tests {
 
     #[test]
     fn evaluate_result_verify_sampling_skipped_counter_ph_s345() {
+        let _guard = crate::test_support::global_state_lock();
         reset_verify_sampling_metrics_for_test();
         let cfg = VerifySamplingConfig {
             base_sample_rate: 0.0,
@@ -381,6 +386,7 @@ mod tests {
 
     #[test]
     fn evaluate_result_verify_sampling_not_applicable_counter_ph_s356() {
+        let _guard = crate::test_support::global_state_lock();
         reset_verify_sampling_metrics_for_test();
         let cfg = VerifySamplingConfig::default_stub();
         assert_eq!(
@@ -393,6 +399,7 @@ mod tests {
 
     #[test]
     fn verify_sampling_evaluations_total_ph_s414() {
+        let _guard = crate::test_support::global_state_lock();
         reset_verify_sampling_metrics_for_test();
         let cfg = VerifySamplingConfig::default_stub();
         evaluate_result_verify_sampling(Some("peer-a"), "job-1", &cfg);
@@ -403,6 +410,7 @@ mod tests {
 
     #[test]
     fn evaluate_post_mismatch_elevated_sampling_ph_s455() {
+        let _guard = crate::test_support::global_state_lock();
         reset_verify_sampling_metrics_for_test();
         let cfg = VerifySamplingConfig {
             base_sample_rate: 0.05,
@@ -418,6 +426,7 @@ mod tests {
 
     #[test]
     fn evaluate_checker_timeout_policy_ph_s542() {
+        let _guard = crate::test_support::global_state_lock();
         reset_verify_sampling_metrics_for_test();
         let cfg = VerifySamplingConfig::default_stub();
         assert_eq!(

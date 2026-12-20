@@ -42,6 +42,7 @@ mod tests {
 
     #[test]
     fn edge_verification_metrics_snapshot_ph_s1122() {
+        let _guard = crate::test_support::global_state_lock();
         reset_fraud_proof_metrics_for_test();
         reset_capability_admission_metrics_for_test();
         reset_network_profile_stale_metrics_for_test();

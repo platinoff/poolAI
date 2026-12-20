@@ -134,8 +134,7 @@ fn signed_gpu_capability(peer_id: &str, tee: Option<&str>) -> Value {
 
 #[tokio::test]
 async fn horizon_s591_band_profile_prefetch_gpu_tee_wallet_onchain_ph_s599() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     reset_network_profile_store_for_test();
     reset_prefetch_metrics_for_test();

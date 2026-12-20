@@ -11,10 +11,10 @@
 //! - Node selection and health-aware routing
 
 use crate::core::error::AppError;
+use crate::core::time::{self, UtcTimestamp};
 use crate::raid::client::ProtocolClient;
 use crate::raid::events::{EventStore, RaidEvent};
 use crate::raid::protocol::{ArtifactConflict, ArtifactMetadata, GetArtifactResponse, SyncMode};
-use chrono::Utc;
 use futures_util::future::join_all;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -204,9 +204,9 @@ pub struct ReplicationMetadata {
     /// List of nodes where artifact is replicated
     pub replica_nodes: Vec<u64>,
     /// Timestamp of last replication attempt
-    pub last_replication_attempt: Option<chrono::DateTime<chrono::Utc>>,
+    pub last_replication_attempt: Option<UtcTimestamp>,
     /// Timestamp of successful replication
-    pub replicated_at: Option<chrono::DateTime<chrono::Utc>>,
+    pub replicated_at: Option<UtcTimestamp>,
 }
 
 /// Replication Engine
@@ -450,10 +450,10 @@ impl ReplicationEngine {
         metadata.status = status.clone();
         metadata.replica_nodes = replica_nodes.clone();
         metadata.current_count = replica_nodes.len() as u32;
-        metadata.last_replication_attempt = Some(Utc::now());
+        metadata.last_replication_attempt = Some(time::now());
 
         if matches!(status, ReplicationStatus::Completed) {
-            metadata.replicated_at = Some(Utc::now());
+            metadata.replicated_at = Some(time::now());
         }
 
         debug!(
@@ -595,7 +595,7 @@ impl ReplicationEngine {
                         artifact_id: artifact_id.clone(),
                         source_node,
                         target_node: *target_node,
-                        timestamp: Utc::now(),
+                        timestamp: time::now(),
                     })
                     .await;
             }
@@ -701,7 +701,7 @@ impl ReplicationEngine {
                                 artifact_id: artifact_id.clone(),
                                 source_node,
                                 target_node: node_id,
-                                timestamp: Utc::now(),
+                                timestamp: time::now(),
                             })
                             .await;
                     }
@@ -1289,8 +1289,10 @@ impl ReplicationEngine {
                 // Check if timestamps indicate concurrent writes
                 else if remote_metadata.created_at != local_metadata.created_at {
                     // If timestamps are very close (within 1 second), might be concurrent
-                    let time_diff = (local_metadata.created_at - remote_metadata.created_at)
-                        .num_seconds()
+                    let time_diff = local_metadata
+                        .created_at
+                        .duration_since(remote_metadata.created_at)
+                        .as_secs()
                         .abs();
                     if time_diff < 1 {
                         conflicts.push(ArtifactConflict {

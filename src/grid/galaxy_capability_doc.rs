@@ -3,7 +3,7 @@
 //! JSON schema parse for edge worker capability documents; ed25519 verify stub (PH-S466).
 //! PH-S527: `expires_at` enforcement.
 
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use ed25519_dalek::{Signature, VerifyingKey};
 use serde::{Deserialize, Serialize};
 
@@ -161,17 +161,16 @@ pub fn verify_capability_signature_stub(
 /// Env: override validation clock for tests (RFC3339, PH-S527).
 pub const ENV_CAPABILITY_VALIDATION_NOW: &str = "POOLAI_CAPABILITY_VALIDATION_NOW";
 
-fn capability_validation_now() -> DateTime<Utc> {
+fn capability_validation_now() -> UtcTimestamp {
     std::env::var(ENV_CAPABILITY_VALIDATION_NOW)
         .ok()
-        .and_then(|s| DateTime::parse_from_rfc3339(s.trim()).ok())
-        .map(|dt| dt.with_timezone(&Utc))
-        .unwrap_or_else(Utc::now)
+        .and_then(|s| time::parse_rfc3339(s.trim()))
+        .unwrap_or_else(time::now)
 }
 
 fn check_capability_expires_at(
     doc: &GalaxyCapabilityDocument,
-    now: DateTime<Utc>,
+    now: UtcTimestamp,
     require_expiry: bool,
 ) -> Result<(), CapabilityDocParseError> {
     let Some(raw) = doc
@@ -187,9 +186,8 @@ fn check_capability_expires_at(
         }
         return Ok(());
     };
-    let expires = DateTime::parse_from_rfc3339(raw)
-        .map_err(|_| CapabilityDocParseError::new("expires_at must be RFC3339"))?
-        .with_timezone(&Utc);
+    let expires = time::parse_rfc3339(raw)
+        .ok_or_else(|| CapabilityDocParseError::new("expires_at must be RFC3339"))?;
     if now >= expires {
         return Err(CapabilityDocParseError::new("capability document expired"));
     }
@@ -206,7 +204,7 @@ pub fn validate_capability_document(
 /// Validate with explicit clock (PH-S527 tests).
 pub fn validate_capability_document_at(
     doc: &GalaxyCapabilityDocument,
-    now: DateTime<Utc>,
+    now: UtcTimestamp,
     require_expiry: bool,
 ) -> Result<(), CapabilityDocParseError> {
     if doc.peer_id.trim().is_empty() {
@@ -244,7 +242,6 @@ pub fn validate_telegram_edge_capability(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::TimeZone;
     use ed25519_dalek::Signer;
     use ed25519_dalek::SigningKey;
     use serde_json::json;
@@ -257,10 +254,8 @@ mod tests {
     /// test binary on LAN stands (production verify key seeded in the shell profile).
     /// Tests signing with the dev fixture key must clear both overrides deterministically
     /// (same env-hygiene law as the band-234 bus-flake hardening).
-    static CAP_ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
     fn lock_dev_verify_env() -> std::sync::MutexGuard<'static, ()> {
-        let guard = CAP_ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let guard = crate::test_support::env_lock();
         std::env::remove_var(ENV_CAPABILITY_VERIFY_KEY);
         std::env::remove_var(ENV_CAPABILITY_VERIFY_PK_HEX);
         guard
@@ -331,9 +326,9 @@ mod tests {
             signature: Some(hex::encode(sk.sign(msg.as_bytes()).to_bytes())),
             ..unsigned
         };
-        let now = Utc.with_ymd_and_hms(2026, 6, 1, 0, 0, 0).unwrap();
+        let now = time::parse_rfc3339("2026-06-01T00:00:00Z").unwrap();
         assert!(validate_capability_document_at(&doc, now, true).is_ok());
-        let expired = Utc.with_ymd_and_hms(2027, 1, 1, 0, 0, 0).unwrap();
+        let expired = time::parse_rfc3339("2027-01-01T00:00:00Z").unwrap();
         assert!(validate_capability_document_at(&doc, expired, true).is_err());
         let mut missing = doc.clone();
         missing.expires_at = None;

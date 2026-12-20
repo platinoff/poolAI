@@ -33,6 +33,8 @@
 //! ```
 
 use crate::core::error::AppError;
+#[cfg(feature = "cloud-sdk")]
+use crate::core::time;
 #[cfg(feature = "aws-sdk-ec2")]
 use aws_sdk_ec2::Client as Ec2Client;
 #[cfg(feature = "aws-sdk-ecs")]
@@ -41,8 +43,6 @@ use aws_sdk_ecs::Client as EcsClient;
 use aws_sdk_s3::Client as S3Client;
 #[cfg(feature = "cloud-sdk")]
 use aws_sign_v4::AwsSign;
-#[cfg(feature = "cloud-sdk")]
-use chrono::Utc;
 #[cfg(feature = "cloud-sdk")]
 use http::header::HeaderMap;
 use std::sync::Arc;
@@ -443,7 +443,7 @@ impl AwsManager {
             let url = format!("{}?{}", endpoint, query_string);
 
             // Get current timestamp for signing
-            let datetime = Utc::now();
+            let datetime = time::now();
             let host = format!("ec2.{}.amazonaws.com", region);
 
             // Build headers for signing
@@ -460,7 +460,7 @@ impl AwsManager {
             headers.insert(
                 "X-Amz-Date",
                 datetime
-                    .format("%Y%m%dT%H%M%SZ")
+                    .strftime("%Y%m%dT%H%M%SZ")
                     .to_string()
                     .parse()
                     .map_err(|e| {
@@ -751,7 +751,7 @@ impl AwsManager {
             let url = endpoint.clone();
 
             // Get current timestamp for signing
-            let datetime = Utc::now();
+            let datetime = time::now();
             let host = format!("ecs.{}.amazonaws.com", region);
 
             // Build headers for signing
@@ -768,7 +768,7 @@ impl AwsManager {
             headers.insert(
                 "X-Amz-Date",
                 datetime
-                    .format("%Y%m%dT%H%M%SZ")
+                    .strftime("%Y%m%dT%H%M%SZ")
                     .to_string()
                     .parse()
                     .map_err(|e| {

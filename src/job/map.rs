@@ -84,7 +84,6 @@ fn parse_job_kind(s: &str) -> JobKind {
 mod tests {
     use super::*;
     use crate::job::types::JobResources;
-    use chrono::Utc;
 
     #[test]
     fn job_spec_grid_round_trip() {
@@ -99,7 +98,7 @@ mod tests {
             max_duration_secs: Some(3600),
             input_artifact_ids: vec!["art-1".into()],
             verification_policy: Some("quorum".into()),
-            deadline: Some(Utc::now()),
+            deadline: Some(crate::core::time::now()),
         };
         let env = envelope_from_job_spec(&spec);
         let json = env.to_json().expect("serialize");

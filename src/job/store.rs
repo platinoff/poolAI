@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use crate::core::error::AppError;
+use crate::core::time;
 use crate::raid::{self, RaidManager};
-use chrono::Utc;
 
 use crate::job::lease_acquire::{
     acquire_lease_on_record, maybe_acquire_lease_on_schedule, renew_lease_on_record,
@@ -146,7 +146,7 @@ impl JobStore {
         id: &str,
         lease_owner: Option<String>,
     ) -> Result<JobRecord, AppError> {
-        let now = Utc::now();
+        let now = time::now();
         let updated = {
             let mut guard = self
                 .jobs
@@ -203,7 +203,7 @@ impl JobStore {
 
     /// PH-S99: lease renew / heartbeat (`POST /api/v1/jobs/{id}/lease/renew`).
     pub fn renew_lease(&self, id: &str, lease_epoch: u64) -> Result<JobRecord, AppError> {
-        let now = Utc::now();
+        let now = time::now();
         let updated = {
             let mut guard = self
                 .jobs
@@ -322,7 +322,7 @@ impl JobStore {
                 .map_err(|_| AppError::InternalError("job store lock poisoned".into()))?;
             // PH-S101 failover stub: lease expired in `Leased` state -> requeue for scheduler.
             // PH-S518/S524/S530: retry budget + fail_reason codes.
-            let now = Utc::now();
+            let now = time::now();
             let mut failover_changes = 0usize;
             for record in guard.iter_mut() {
                 if crate::job::apply_max_total_runtime_failover(record, now) {
@@ -404,7 +404,7 @@ impl JobStore {
     }
 }
 
-fn job_past_deadline(spec: &JobSpec, now: chrono::DateTime<Utc>) -> bool {
+fn job_past_deadline(spec: &JobSpec, now: time::UtcTimestamp) -> bool {
     spec.deadline.is_some_and(|d| d < now)
 }
 
@@ -572,14 +572,10 @@ fn write_json_atomic<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), 
 mod tests {
     use super::*;
     use crate::job::{JobId, JobKind, JobSpec, JobStatus, ENV_JOB_MAX_MIGRATIONS_PER_JOB};
-    use chrono::Utc;
-    use std::sync::{Mutex, OnceLock};
     use tempfile::TempDir;
 
-    static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
-
     fn env_lock() -> std::sync::MutexGuard<'static, ()> {
-        ENV_LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
+        crate::test_support::env_lock()
     }
 
     #[test]
@@ -600,7 +596,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: Utc::now(),
+            created_at: time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -640,7 +636,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -679,7 +675,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: Utc::now(),
+            created_at: time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -714,12 +710,12 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Leased,
-            created_at: Utc::now(),
+            created_at: time::now(),
             worker_id: Some("w1".into()),
             vm_id: None,
             lease_owner: Some("w1".into()),
             lease_epoch: Some(1),
-            lease_expires_at: Some(Utc::now() - chrono::Duration::seconds(5)),
+            lease_expires_at: Some(time::now() - time::SignedDuration::from_secs(5)),
             migration_count: None,
             fail_reason: None,
             leased_at: None,
@@ -755,7 +751,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: Utc::now(),
+            created_at: time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,

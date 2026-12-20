@@ -30,17 +30,17 @@
 //! ```
 
 use crate::core::error::AppError;
+use crate::core::time::{self, SignedDuration, UtcTimestamp};
 use crate::raid::events::EventStore;
 use crate::raid::replication::ReplicationEngine;
 use crate::raid::RaidManager;
-use chrono::{DateTime, Utc};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use tracing::{debug, info, warn};
 use uuid::Uuid;
 
-type ArtifactRequestCounters = HashMap<Uuid, (u64, DateTime<Utc>)>;
+type ArtifactRequestCounters = HashMap<Uuid, (u64, UtcTimestamp)>;
 
 /// Configuration for BurstRAID strategy
 #[derive(Debug, Clone)]
@@ -78,7 +78,7 @@ struct BurstState {
     /// Current replication factor
     replication_factor: u32,
     /// Last burst detection time
-    last_burst_time: Option<DateTime<Utc>>,
+    last_burst_time: Option<UtcTimestamp>,
     /// Whether artifact is currently in burst mode
     in_burst: bool,
 }
@@ -112,7 +112,8 @@ pub struct ArtifactBurstStats {
     /// Current replication factor
     pub replication_factor: u32,
     /// Last burst detection time
-    pub last_burst_time: Option<DateTime<Utc>>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z::option")]
+    pub last_burst_time: Option<UtcTimestamp>,
 }
 
 /// Minimal BurstRaidStrategy clone for background tasks
@@ -457,8 +458,8 @@ impl BurstRaidStrategy {
             loop {
                 interval.tick().await;
 
-                let now = Utc::now();
-                let cutoff = now - chrono::Duration::seconds(burst_cooldown as i64);
+                let now = time::now();
+                let cutoff = now - SignedDuration::from_secs(burst_cooldown as i64);
 
                 // Cleanup stale request counters
                 let mut counters = request_counters.write().await;
@@ -496,13 +497,13 @@ impl BurstRaidStrategy {
     ///
     /// * `artifact_id` - ID of the accessed artifact
     pub async fn record_access(&self, artifact_id: Uuid) {
-        let now = Utc::now();
+        let now = time::now();
         let mut counters = self.request_counters.write().await;
 
         let (count, window_start) = counters.entry(artifact_id).or_insert_with(|| (0, now));
 
         // Reset window if it's been more than 1 second
-        let window_duration = (now - *window_start).num_seconds();
+        let window_duration = now.duration_since(*window_start).as_secs();
         if window_duration >= 1 {
             *count = 1;
             *window_start = now;
@@ -531,8 +532,8 @@ impl BurstRaidStrategy {
 
         // Check request rate
         if let Some((count, window_start)) = counters.get(&artifact_id) {
-            let now = Utc::now();
-            let window_duration_secs = (now - *window_start).num_seconds() as f64;
+            let now = time::now();
+            let window_duration_secs = now.duration_since(*window_start).as_secs() as f64;
             let rps = if window_duration_secs > 0.0 {
                 *count as f64 / window_duration_secs
             } else {
@@ -543,7 +544,7 @@ impl BurstRaidStrategy {
                 // Check if we're still in burst cooldown period
                 if let Some(state) = burst_states.get(&artifact_id) {
                     if let Some(last_burst) = state.last_burst_time {
-                        let cooldown_duration = (now - last_burst).num_seconds() as u64;
+                        let cooldown_duration = now.duration_since(last_burst).as_secs() as u64;
                         if cooldown_duration < self.config.burst_cooldown_secs {
                             return state.in_burst;
                         }
@@ -615,7 +616,7 @@ impl BurstRaidStrategy {
 
         if is_burst && !was_in_burst {
             // Burst started
-            state.last_burst_time = Some(Utc::now());
+            state.last_burst_time = Some(time::now());
             state.replication_factor = self.config.max_replication_factor;
             info!(
                 "Burst detected for artifact {}: increasing replication factor to {}",
@@ -968,8 +969,8 @@ impl BurstRaidStrategy {
 
         // Calculate current RPS
         let current_rps = if let Some((count, window_start)) = request_counters.get(&artifact_id) {
-            let now = Utc::now();
-            let window_duration_secs = (now - *window_start).num_seconds() as f64;
+            let now = time::now();
+            let window_duration_secs = now.duration_since(*window_start).as_secs() as f64;
             if window_duration_secs > 0.0 {
                 *count as f64 / window_duration_secs
             } else {

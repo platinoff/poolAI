@@ -10,7 +10,7 @@
 use crate::core::discovery_handle::SharedDiscoverySlot;
 use crate::core::discovery_types::PeerInfo;
 use crate::core::error::AppError;
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
@@ -31,7 +31,8 @@ pub struct Topology {
     /// Resource information per node
     pub node_resources: HashMap<String, NodeResources>,
     /// Last topology update timestamp
-    pub last_updated: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub last_updated: UtcTimestamp,
 }
 
 /// Resource information for a node
@@ -76,7 +77,7 @@ impl TopologyManager {
                 latency_matrix: HashMap::new(),
                 bandwidth_matrix: HashMap::new(),
                 node_resources: HashMap::new(),
-                last_updated: Utc::now(),
+                last_updated: time::now(),
             })),
             latency_timeout_secs: 5,
             update_interval_secs: 30,
@@ -262,7 +263,7 @@ impl TopologyManager {
             topology.bandwidth_matrix.insert(key, bandwidth);
         }
 
-        topology.last_updated = Utc::now();
+        topology.last_updated = time::now();
 
         info!(
             "Topology updated: {} nodes, {} latency measurements, load tracking enabled",

@@ -6,6 +6,7 @@
 //! - Rollback capabilities
 
 use crate::core::error::AppError;
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -21,7 +22,8 @@ pub struct VersionManager {
 pub struct VersionInfo {
     pub version: String,
     pub path: PathBuf,
-    pub installed_at: chrono::DateTime<chrono::Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub installed_at: UtcTimestamp,
     pub is_active: bool,
 }
 
@@ -59,7 +61,7 @@ impl VersionManager {
         versions.push(VersionInfo {
             version: version.to_string(),
             path: path.to_path_buf(),
-            installed_at: chrono::Utc::now(),
+            installed_at: time::now(),
             is_active: true,
         });
 

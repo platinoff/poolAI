@@ -49,6 +49,10 @@ fn register_body(protocol_version: &str) -> String {
 
 #[tokio::test]
 async fn register_remote_protocol_1_2_accepted() {
+    // Reader side of the env race: register-remote consults
+    // POOLAI_ALLOWED_BUILD_IDS, which the sibling test mutates; without
+    // this guard it intermittently sees the allowlist and gets 403.
+    let _guard = poolai::test_support::env_lock();
     let app = app_with_discovery().await;
     let register = Request::builder()
         .method("POST")
@@ -68,8 +72,7 @@ async fn register_remote_protocol_1_2_accepted() {
 
 #[tokio::test]
 async fn register_remote_build_id_allowlist_ph_s520() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     std::env::set_var("POOLAI_ALLOWED_BUILD_IDS", "ci-build,prod");
 
     let app = app_with_discovery().await;

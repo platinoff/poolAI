@@ -89,8 +89,8 @@ pub use isolation::windows::WindowsNetworkIsolator;
 pub use isolation::linux;
 
 use crate::core::error::AppError;
+use crate::core::time::{self, UtcTimestamp};
 use crate::runtime::health::{HealthMonitor, HealthStatus};
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
@@ -355,13 +355,13 @@ impl Default for AutoRecoveryConfig {
 /// ```rust,no_run
 /// use poolai::vm::{VmInstance, VmResources, VmIsolation, AutoRecoveryConfig};
 /// use uuid::Uuid;
-/// use chrono::Utc;
+/// use poolai::core::time;
 /// use poolai::vm::VmStatus;
 ///
 /// let instance = VmInstance {
 ///     id: Uuid::new_v4(),
 ///     name: "my-vm".to_string(),
-///     created_at: Utc::now(),
+///     created_at: time::now(),
 ///     status: VmStatus::Running,
 ///     resources: VmResources::default(),
 ///     isolation: VmIsolation::ProcessSandbox,
@@ -377,7 +377,8 @@ pub struct VmInstance {
     /// Human-readable name for the VM instance
     pub name: String,
     /// Timestamp when the VM instance was created
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
     /// Current status of the VM instance
     pub status: VmStatus,
     /// Resource requirements and limits for this instance
@@ -401,7 +402,8 @@ pub struct VmInstance {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ResourceUsageHistoryEntry {
     /// Timestamp when the measurement was taken
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub timestamp: UtcTimestamp,
     /// Resource usage measurements at this timestamp
     pub usage: ResourceUsage,
 }
@@ -535,7 +537,7 @@ impl Default for ResourceAlertThresholds {
 /// ```rust
 /// use poolai::vm::{VmTemplate, VmResources, VmIsolation};
 /// use uuid::Uuid;
-/// use chrono::Utc;
+/// use poolai::core::time;
 ///
 /// let template = VmTemplate {
 ///     id: Uuid::new_v4(),
@@ -548,7 +550,7 @@ impl Default for ResourceAlertThresholds {
 ///         gpu_scheduling_policy: None,
 ///     },
 ///     isolation: VmIsolation::ProcessSandbox,
-///     created_at: Utc::now(),
+///     created_at: time::now(),
 /// };
 /// ```
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -564,7 +566,8 @@ pub struct VmTemplate {
     /// Default isolation configuration for instances created from this template
     pub isolation: VmIsolation,
     /// Timestamp when the template was created
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
 }
 
 /// VM network configuration
@@ -577,7 +580,7 @@ pub struct VmTemplate {
 /// ```rust
 /// use poolai::vm::{VmNetwork, NetworkIsolationConfig};
 /// use uuid::Uuid;
-/// use chrono::Utc;
+/// use poolai::core::time;
 ///
 /// let network = VmNetwork {
 ///     id: Uuid::new_v4(),
@@ -590,7 +593,7 @@ pub struct VmTemplate {
 ///         allowed_ports: vec![80, 443],
 ///         strict: false,
 ///     },
-///     created_at: Utc::now(),
+///     created_at: time::now(),
 /// };
 /// ```
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -604,7 +607,8 @@ pub struct VmNetwork {
     /// Network isolation configuration
     pub isolation_config: NetworkIsolationConfig,
     /// Timestamp when the network was created
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
 }
 
 /// VM Manager - central orchestrator for VM instances
@@ -983,7 +987,7 @@ impl VmManager {
         let instance = VmInstance {
             id,
             name,
-            created_at: Utc::now(),
+            created_at: time::now(),
             status: VmStatus::Creating,
             resources,
             isolation,
@@ -1524,7 +1528,7 @@ impl VmManager {
         })?;
 
         let entry = ResourceUsageHistoryEntry {
-            timestamp: Utc::now(),
+            timestamp: time::now(),
             usage,
         };
 

@@ -4,6 +4,7 @@
 //! in the distributed RAID system.
 
 use crate::core::error::AppError;
+use crate::core::time::UtcTimestamp;
 use crate::raid::circuit_breaker::CircuitBreakerManager;
 use crate::raid::protocol::*;
 use reqwest::Client;
@@ -22,7 +23,7 @@ use tracing::info;
 /// ```no_run
 /// use poolai::raid::client::ProtocolClient;
 /// use poolai::raid::protocol::{ArtifactMetadata, SyncMode};
-/// use chrono::Utc;
+/// use poolai::core::time;
 ///
 /// # async fn example() -> Result<(), poolai::core::error::AppError> {
 /// let client = ProtocolClient::new(
@@ -36,7 +37,7 @@ use tracing::info;
 ///     version: "1.0.0".to_string(),
 ///     size_bytes: 1024,
 ///     checksum: "sha256-hash".to_string(),
-///     created_at: Utc::now(),
+///     created_at: time::now(),
 ///     content_type: None,
 ///     tags: None,
 /// };
@@ -268,7 +269,7 @@ impl ProtocolClient {
     /// ```no_run
     /// use poolai::raid::client::ProtocolClient;
     /// use poolai::raid::protocol::{ArtifactMetadata, SyncMode};
-    /// use chrono::Utc;
+    /// use poolai::core::time;
     ///
     /// # async fn example() -> Result<(), poolai::core::error::AppError> {
     /// let client = ProtocolClient::new("http://node1:8080".to_string(), "node-123".to_string());
@@ -277,7 +278,7 @@ impl ProtocolClient {
     ///     version: "1.0.0".to_string(),
     ///     size_bytes: 1024,
     ///     checksum: "sha256-hash".to_string(),
-    ///     created_at: Utc::now(),
+    ///     created_at: time::now(),
     ///     content_type: None,
     ///     tags: None,
     /// };
@@ -400,7 +401,7 @@ impl ProtocolClient {
     /// Synchronize artifacts with another node
     pub async fn sync_artifacts(
         &self,
-        last_sync_timestamp: Option<chrono::DateTime<chrono::Utc>>,
+        last_sync_timestamp: Option<UtcTimestamp>,
         artifact_ids: Option<Vec<String>>,
         direction: SyncDirection,
     ) -> Result<SyncArtifactsResponse, AppError> {
@@ -411,9 +412,9 @@ impl ProtocolClient {
     /// Synchronize artifacts and optionally include remote versions for conflict detection.
     pub async fn sync_artifacts_with_versions(
         &self,
-        last_sync_timestamp: Option<chrono::DateTime<chrono::Utc>>,
+        last_sync_timestamp: Option<UtcTimestamp>,
         artifact_ids: Option<Vec<String>>,
-        remote_versions: Option<std::collections::HashMap<String, chrono::DateTime<chrono::Utc>>>,
+        remote_versions: Option<std::collections::HashMap<String, UtcTimestamp>>,
         direction: SyncDirection,
     ) -> Result<SyncArtifactsResponse, AppError> {
         let payload = SyncArtifactsPayload {
@@ -503,7 +504,7 @@ impl ProtocolClient {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use chrono::Utc;
+    use crate::core::time;
 
     #[tokio::test]
     async fn test_protocol_client_creation() {
@@ -522,7 +523,7 @@ mod tests {
             version: "1.0.0".to_string(),
             size_bytes: 1024,
             checksum: "sha256-hash".to_string(),
-            created_at: Utc::now(),
+            created_at: time::now(),
             content_type: None,
             tags: None,
         };

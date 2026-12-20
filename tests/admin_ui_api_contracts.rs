@@ -992,7 +992,7 @@ async fn raid_admin_smallworld_metrics_json_shape() {
 #[cfg(feature = "enterprise")]
 mod enterprise_admin_contract_slices {
     use super::*;
-    use chrono::Utc;
+    use poolai::core::time;
     use poolai::enterprise::monitoring::{AlertRule, AlertSeverity, Dashboard, MetricDataPoint};
     use poolai::enterprise::multi_tenancy::TenantConfig;
     use poolai::enterprise::security::{OAuth2Config, SamlConfig, SecurityPolicy};
@@ -1160,7 +1160,7 @@ mod enterprise_admin_contract_slices {
             layout: "{}".to_string(),
             is_public: false,
             tenant_id: None,
-            created_at: Utc::now(),
+            created_at: time::now(),
         };
         ctx.enterprise_monitoring_manager
             .create_dashboard(dashboard)
@@ -1211,7 +1211,7 @@ mod enterprise_admin_contract_slices {
             .unwrap();
         ctx.enterprise_monitoring_manager
             .record_metric(MetricDataPoint {
-                timestamp: Utc::now(),
+                timestamp: time::now(),
                 metric: "cpu_usage".to_string(),
                 value: 42.5,
                 tags: HashMap::new(),

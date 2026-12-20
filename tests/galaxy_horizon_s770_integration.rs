@@ -62,8 +62,7 @@ async fn get_text(app: &Router, uri: &str) -> (StatusCode, String) {
 
 #[tokio::test]
 async fn horizon_s770_band_payout_batch_settlement_depth_ph_s779() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     reset_settlement_metrics_for_test();
     reset_payout_batch_queue_for_test();

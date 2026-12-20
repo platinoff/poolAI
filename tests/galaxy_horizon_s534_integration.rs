@@ -80,8 +80,7 @@ const VALID_PUBKEY: &str = "11111111111111111111111111111112";
 
 #[tokio::test]
 async fn horizon_s534_band_verification_settlement_and_prefetch_ph_s543() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     reset_probe_success_for_test();
     reset_peer_capabilities_for_test();

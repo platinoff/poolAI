@@ -56,6 +56,7 @@ mod tests {
 
     #[test]
     fn enqueue_offline_payout_batch_on_cleared_ph_s770() {
+        let _guard = crate::test_support::global_state_lock();
         reset_payout_batch_queue_for_test();
         assert_eq!(payout_batch_queue_depth(), 0);
         enqueue_offline_payout_batch_on_cleared("job-a");

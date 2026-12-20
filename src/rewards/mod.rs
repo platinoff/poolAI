@@ -39,7 +39,7 @@
 //! # }
 //! ```
 
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, SignedDuration, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
@@ -110,7 +110,7 @@ pub enum RewardLevel {
 ///
 /// ```rust
 /// use poolai::rewards::{Reward, RewardType, RewardLevel};
-/// use chrono::Utc;
+/// use poolai::core::time;
 /// use std::collections::HashMap;
 ///
 /// let reward = Reward {
@@ -120,7 +120,7 @@ pub enum RewardLevel {
 ///     level: RewardLevel::Gold,
 ///     amount: 450.0,
 ///     description: "Outstanding performance".to_string(),
-///     timestamp: Utc::now(),
+///     timestamp: time::now(),
 ///     metadata: HashMap::new(),
 /// };
 /// ```
@@ -132,7 +132,8 @@ pub struct Reward {
     pub level: RewardLevel,
     pub amount: f64,
     pub description: String,
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub timestamp: UtcTimestamp,
     pub metadata: HashMap<String, String>,
 }
 
@@ -145,7 +146,7 @@ pub struct Reward {
 ///
 /// ```rust
 /// use poolai::rewards::UserProgress;
-/// use chrono::Utc;
+/// use poolai::core::time;
 ///
 /// let progress = UserProgress {
 ///     user_id: "user-123".to_string(),
@@ -153,7 +154,7 @@ pub struct Reward {
 ///     reward_count: 10,
 ///     current_streak: 5,
 ///     longest_streak: 7,
-///     last_reward_date: Some(Utc::now()),
+///     last_reward_date: Some(time::now()),
 ///     achievements: vec!["First Decade".to_string()],
 ///     level: 5,
 ///     experience: 5000,
@@ -166,7 +167,8 @@ pub struct UserProgress {
     pub reward_count: u32,
     pub current_streak: u32,
     pub longest_streak: u32,
-    pub last_reward_date: Option<DateTime<Utc>>,
+    #[serde(default, with = "crate::core::time::serde_rfc3339_z::option")]
+    pub last_reward_date: Option<UtcTimestamp>,
     pub achievements: Vec<String>,
     pub level: u32,
     pub experience: u64,
@@ -236,7 +238,7 @@ impl RewardSystem {
             level,
             amount,
             description,
-            timestamp: Utc::now(),
+            timestamp: time::now(),
             metadata,
         };
 
@@ -279,9 +281,9 @@ impl RewardSystem {
         progress.reward_count += 1;
 
         // Update streak
-        let now = Utc::now();
+        let now = time::now();
         if let Some(last_date) = progress.last_reward_date {
-            let days_diff = (now - last_date).num_days();
+            let days_diff = now.duration_since(last_date).as_secs() / 86_400;
             if days_diff <= 1 {
                 progress.current_streak += 1;
                 if progress.current_streak > progress.longest_streak {
@@ -393,7 +395,7 @@ impl RewardSystem {
 
     // Clean up old rewards
     pub async fn cleanup_old_rewards(&self, days_old: i64) {
-        let cutoff_date = Utc::now() - chrono::Duration::days(days_old);
+        let cutoff_date = time::now() - SignedDuration::from_hours(days_old * 24);
         let mut rewards = self.rewards.write().await;
 
         rewards.retain(|_, reward| reward.timestamp > cutoff_date);

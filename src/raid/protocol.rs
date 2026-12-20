@@ -3,7 +3,7 @@
 //! Defines message types and structures for node-to-node communication
 //! in the distributed RAID system.
 
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use uuid::Uuid;
@@ -17,14 +17,14 @@ use uuid::Uuid;
 ///
 /// ```rust
 /// use poolai::raid::protocol::{ProtocolMessage, PutArtifactPayload, ArtifactMetadata, SyncMode};
-/// use chrono::Utc;
+/// use poolai::core::time;
 ///
 /// let metadata = ArtifactMetadata {
 ///     name: "my-model".to_string(),
 ///     version: "1.0.0".to_string(),
 ///     size_bytes: 1024,
 ///     checksum: "sha256-hash".to_string(),
-///     created_at: Utc::now(),
+///     created_at: time::now(),
 ///     content_type: None,
 ///     tags: None,
 /// };
@@ -46,7 +46,8 @@ pub struct ProtocolMessage {
     #[serde(rename = "type")]
     pub message_type: String,
     pub id: String,
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub timestamp: UtcTimestamp,
     pub node_id: String,
     pub payload: serde_json::Value,
 }
@@ -55,7 +56,7 @@ impl ProtocolMessage {
     pub fn new(message_type: String, node_id: String, payload: serde_json::Value) -> Self {
         Self {
             id: Uuid::new_v4().to_string(),
-            timestamp: Utc::now(),
+            timestamp: time::now(),
             message_type,
             node_id,
             payload,
@@ -92,14 +93,14 @@ pub struct PutArtifactPayload {
 ///
 /// ```rust
 /// use poolai::raid::protocol::ArtifactMetadata;
-/// use chrono::Utc;
+/// use poolai::core::time;
 ///
 /// let metadata = ArtifactMetadata {
 ///     name: "llama-2-7b".to_string(),
 ///     version: "1.0.0".to_string(),
 ///     size_bytes: 13_000_000_000, // 13 GB
 ///     checksum: "sha256:abc123...".to_string(),
-///     created_at: Utc::now(),
+///     created_at: time::now(),
 ///     content_type: Some("application/octet-stream".to_string()),
 ///     tags: Some(vec!["model".to_string(), "llama".to_string()]),
 /// };
@@ -110,7 +111,8 @@ pub struct ArtifactMetadata {
     pub version: String,
     pub size_bytes: u64,
     pub checksum: String, // SHA-256 hash
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub content_type: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -130,7 +132,8 @@ pub enum SyncMode {
 pub struct PutArtifactResponse {
     pub status: OperationStatus,
     pub artifact_id: String,
-    pub stored_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub stored_at: UtcTimestamp,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -167,7 +170,8 @@ pub struct DeleteArtifactPayload {
 pub struct DeleteArtifactResponse {
     pub status: OperationStatus,
     pub artifact_id: String,
-    pub deleted_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub deleted_at: UtcTimestamp,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -175,13 +179,21 @@ pub struct DeleteArtifactResponse {
 /// SyncArtifacts message payload
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SyncArtifactsPayload {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub last_sync_timestamp: Option<DateTime<Utc>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::core::time::serde_rfc3339_z::option"
+    )]
+    pub last_sync_timestamp: Option<UtcTimestamp>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub artifact_ids: Option<Vec<String>>,
     /// Optional peer versions (`artifact_id` -> `stored_at`) used to detect conflicts.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub remote_versions: Option<HashMap<String, DateTime<Utc>>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::core::time::serde_rfc3339_z::option_map"
+    )]
+    pub remote_versions: Option<HashMap<String, UtcTimestamp>>,
     pub direction: SyncDirection,
 }
 
@@ -210,8 +222,10 @@ pub struct SyncArtifactsResponse {
 pub struct ArtifactConflict {
     pub artifact_id: String,
     pub reason: String,
-    pub local_version: DateTime<Utc>,
-    pub remote_version: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub local_version: UtcTimestamp,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub remote_version: UtcTimestamp,
 }
 
 /// HealthCheck message payload (empty)
@@ -228,7 +242,8 @@ pub struct HealthCheckResponse {
     pub artifact_count: u32,
     pub raft_role: RaftRole,
     pub raft_term: u64,
-    pub last_heartbeat: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub last_heartbeat: UtcTimestamp,
 }
 
 /// Health status
@@ -292,8 +307,12 @@ pub struct ClusterNode {
     pub role: RaftRole,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<HealthStatus>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub last_seen: Option<DateTime<Utc>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::core::time::serde_rfc3339_z::option"
+    )]
+    pub last_seen: Option<UtcTimestamp>,
 }
 
 /// LeaveCluster message payload
@@ -474,7 +493,7 @@ mod tests {
                 version: "1.0.0".to_string(),
                 size_bytes: 1024,
                 checksum: "sha256-hash".to_string(),
-                created_at: Utc::now(),
+                created_at: time::now(),
                 content_type: None,
                 tags: None,
             },

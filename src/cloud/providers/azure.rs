@@ -31,7 +31,7 @@ use tokio::sync::RwLock;
 use tracing::info;
 
 #[cfg(feature = "cloud-sdk")]
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, SignedDuration, UtcTimestamp};
 
 // FM-006 scope (S39): Management API via REST + reqwest. Native `azure_mgmt_compute` /
 // `DefaultAzureCredential` remain out of scope while azure_core 0.21 vs 0.30 conflict exists.
@@ -59,7 +59,7 @@ pub struct AzureManager {
 /// Cached token with expiration time
 struct CachedToken {
     token: String,
-    expires_at: chrono::DateTime<chrono::Utc>,
+    expires_at: UtcTimestamp,
 }
 
 impl AzureManager {
@@ -223,11 +223,11 @@ impl AzureManager {
             let cached_guard = self.cached_token.read().await;
             if let Some(cached) = cached_guard.as_ref() {
                 // Refresh token if it expires in less than 5 minutes
-                let refresh_threshold = chrono::Utc::now() + chrono::Duration::minutes(5);
+                let refresh_threshold = time::now() + SignedDuration::from_mins(5);
                 if cached.expires_at > refresh_threshold {
                     info!(
                         "Azure access token obtained from cache (expires at {})",
-                        cached.expires_at
+                        time::format_chrono_display(cached.expires_at)
                     );
                     return Ok(cached.token.clone());
                 }
@@ -238,7 +238,7 @@ impl AzureManager {
         let (token, expires_in_seconds) = self.acquire_azure_token().await?;
 
         // Calculate expiration time
-        let expires_at = chrono::Utc::now() + chrono::Duration::seconds(expires_in_seconds as i64);
+        let expires_at = time::now() + SignedDuration::from_secs(expires_in_seconds as i64);
 
         // Cache the token
         {
@@ -251,7 +251,7 @@ impl AzureManager {
 
         info!(
             "Azure access token acquired and cached (expires at {})",
-            expires_at
+            time::format_chrono_display(expires_at)
         );
         Ok(token)
     }
@@ -345,19 +345,13 @@ impl AzureManager {
         let expires_in =
             if let Some(expires_on_str) = response_json.get("expiresOn").and_then(|v| v.as_str()) {
                 // Try RFC3339 format first
-                if let Ok(expires_on) = DateTime::parse_from_rfc3339(expires_on_str) {
-                    let now = Utc::now();
-                    let expires_at = expires_on.with_timezone(&Utc);
-                    let duration = expires_at.signed_duration_since(now);
-                    duration.num_seconds().max(0) as u64
-                } else if let Ok(expires_on) =
-                    DateTime::parse_from_str(expires_on_str, "%Y-%m-%d %H:%M:%S%.f")
+                if let Some(expires_at) = time::parse_rfc3339(expires_on_str) {
+                    expires_at.duration_since(time::now()).as_secs().max(0) as u64
+                } else if let Some(expires_at) =
+                    time::parse_naive_utc("%Y-%m-%d %H:%M:%S%.f", expires_on_str)
                 {
                     // Try Azure CLI format: "2024-01-01 12:00:00.000000"
-                    let now = Utc::now();
-                    let expires_at = expires_on.with_timezone(&Utc);
-                    let duration = expires_at.signed_duration_since(now);
-                    duration.num_seconds().max(0) as u64
+                    expires_at.duration_since(time::now()).as_secs().max(0) as u64
                 } else {
                     // Fallback: assume 1 hour if parsing fails
                     3600

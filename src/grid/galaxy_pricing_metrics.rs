@@ -44,6 +44,7 @@ mod tests {
 
     #[test]
     fn pricing_metrics_snapshot_reflects_counters_ph_s691() {
+        let _guard = crate::test_support::global_state_lock();
         reset_fresh_served_total_for_test();
         reset_stale_served_total_for_test();
         reset_forced_fallback_total_for_test();

@@ -63,9 +63,9 @@
 //! - Artifact storage for libraries/models (local implementation)
 
 use crate::core::error::AppError;
+use crate::core::time::{self, SignedDuration, UtcTimestamp};
 use crate::raid::events::{EventStore, RaidEvent};
 use crate::raid::manifest::ArtifactManifest;
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
@@ -134,8 +134,11 @@ pub struct StrategyStatus {
     /// Whether automatic rebalancing is enabled
     pub rebalancing_enabled: bool,
     /// Last rebalance timestamp (if available)
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub last_rebalance: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        with = "crate::core::time::serde_rfc3339_z::option"
+    )]
+    pub last_rebalance: Option<UtcTimestamp>,
 }
 
 /// Rebalance result for Administrative Control Plane
@@ -223,7 +226,8 @@ pub struct RaidNode {
     /// Network address (e.g., "192.168.1.100:8080")
     pub address: String,
     /// Last time this node was seen/heard from
-    pub last_seen: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub last_seen: UtcTimestamp,
 }
 
 /// Reference to a stored artifact
@@ -236,13 +240,13 @@ pub struct RaidNode {
 /// ```rust
 /// use poolai::raid::ArtifactRef;
 /// use uuid::Uuid;
-/// use chrono::Utc;
+/// use poolai::core::time;
 /// use std::path::PathBuf;
 ///
 /// let artifact = ArtifactRef {
 ///     id: Uuid::new_v4(),
 ///     name: "my-model-v1.0.0".to_string(),
-///     stored_at: Utc::now(),
+///     stored_at: time::now(),
 ///     path: PathBuf::from("./data/raid/artifacts/12345"),
 /// };
 /// ```
@@ -253,7 +257,8 @@ pub struct ArtifactRef {
     /// Human-readable name for the artifact
     pub name: String,
     /// Timestamp when the artifact was stored
-    pub stored_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub stored_at: UtcTimestamp,
     /// File system path to the artifact data
     pub path: PathBuf,
 }
@@ -298,7 +303,7 @@ pub struct RaidManager {
     /// Lazy initialization - created on first use in put_artifact()
     small_world_strategy: Arc<RwLock<Option<Arc<small_world::SmallWorldStrategy>>>>,
     /// Last rebalance timestamp (tracked per strategy mode)
-    last_rebalance_time: Arc<RwLock<Option<DateTime<Utc>>>>,
+    last_rebalance_time: Arc<RwLock<Option<UtcTimestamp>>>,
 }
 
 impl RaidManager {
@@ -578,7 +583,7 @@ impl RaidManager {
         let node = RaidNode {
             id: Uuid::new_v4(),
             address,
-            last_seen: Utc::now(),
+            last_seen: time::now(),
         };
         self.nodes.write().await.push(node.clone());
         info!("Registered RAID node: {} ({})", node.address, node.id);
@@ -604,7 +609,7 @@ impl RaidManager {
         if let Some(addr) = address {
             node.address = addr;
         }
-        node.last_seen = Utc::now();
+        node.last_seen = time::now();
 
         info!("Updated RAID node: {} ({})", node.address, node.id);
         Ok(node.clone())
@@ -717,7 +722,7 @@ impl RaidManager {
         let artifact = ArtifactRef {
             id,
             name: name.to_string(),
-            stored_at: Utc::now(),
+            stored_at: time::now(),
             path,
         };
 
@@ -725,7 +730,7 @@ impl RaidManager {
         {
             let mut m = self.artifacts.write().await;
             m.artifacts.insert(id, artifact.clone());
-            m.updated_at = Utc::now();
+            m.updated_at = time::now();
         }
 
         // Record event
@@ -741,7 +746,7 @@ impl RaidManager {
                 .append_event(RaidEvent::ArtifactCreated {
                     artifact_id: id.to_string(),
                     node_id: self.get_node_id().await,
-                    timestamp: Utc::now(),
+                    timestamp: time::now(),
                     metadata,
                 })
                 .await;
@@ -842,7 +847,7 @@ impl RaidManager {
             version: "1.0.0".to_string(),
             size_bytes: artifact_data.len() as u64,
             checksum,
-            created_at: Utc::now(),
+            created_at: time::now(),
             content_type: Some("application/octet-stream".to_string()),
             tags: None,
         };
@@ -1095,7 +1100,7 @@ impl RaidManager {
                 .artifacts
                 .remove(&id)
                 .ok_or_else(|| AppError::ConfigError(format!("Artifact {} not found", id)))?;
-            m.updated_at = Utc::now();
+            m.updated_at = time::now();
             a
         };
 
@@ -1113,7 +1118,7 @@ impl RaidManager {
                 .append_event(RaidEvent::ArtifactDeleted {
                     artifact_id: id.to_string(),
                     node_id: self.get_node_id().await,
-                    timestamp: Utc::now(),
+                    timestamp: time::now(),
                 })
                 .await;
         }
@@ -1133,7 +1138,7 @@ impl RaidManager {
             }
         };
 
-        let cutoff = Utc::now() - chrono::Duration::days(retention_days as i64);
+        let cutoff = time::now() - SignedDuration::from_hours(24 * retention_days as i64);
         let mut removed = 0;
 
         let artifacts_to_remove: Vec<Uuid> = {
@@ -1189,7 +1194,7 @@ impl RaidManager {
         );
 
         // Sort artifacts by age (oldest first) and remove until quota is met
-        let mut artifacts_by_age: Vec<(Uuid, DateTime<Utc>, u64)> = {
+        let mut artifacts_by_age: Vec<(Uuid, UtcTimestamp, u64)> = {
             let artifacts = self.artifacts.read().await;
             artifacts
                 .artifacts
@@ -1335,7 +1340,7 @@ impl RaidManager {
                 let strategy = self.ensure_burst_strategy().await?;
                 let artifacts_moved = strategy.rebalance().await?;
                 // Update last rebalance time
-                *self.last_rebalance_time.write().await = Some(Utc::now());
+                *self.last_rebalance_time.write().await = Some(time::now());
                 Ok(RebalanceResult {
                     artifacts_moved,
                     success: true,
@@ -1345,7 +1350,7 @@ impl RaidManager {
                 let strategy = self.ensure_small_world_strategy().await?;
                 let artifacts_moved = strategy.rebalance().await?;
                 // Update last rebalance time
-                *self.last_rebalance_time.write().await = Some(Utc::now());
+                *self.last_rebalance_time.write().await = Some(time::now());
                 Ok(RebalanceResult {
                     artifacts_moved,
                     success: true,
@@ -1557,6 +1562,7 @@ mod tests {
 
     #[test]
     fn test_raid_config_respects_poolai_raid_base_path_env() {
+        let _guard = crate::test_support::env_lock();
         const KEY: &str = "POOLAI_RAID_BASE_PATH";
         let custom = PathBuf::from("./data/test-raid-env-override");
         std::env::set_var(KEY, custom.as_os_str());
@@ -1586,7 +1592,7 @@ mod tests {
         let artifact = ArtifactRef {
             id: Uuid::new_v4(),
             name: "test-artifact".to_string(),
-            stored_at: Utc::now(),
+            stored_at: time::now(),
             path: PathBuf::from("./test/path"),
         };
         assert_eq!(artifact.name, "test-artifact");
@@ -1598,7 +1604,7 @@ mod tests {
         let node = RaidNode {
             id: Uuid::new_v4(),
             address: "127.0.0.1:8080".to_string(),
-            last_seen: Utc::now(),
+            last_seen: time::now(),
         };
         assert_eq!(node.address, "127.0.0.1:8080");
         assert!(!node.id.to_string().is_empty());

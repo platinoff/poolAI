@@ -85,8 +85,7 @@ async fn metrics_text(app: &Router) -> String {
 
 #[tokio::test]
 async fn horizon_s620_band_trust_prefetch_telemetry_ph_s629() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
 
     reset_trust_score_store_for_test();
     reset_settlement_gate_metrics_for_test();

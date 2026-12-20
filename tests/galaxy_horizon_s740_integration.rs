@@ -101,8 +101,7 @@ async fn metrics_text(app: &Router) -> String {
 
 #[tokio::test]
 async fn horizon_s740_band_signed_capability_admission_ph_s749() {
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let _guard = poolai::test_support::env_lock();
     // Dev-fixture signing hygiene (same law as unit tests + discovery_signed_capability_dev_fixture):
     // host envs (POOLAI_*_CAPABILITY_VERIFY_KEY / ..._VERIFY_PK_HEX) leak into the test binary on LAN stands
     // and would make dev-key-signed docs fail signature verify -> capability 403.

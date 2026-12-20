@@ -8,7 +8,6 @@
 //! Verification sampling stub on result path (PH-S164, Galaxy ?6.2).
 //! Seed inventory + task-driven prefetch policy stub (PH-S129, Galaxy ?5.5).
 
-use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 
@@ -1082,7 +1081,7 @@ fn ingest_job(
     let record = JobRecord {
         spec,
         status: JobStatus::Submitted,
-        created_at: Utc::now(),
+        created_at: crate::core::time::now(),
         worker_id: None,
         vm_id: None,
         lease_owner: None,
@@ -1133,7 +1132,7 @@ fn ingest_result(
     let existing = jobs
         .get(&job_id)?
         .ok_or_else(|| AppError::ApiNotFound(format!("job '{job_id}' not found")))?;
-    let now = Utc::now();
+    let now = crate::core::time::now();
     if let Err(PatchLeaseEpochError::Rejected) =
         check_grid_result_lease_epoch(&existing, body.lease_epoch, now)
     {
@@ -1239,7 +1238,7 @@ fn ingest_result(
     if settlement_status == SettlementStatus::Cleared {
         let entry = build_payout_batch_entry(
             &job_id,
-            now.to_rfc3339(),
+            crate::core::time::format_rfc3339(now),
             body.metrics.as_ref(),
             source_peer_id,
         );
@@ -1323,10 +1322,10 @@ mod tests {
     use crate::grid::galaxy_trust_score::SettlementGateVerdict;
     use crate::grid::{GridEnvelope, GridJobBody, GridMessage, GridResultStatus};
     use crate::job::{JobId, JobKind, JobSpec, JobStatus};
-    use chrono::Utc;
 
     #[test]
     fn ingest_job_with_peer_sets_leased_and_lease_fields() {
+        let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
         let env = GridEnvelope::new(
@@ -1359,6 +1358,7 @@ mod tests {
 
     #[test]
     fn ingest_job_without_peer_stays_scheduled_without_lease() {
+        let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
         let env = GridEnvelope::new(
@@ -1391,6 +1391,7 @@ mod tests {
 
     #[test]
     fn ingest_job_resolves_replication_strict_tier_ph_s171() {
+        let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
         let env = GridEnvelope::new(
@@ -1442,6 +1443,7 @@ mod tests {
 
     #[test]
     fn ingest_result_updates_job() {
+        let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
         jobs.push(JobRecord {
@@ -1456,7 +1458,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -1494,9 +1496,10 @@ mod tests {
 
     #[test]
     fn ingest_result_accepts_matching_lease_epoch() {
+        let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
-        let now = Utc::now();
+        let now = crate::core::time::now();
         jobs.push(JobRecord {
             spec: JobSpec {
                 id: JobId::new("grid-result-ok"),
@@ -1514,7 +1517,7 @@ mod tests {
             vm_id: None,
             lease_owner: Some("peer-r".into()),
             lease_epoch: Some(3),
-            lease_expires_at: Some(now + chrono::Duration::seconds(90)),
+            lease_expires_at: Some(now + crate::core::time::SignedDuration::from_secs(90)),
             migration_count: None,
             fail_reason: None,
             leased_at: None,
@@ -1547,9 +1550,10 @@ mod tests {
 
     #[test]
     fn ingest_result_rejects_lease_epoch_mismatch() {
+        let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
-        let now = Utc::now();
+        let now = crate::core::time::now();
         jobs.push(JobRecord {
             spec: JobSpec {
                 id: JobId::new("grid-result-bad"),
@@ -1567,7 +1571,7 @@ mod tests {
             vm_id: None,
             lease_owner: Some("peer-r".into()),
             lease_epoch: Some(5),
-            lease_expires_at: Some(now + chrono::Duration::seconds(90)),
+            lease_expires_at: Some(now + crate::core::time::SignedDuration::from_secs(90)),
             migration_count: None,
             fail_reason: None,
             leased_at: None,
@@ -1596,9 +1600,10 @@ mod tests {
 
     #[test]
     fn ingest_result_rejects_missing_lease_epoch_on_leased_job() {
+        let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
-        let now = Utc::now();
+        let now = crate::core::time::now();
         jobs.push(JobRecord {
             spec: JobSpec {
                 id: JobId::new("grid-result-no-epoch"),
@@ -1616,7 +1621,7 @@ mod tests {
             vm_id: None,
             lease_owner: Some("peer-r".into()),
             lease_epoch: Some(1),
-            lease_expires_at: Some(now + chrono::Duration::seconds(90)),
+            lease_expires_at: Some(now + crate::core::time::SignedDuration::from_secs(90)),
             migration_count: None,
             fail_reason: None,
             leased_at: None,
@@ -1643,6 +1648,7 @@ mod tests {
 
     #[test]
     fn ingest_memory_shard_upserts() {
+        let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
         let env = GridEnvelope::new(
@@ -1696,6 +1702,7 @@ mod tests {
 
     #[test]
     fn plan_prefetch_skips_hot_shards() {
+        let _guard = crate::test_support::global_state_lock();
         let inventory = SeedInventoryEntry {
             shard_ids: vec!["w:emb-1".into(), "w:ckpt-7".into()],
             hot_tier: SeedInventoryHotTier {
@@ -1722,6 +1729,7 @@ mod tests {
 
     #[test]
     fn plan_prefetch_records_metrics_ph_s167() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_bytes_total, prefetch_hot_skip_total, prefetch_plan_total,
             prefetch_planned_shards_total, reset_prefetch_metrics_for_test,
@@ -1758,6 +1766,7 @@ mod tests {
 
     #[test]
     fn plan_prefetch_gpu_uses_vram_tier() {
+        let _guard = crate::test_support::global_state_lock();
         let inventory = SeedInventoryEntry::default();
         let required = vec!["w:gpu-1".into()];
         let config = PrefetchPolicyConfig {
@@ -1777,6 +1786,7 @@ mod tests {
 
     #[test]
     fn ingest_result_telegram_edge_default_trust_eligible() {
+        let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
         jobs.push(JobRecord {
@@ -1791,7 +1801,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -1841,6 +1851,7 @@ mod tests {
 
     #[test]
     fn ingest_result_telegram_edge_low_trust_holds_payout() {
+        let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
         jobs.push(JobRecord {
@@ -1855,7 +1866,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -1902,6 +1913,7 @@ mod tests {
 
     #[test]
     fn ingest_result_uses_persisted_trust_when_metrics_omit_score_ph_s911() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_trust_score::{
             payout_held_total, reset_settlement_gate_metrics_for_test,
         };
@@ -1932,7 +1944,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -1982,6 +1994,7 @@ mod tests {
 
     #[test]
     fn ingest_result_wire_applies_verify_sampling_from_env() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_verification_metrics::{
             reset_verification_sample_metrics_for_test, verification_sample_total,
         };
@@ -2009,7 +2022,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2073,7 +2086,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2103,6 +2116,7 @@ mod tests {
 
     #[test]
     fn ingest_result_wire_updates_trust_settlement_metrics() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_trust_score::{
             payout_eligible_total, payout_held_total, reset_settlement_gate_metrics_for_test,
         };
@@ -2127,7 +2141,7 @@ mod tests {
                     deadline: None,
                 },
                 status: JobStatus::Scheduled,
-                created_at: Utc::now(),
+                created_at: crate::core::time::now(),
                 worker_id: None,
                 vm_id: None,
                 lease_owner: None,
@@ -2182,7 +2196,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2235,7 +2249,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2287,7 +2301,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2340,7 +2354,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2393,7 +2407,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2424,6 +2438,7 @@ mod tests {
 
     #[test]
     fn ingest_result_resolves_pending_verification_status_ph_s170() {
+        let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
         jobs.push(JobRecord {
@@ -2438,7 +2453,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2513,12 +2528,10 @@ mod tests {
 
     #[test]
     fn prefetch_policy_config_from_env_reads_locality_and_deadline() {
-        use std::sync::{Mutex, MutexGuard};
-
-        static ENV_LOCK: Mutex<()> = Mutex::new(());
+        use std::sync::MutexGuard;
 
         fn lock() -> MutexGuard<'static, ()> {
-            ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+            crate::test_support::env_lock()
         }
 
         fn clear() {
@@ -2550,6 +2563,7 @@ mod tests {
 
     #[test]
     fn plan_prefetch_uses_config_deadline() {
+        let _guard = crate::test_support::global_state_lock();
         let cfg = PrefetchPolicyConfig {
             mode: PrefetchPolicyMode::BestEffort,
             prefetch_deadline_ms: 42_000,
@@ -2566,6 +2580,7 @@ mod tests {
 
     #[test]
     fn ingest_job_prefetch_stub_ph_s276() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_plan_total, reset_prefetch_metrics_for_test,
         };
@@ -2579,6 +2594,7 @@ mod tests {
 
     #[test]
     fn ingest_job_with_required_shards_runs_prefetch_stub_ph_s276() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::envelope::{
             GridEnvelope, GridJobBody, GridMessage, GRID_ENVELOPE_VERSION,
         };
@@ -2592,7 +2608,7 @@ mod tests {
         let memory = MemoryShardStore::open_for_test(None);
         let env = GridEnvelope {
             v: GRID_ENVELOPE_VERSION,
-            sent_at: Utc::now(),
+            sent_at: crate::core::time::now(),
             source_peer_id: None,
             msg: GridMessage::Job(GridJobBody {
                 job_id: "job-prefetch-1".into(),
@@ -2610,6 +2626,7 @@ mod tests {
 
     #[test]
     fn enqueue_prefetch_hook_ph_s283() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_enqueue_total, reset_prefetch_metrics_for_test,
         };
@@ -2637,6 +2654,7 @@ mod tests {
 
     #[test]
     fn wait_prefetch_hook_ph_s293() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_wait_ms_total, reset_prefetch_metrics_for_test,
         };
@@ -2658,6 +2676,7 @@ mod tests {
 
     #[test]
     fn ingest_job_locality_rank_stub_ph_s285() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_locality::{
             locality_rank_ingest_total, reset_locality_rank_ingest_for_test,
         };
@@ -2673,6 +2692,7 @@ mod tests {
 
     #[test]
     fn ingest_job_prefetch_enqueue_ph_s286() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_complete_total, prefetch_enqueue_total, prefetch_ingest_total,
             prefetch_wait_ms_total, reset_prefetch_metrics_for_test,
@@ -2689,6 +2709,7 @@ mod tests {
 
     #[test]
     fn plan_prefetch_strict_mode_ph_s303() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_strict_mode_total, reset_prefetch_metrics_for_test,
         };
@@ -2712,6 +2733,7 @@ mod tests {
 
     #[test]
     fn complete_prefetch_hook_ph_s307() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_complete_total, prefetch_enqueue_total, prefetch_wait_ms_total,
             reset_prefetch_metrics_for_test,
@@ -2736,6 +2758,7 @@ mod tests {
 
     #[test]
     fn record_prefetch_ingest_hook_ph_s313() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_ingest_total, reset_prefetch_metrics_for_test,
         };
@@ -2750,6 +2773,7 @@ mod tests {
 
     #[test]
     fn seed_pull_hook_resolves_inventory_ph_s434() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_seed_pull_total, reset_prefetch_metrics_for_test,
         };
@@ -2778,6 +2802,7 @@ mod tests {
 
     #[test]
     fn fetch_seed_shards_hook_ph_s444() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_seed_fetch_miss_total, prefetch_seed_fetch_total,
             reset_prefetch_metrics_for_test,
@@ -2818,12 +2843,10 @@ mod tests {
 
     #[test]
     fn check_strict_locality_gate_ph_s445() {
-        use std::sync::{Mutex, MutexGuard};
-
-        static ENV_LOCK: Mutex<()> = Mutex::new(());
+        use std::sync::MutexGuard;
 
         fn lock() -> MutexGuard<'static, ()> {
-            ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+            crate::test_support::env_lock()
         }
 
         let _guard = lock();
@@ -2838,6 +2861,7 @@ mod tests {
 
     #[test]
     fn plan_co_access_prefetch_ph_s446() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_co_access_total, reset_prefetch_metrics_for_test,
         };
@@ -2853,6 +2877,7 @@ mod tests {
 
     #[test]
     fn re_migrate_prefetch_stub_ph_s454() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_re_migrate_total, reset_prefetch_metrics_for_test,
         };
@@ -2869,8 +2894,7 @@ mod tests {
             prefetch_backpressure_total, prefetch_enqueue_total, reset_prefetch_metrics_for_test,
         };
 
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::remove_var(ENV_PREFETCH_MIN_BANDWIDTH_MBPS);
         std::env::remove_var(ENV_PREFETCH_PEER_BANDWIDTH_MBPS);
         reset_prefetch_metrics_for_test();
@@ -2904,6 +2928,7 @@ mod tests {
 
     #[test]
     fn fetch_seed_shards_from_raid_hook_ph_s465() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_raid_fetch_miss_total, prefetch_raid_fetch_total,
             reset_prefetch_metrics_for_test,
@@ -2943,8 +2968,7 @@ mod tests {
 
     #[test]
     fn co_access_graph_from_env_ph_s469() {
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         std::env::remove_var(ENV_CO_ACCESS_GRAPH_JSON);
         let default = co_access_graph_from_env();
         assert!(default.contains_key("w:emb-1"));
@@ -2966,8 +2990,7 @@ mod tests {
             prefetch_egress_blocked_total, reset_prefetch_metrics_for_test,
         };
 
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         reset_prefetch_metrics_for_test();
         std::env::remove_var(ENV_PREFETCH_COORDINATOR_REGION);
         std::env::remove_var(ENV_PREFETCH_PEER_REGION);
@@ -2991,6 +3014,7 @@ mod tests {
 
     #[test]
     fn fetch_seed_shards_from_peer_hook_ph_s479() {
+        let _guard = crate::test_support::global_state_lock();
         use crate::grid::galaxy_prefetch_metrics::{
             prefetch_peer_fetch_miss_total, prefetch_peer_fetch_total,
             reset_prefetch_metrics_for_test,
@@ -3028,8 +3052,7 @@ mod tests {
             reset_prefetch_metrics_for_test,
         };
 
-        static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let _guard = crate::test_support::env_lock();
         reset_network_profile_store_for_test();
         reset_prefetch_metrics_for_test();
         std::env::remove_var(ENV_PREFETCH_PEER_BANDWIDTH_MBPS);
