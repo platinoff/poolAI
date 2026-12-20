@@ -28,5 +28,7 @@
 //! ```
 
 pub mod aws;
+#[cfg(feature = "cloud-sdk")]
+pub(crate) mod aws_sigv4;
 pub mod azure;
 pub mod gcp;

@@ -62,7 +62,8 @@ deny = [
 [advisories]
 # No ignores: chrono (RUSTSEC-2026-0543, unmaintained) was migrated to
 # jiff band by band and removed as a direct dependency in band 7
-# (2026-12-20, docs/development/HANDOFF_NEW_SESSION.md). chrono remains
-# in Cargo.lock only transitively behind optional cloud-sdk deps
-# (aws-sign-v4), outside the default graphs checked here. Any advisory
-# in either graph fails the gate.
+# (2026-12-20, docs/development/HANDOFF_NEW_SESSION.md). aws-sign-v4 was
+# then removed in favour of the first-party SigV4 signer; chrono remains
+# in Cargo.lock only transitively behind optional deps (k8s-openapi under
+# cloud-sdk, teloxide under tgbot), outside the default graphs checked
+# here. Any advisory in either graph fails the gate.

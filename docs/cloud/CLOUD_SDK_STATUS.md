@@ -118,7 +118,7 @@ let instance_id = manager.create_compute_instance(
 - **AWS Signature Version 4 (SigV4): 100%** ✅
   - EC2 RunInstances API з SigV4 signing
   - ECS RunTask API з SigV4 signing
-  - Використання `aws-sign-v4` crate
+  - Використання first-party SigV4 signer (`src/cloud/providers/aws_sigv4.rs`, jiff timestamps; `aws-sign-v4` прибрано 2026-12-20)
 - Credential verification та management
 - Integration tests: 17+ tests passing
 
@@ -154,7 +154,7 @@ let task_id = manager.create_ecs_task(
   - ECS client (aws-sdk-ecs)
   - S3 client (aws-sdk-s3)
 - **REST API Fallback: 100%** ✅
-  - AWS Signature Version 4 (SigV4) signing (aws-sign-v4 crate)
+  - AWS Signature Version 4 (SigV4) signing (first-party `aws_sigv4`, jiff timestamps)
   - Automatic fallback when SDK unavailable
 
 ---
@@ -177,7 +177,7 @@ let task_id = manager.create_ecs_task(
 ## 📋 План майбутнього розвитку
 
 ### Phase 1: Завершено ✅ (2026-01-19)
-- ✅ AWS SigV4 signing реалізовано (`aws-sign-v4` crate)
+- ✅ AWS SigV4 signing реалізовано (first-party `aws_sigv4`; `aws-sign-v4` прибрано 2026-12-20)
 - ✅ AWS SDK clients додано (EC2, ECS, S3)
 - ✅ Azure token acquisition з caching
 - ✅ GCP token refresh з caching

@@ -63,13 +63,13 @@ dlltool --version
 ## Залежності для Cloud SDK
 
 ### Обов'язкові (для cloud-sdk feature):
-- ✅ `aws-sign-v4` - AWS Signature Version 4 signing (Rust 1.70+ compatible)
+- ✅ first-party SigV4 signer (`src/cloud/providers/aws_sigv4.rs`, jiff timestamps; `aws-sign-v4` прибрано 2026-12-20)
 - ✅ `http` - HTTP types для request building
 - ✅ `azure_core`, `azure_identity`, `azure_mgmt_compute` - Azure SDK
 - ✅ `k8s-openapi` - Kubernetes API client
 
 ### Вже встановлені (використовуються cloud-sdk):
-- ✅ `chrono` - Timestamps (вже в dependencies)
+- ✅ `jiff` - Timestamps (вже в dependencies, через `poolai-ui-core::time`)
 - ✅ `reqwest` - HTTP client (вже в dependencies)
 - ✅ `serde_json` - JSON serialization (вже в dependencies)
 
@@ -132,7 +132,7 @@ cargo build --features cloud,cloud-sdk
 ## Статус реалізації
 
 ### AWS SDK Implementation
-- ✅ `aws-sign-v4` додано до Cargo.toml
+- ✅ first-party SigV4 signer (`src/cloud/providers/aws_sigv4.rs`; `aws-sign-v4` прибрано 2026-12-20)
 - ✅ AWS SigV4 signing реалізовано для EC2
 - ✅ AWS SigV4 signing реалізовано для ECS
 - ⚠️ Потребує MSYS2/gcc для компіляції

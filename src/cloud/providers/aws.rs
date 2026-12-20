@@ -32,6 +32,8 @@
 //! # }
 //! ```
 
+#[cfg(feature = "cloud-sdk")]
+use super::aws_sigv4::sign_v4;
 use crate::core::error::AppError;
 #[cfg(feature = "cloud-sdk")]
 use crate::core::time;
@@ -41,8 +43,6 @@ use aws_sdk_ec2::Client as Ec2Client;
 use aws_sdk_ecs::Client as EcsClient;
 #[cfg(feature = "aws-sdk-s3")]
 use aws_sdk_s3::Client as S3Client;
-#[cfg(feature = "cloud-sdk")]
-use aws_sign_v4::AwsSign;
 #[cfg(feature = "cloud-sdk")]
 use http::header::HeaderMap;
 use std::sync::Arc;
@@ -478,13 +478,14 @@ impl AwsManager {
                 )))?,
             );
 
-            // Sign the request using aws-sign-v4
-            let signer = AwsSign::new(
-                "POST", &url, &datetime, &headers, region, access_key, secret_key, service,
+            // Sign the request using SigV4
+            let authorization = sign_v4(
+                "POST", &url, datetime, &headers, region, access_key, secret_key, service,
                 "", // empty body for query string requests
-            );
-
-            let authorization = signer.sign();
+            )
+            .map_err(|e| {
+                AppError::InitializationError(format!("Failed to sign EC2 request. Context: {e}"))
+            })?;
             headers.insert(
                 "Authorization",
                 authorization.parse().map_err(|e| AppError::InitializationError(format!(
@@ -504,7 +505,7 @@ impl AwsManager {
                 .post(&url)
                 .header("Host", &host)
                 .header("Content-Type", "application/x-www-form-urlencoded")
-                .header("X-Amz-Date", datetime.format("%Y%m%dT%H%M%SZ").to_string())
+                .header("X-Amz-Date", datetime.strftime("%Y%m%dT%H%M%SZ").to_string())
                 .header("Authorization", authorization)
                 .build()
                 .map_err(|e| AppError::NetworkError(format!(
@@ -797,14 +798,15 @@ impl AwsManager {
                     })?,
             );
 
-            // Sign the request using aws-sign-v4
+            // Sign the request using SigV4
             // ECS uses JSON body, so we sign with the body content
-            let signer = AwsSign::new(
-                "POST", &url, &datetime, &headers, region, access_key, secret_key, service,
+            let authorization = sign_v4(
+                "POST", &url, datetime, &headers, region, access_key, secret_key, service,
                 &body_str, // JSON body
-            );
-
-            let authorization = signer.sign();
+            )
+            .map_err(|e| {
+                AppError::InitializationError(format!("Failed to sign ECS request. Context: {e}"))
+            })?;
             headers.insert(
                 "Authorization",
                 authorization.parse().map_err(|e| AppError::InitializationError(format!(
@@ -825,7 +827,7 @@ impl AwsManager {
                 .header("Host", &host)
                 .header("Content-Type", "application/x-amz-json-1.1")
                 .header("X-Amz-Target", "AmazonEC2ContainerServiceV20141113.RunTask")
-                .header("X-Amz-Date", datetime.format("%Y%m%dT%H%M%SZ").to_string())
+                .header("X-Amz-Date", datetime.strftime("%Y%m%dT%H%M%SZ").to_string())
                 .header("Authorization", authorization)
                 .body(body_str)
                 .build()
