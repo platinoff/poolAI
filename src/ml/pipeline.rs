@@ -39,6 +39,7 @@
 //! ```
 
 use crate::core::error::AppError;
+use crate::core::time::{self, UtcTimestamp};
 use crate::ml::automl::{AutoMLPipeline, AutomlConfig, TrainingData};
 use crate::ml::experiments::{ExperimentMetrics, ExperimentTracker};
 use crate::ml::federated::{
@@ -50,7 +51,6 @@ use crate::ml::optimization::{
 };
 use crate::ml::turboquant;
 use crate::ml::versioning::{ModelMetadata, ModelVersionManager};
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::mem::size_of;
@@ -104,8 +104,10 @@ pub enum StepStatus {
 pub struct StepResult {
     pub step_id: String,
     pub status: StepStatus,
-    pub started_at: Option<DateTime<Utc>>,
-    pub completed_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "crate::core::time::serde_rfc3339_z::option")]
+    pub started_at: Option<UtcTimestamp>,
+    #[serde(default, with = "crate::core::time::serde_rfc3339_z::option")]
+    pub completed_at: Option<UtcTimestamp>,
     pub output: Option<HashMap<String, String>>,
     pub error: Option<String>,
 }
@@ -127,9 +129,12 @@ pub struct MLPipeline {
     pub name: String,
     pub steps: Vec<PipelineStep>,
     pub status: PipelineStatus,
-    pub created_at: DateTime<Utc>,
-    pub started_at: Option<DateTime<Utc>>,
-    pub completed_at: Option<DateTime<Utc>>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
+    #[serde(default, with = "crate::core::time::serde_rfc3339_z::option")]
+    pub started_at: Option<UtcTimestamp>,
+    #[serde(default, with = "crate::core::time::serde_rfc3339_z::option")]
+    pub completed_at: Option<UtcTimestamp>,
     pub step_results: HashMap<String, StepResult>,
 }
 
@@ -228,7 +233,7 @@ impl MLPipelineManager {
             name: name.to_string(),
             steps: steps.clone(),
             status: PipelineStatus::Created,
-            created_at: Utc::now(),
+            created_at: time::now(),
             started_at: None,
             completed_at: None,
             step_results: HashMap::new(),
@@ -267,7 +272,7 @@ impl MLPipelineManager {
         }
 
         pipeline.status = PipelineStatus::Running;
-        pipeline.started_at = Some(Utc::now());
+        pipeline.started_at = Some(time::now());
 
         // Execute steps in dependency order
         let execution_order = self.resolve_execution_order(&pipeline.steps)?;
@@ -279,7 +284,7 @@ impl MLPipelineManager {
             let mut step_result = StepResult {
                 step_id: step.id.clone(),
                 status: StepStatus::Running,
-                started_at: Some(Utc::now()),
+                started_at: Some(time::now()),
                 completed_at: None,
                 output: None,
                 error: None,
@@ -289,15 +294,15 @@ impl MLPipelineManager {
             match self.execute_step(step).await {
                 Ok(output) => {
                     step_result.status = StepStatus::Completed;
-                    step_result.completed_at = Some(Utc::now());
+                    step_result.completed_at = Some(time::now());
                     step_result.output = Some(output);
                 }
                 Err(e) => {
                     step_result.status = StepStatus::Failed;
-                    step_result.completed_at = Some(Utc::now());
+                    step_result.completed_at = Some(time::now());
                     step_result.error = Some(e.to_string());
                     pipeline.status = PipelineStatus::Failed;
-                    pipeline.completed_at = Some(Utc::now());
+                    pipeline.completed_at = Some(time::now());
                     pipeline.step_results.insert(step.id.clone(), step_result);
                     return Err(AppError::ModelError(format!(
                         "Pipeline execution failed at step '{}'. Context: Step execution failed. \
@@ -312,7 +317,7 @@ impl MLPipelineManager {
         }
 
         pipeline.status = PipelineStatus::Completed;
-        pipeline.completed_at = Some(Utc::now());
+        pipeline.completed_at = Some(time::now());
 
         Ok(())
     }

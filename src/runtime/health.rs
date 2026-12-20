@@ -37,6 +37,7 @@
 //! ```
 
 use crate::core::error::AppError;
+use crate::core::time::{self, UtcTimestamp};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
@@ -78,7 +79,7 @@ struct HealthCheckEntry {
     id: Uuid,
     name: String,
     failure_count: u32,
-    last_check: Option<chrono::DateTime<chrono::Utc>>,
+    last_check: Option<UtcTimestamp>,
     status: HealthStatus,
 }
 
@@ -159,7 +160,7 @@ impl HealthMonitor {
 
         match entry {
             Some(entry) => {
-                entry.last_check = Some(chrono::Utc::now());
+                entry.last_check = Some(time::now());
 
                 match result {
                     Ok(Ok(())) => {

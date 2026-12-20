@@ -29,7 +29,7 @@
 //! ```
 
 use crate::core::error::AppError;
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -51,7 +51,8 @@ pub struct ModelVersion {
     pub version: String,
     pub model_id: String,
     pub metadata: ModelMetadata,
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
     pub tags: Vec<String>,
 }
 
@@ -183,7 +184,7 @@ impl ModelVersionManager {
             version: version.clone(),
             model_id: model_id.to_string(),
             metadata: metadata.clone(),
-            created_at: Utc::now(),
+            created_at: time::now(),
             tags: Vec::new(),
         };
 

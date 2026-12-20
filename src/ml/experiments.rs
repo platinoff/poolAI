@@ -26,7 +26,7 @@
 //! ```
 
 use crate::core::error::AppError;
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -58,8 +58,10 @@ pub struct Experiment {
     pub name: String,
     pub model_type: String,
     pub status: ExperimentStatus,
-    pub created_at: DateTime<Utc>,
-    pub ended_at: Option<DateTime<Utc>>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
+    #[serde(default, with = "crate::core::time::serde_rfc3339_z::option")]
+    pub ended_at: Option<UtcTimestamp>,
     pub metrics: Option<ExperimentMetrics>,
     pub hyperparameters: HashMap<String, String>,
     pub tags: Vec<String>,
@@ -117,7 +119,7 @@ impl ExperimentTracker {
             name: name.to_string(),
             model_type: model_type.to_string(),
             status: ExperimentStatus::Running,
-            created_at: Utc::now(),
+            created_at: time::now(),
             ended_at: None,
             metrics: None,
             hyperparameters: HashMap::new(),
@@ -180,7 +182,7 @@ impl ExperimentTracker {
         })?;
 
         exp.status = status;
-        exp.ended_at = Some(Utc::now());
+        exp.ended_at = Some(time::now());
         Ok(())
     }
 

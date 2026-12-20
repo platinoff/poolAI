@@ -16,6 +16,7 @@ use std::collections::HashMap;
 
 use crate::core::error::{AppError, ErrorContext};
 use crate::core::state::ApiContext;
+use crate::core::time;
 use crate::network::api::common::HttpAppError;
 use crate::pool::topology_graph::{compute_topology_graph_layout, TopologyGraphLayout};
 use crate::services::topology_service::{TopologyNotReady, TopologyService};
@@ -118,7 +119,7 @@ async fn topology_handler(
             Ok(Json(TopologyResponse {
                 node_count: topology.node_resources.len(),
                 latency_measurements: topology.latency_matrix.len(),
-                last_updated: topology.last_updated.to_rfc3339(),
+                last_updated: time::format_rfc3339(topology.last_updated),
                 node_ids,
             }))
         }

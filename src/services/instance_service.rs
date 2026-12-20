@@ -3,6 +3,7 @@
 use crate::core::error::AppError;
 use crate::core::model_interface::{GpuRequirements, ModelInfo};
 use crate::core::state::ApiContext;
+use crate::core::time;
 use crate::runtime::instance::{InstanceManager, InstancePlacement, PlacementStrategy};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -216,7 +217,7 @@ impl InstanceService {
                 instance_id: instance.instance_id.clone(),
                 model_id: instance.model_id.clone(),
                 status: format!("{:?}", status),
-                created_at: instance.created_at.to_rfc3339(),
+                created_at: time::format_rfc3339(instance.created_at),
                 placement: instance_placement_info(&instance.placement),
             });
         }
@@ -239,7 +240,7 @@ impl InstanceService {
             instance_id: instance.instance_id,
             model_id: instance.model_id,
             status: format!("{:?}", status),
-            created_at: instance.created_at.to_rfc3339(),
+            created_at: time::format_rfc3339(instance.created_at),
             placement: instance_placement_info(&instance.placement),
         }))
     }
@@ -267,7 +268,7 @@ impl InstanceService {
                 serde_json::json!({
                     "model_id": instance.model_id,
                     "status": format!("{:?}", status),
-                    "created_at": instance.created_at.to_rfc3339(),
+                    "created_at": time::format_rfc3339(instance.created_at),
                 }),
             );
         }

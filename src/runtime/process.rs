@@ -8,6 +8,7 @@
 //! - Health monitoring
 
 use crate::core::error::AppError;
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -112,7 +113,7 @@ pub struct ProcessInfo {
     pub config: ProcessConfig,
     pub status: Arc<RwLock<ProcessStatus>>,
     pub logs: Arc<RwLock<ProcessLogs>>,
-    pub started_at: chrono::DateTime<chrono::Utc>,
+    pub started_at: UtcTimestamp,
     pub process: Option<Child>,
     /// Process ID (PID) - platform-specific
     pub pid: Option<u32>,
@@ -378,7 +379,7 @@ impl ProcessManager {
             config,
             status,
             logs,
-            started_at: chrono::Utc::now(),
+            started_at: time::now(),
             process: Some(child),
             pid,
         };

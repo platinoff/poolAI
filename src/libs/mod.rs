@@ -84,6 +84,7 @@ pub use registry::LibraryRegistry;
 pub use versioning::VersionManager;
 
 use crate::core::error::AppError;
+use crate::core::time::UtcTimestamp;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
@@ -109,7 +110,8 @@ pub struct LibraryMetadata {
     pub license: Option<String>,
     pub size_bytes: Option<u64>,
     pub checksum: Option<String>,
-    pub installed_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default, with = "crate::core::time::serde_rfc3339_z::option")]
+    pub installed_at: Option<UtcTimestamp>,
 }
 
 /// Library status

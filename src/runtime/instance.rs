@@ -8,7 +8,7 @@
 
 use crate::core::error::AppError;
 use crate::core::model_interface::{ModelInfo, ModelInterface};
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -71,9 +71,9 @@ pub struct ModelInstance {
     /// Placement information
     pub placement: InstancePlacement,
     /// Created timestamp
-    pub created_at: DateTime<Utc>,
+    pub created_at: UtcTimestamp,
     /// Last activity timestamp
-    pub last_activity: Arc<RwLock<DateTime<Utc>>>,
+    pub last_activity: Arc<RwLock<UtcTimestamp>>,
     /// Model interface (if loaded) - not included in Debug/Clone
     pub model: Option<Arc<dyn ModelInterface + Send + Sync>>,
     /// Instance metadata
@@ -88,7 +88,7 @@ impl std::fmt::Debug for ModelInstance {
             .field("status", &"<Arc<RwLock<InstanceStatus>>>")
             .field("placement", &self.placement)
             .field("created_at", &self.created_at)
-            .field("last_activity", &"<Arc<RwLock<DateTime<Utc>>>>")
+            .field("last_activity", &"<Arc<RwLock<UtcTimestamp>>>")
             .field("model", &self.model.as_ref().map(|_| "<ModelInterface>"))
             .field("metadata", &self.metadata)
             .finish()
@@ -187,8 +187,8 @@ impl InstanceManager {
             model_id: model_id.clone(),
             status: Arc::new(RwLock::new(InstanceStatus::Creating)),
             placement,
-            created_at: Utc::now(),
-            last_activity: Arc::new(RwLock::new(Utc::now())),
+            created_at: time::now(),
+            last_activity: Arc::new(RwLock::new(time::now())),
             model: None, // Will be loaded later via load_model_for_instance
             metadata,
         };
@@ -384,7 +384,7 @@ impl InstanceManager {
             // Update last activity
             {
                 let mut last_activity = instance.last_activity.write().await;
-                *last_activity = Utc::now();
+                *last_activity = time::now();
             }
 
             // Update status to Active
@@ -416,7 +416,7 @@ impl InstanceManager {
                 // Update last activity
                 {
                     let mut last_activity = instance.last_activity.write().await;
-                    *last_activity = Utc::now();
+                    *last_activity = time::now();
                 }
 
                 // Update status to Active

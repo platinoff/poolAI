@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::{mpsc, RwLock};
 
+use crate::core::time;
 use crate::pool::topology::{NodeResources, Topology};
 
 /// WebSocket message structure
@@ -53,7 +54,7 @@ impl TopologyLiveUpdate {
         Self {
             node_count: topology.node_resources.len(),
             latency_measurements: topology.latency_matrix.len(),
-            last_updated: topology.last_updated.to_rfc3339(),
+            last_updated: time::format_rfc3339(topology.last_updated),
             node_ids,
             nodes: topology.node_resources.clone(),
             latency_matrix: topology.latency_matrix.clone(),

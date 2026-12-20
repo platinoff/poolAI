@@ -1,8 +1,8 @@
 //! Windows-specific resource limiting using Job Objects (post-spawn).
 
 use crate::core::error::AppError;
+use crate::core::time::{self, UtcTimestamp};
 use crate::vm::resources::{validate_resource_limits, ResourceLimits, ResourceUsage};
-use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 #[cfg(all(target_os = "windows", feature = "vm-isolation-windows"))]
@@ -24,7 +24,7 @@ pub struct JobObjectState {
     pub process_id: Uuid,
     pub cpu_cores: Option<u16>,
     pub memory_mb: Option<u32>,
-    pub created_at: DateTime<Utc>,
+    pub created_at: UtcTimestamp,
     pub process_assigned: bool,
 }
 
@@ -35,7 +35,7 @@ impl JobObjectState {
             process_id,
             cpu_cores: None,
             memory_mb: None,
-            created_at: Utc::now(),
+            created_at: time::now(),
             process_assigned: false,
         }
     }

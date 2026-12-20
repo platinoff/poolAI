@@ -1,6 +1,6 @@
 //! Integration tests for Runtime Worker Module
 
-use chrono::Utc;
+use poolai::core::time;
 use poolai::runtime::worker::{Worker, WorkerConfig, WorkerMetrics, WorkerStatus};
 
 #[tokio::test]
@@ -53,7 +53,7 @@ async fn test_worker_metrics_update() {
         tasks_completed: 100,
         tasks_failed: 2,
         avg_task_duration_ms: 250.0,
-        last_activity: Utc::now(),
+        last_activity: time::now(),
     };
 
     worker.update_metrics(new_metrics.clone()).await;

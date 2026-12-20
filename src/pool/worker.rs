@@ -1,5 +1,6 @@
 use crate::core::error::AppError;
 use crate::core::model_interface::{ModelMetrics, ModelRequest, ModelResponse};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -27,7 +28,8 @@ pub struct WorkerStatus {
     pub is_healthy: bool,
     pub active_connections: usize,
     pub queue_size: usize,
-    pub last_health_check: chrono::DateTime<chrono::Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub last_health_check: UtcTimestamp,
     pub total_requests_processed: u64,
     pub average_response_time_ms: f64,
     // Stage 4.1: Enhanced metrics
@@ -56,7 +58,7 @@ impl Worker {
                 is_healthy: true,
                 active_connections: 0,
                 queue_size: 0,
-                last_health_check: chrono::Utc::now(),
+                last_health_check: time::now(),
                 total_requests_processed: 0,
                 average_response_time_ms: 0.0,
                 // Stage 4.1: Initialize enhanced metrics
@@ -192,7 +194,7 @@ impl Worker {
     }
 
     pub async fn health_check(&self) -> Result<bool, AppError> {
-        let start_time = chrono::Utc::now();
+        let start_time = time::now();
 
         // Simple health check
         let mut status = self.status.write().await;
