@@ -1,6 +1,6 @@
 //! Grid envelope v1 — JSON wire format.
 
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -32,7 +32,8 @@ pub struct GridEnvelope {
     /// Protocol version; must be [`GRID_ENVELOPE_VERSION`].
     pub v: u32,
     /// UTC timestamp when the envelope was created (producer clock).
-    pub sent_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub sent_at: UtcTimestamp,
     /// Optional originating peer id (routing / audit).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_peer_id: Option<String>,
@@ -63,8 +64,12 @@ pub struct GridJobBody {
     /// Shards required before execution (Galaxy §5.5 prefetch stub, PH-S276).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub required_shard_ids: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub deadline: Option<DateTime<Utc>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::core::time::serde_rfc3339_z::option"
+    )]
+    pub deadline: Option<UtcTimestamp>,
 }
 
 /// Job execution result.
@@ -109,7 +114,8 @@ pub struct GridPeerStatusBody {
     pub peer_id: String,
     pub address: String,
     pub port: u16,
-    pub last_seen: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub last_seen: UtcTimestamp,
     pub cpu_cores: usize,
     pub memory_mb: usize,
     #[serde(default)]
@@ -124,7 +130,7 @@ impl GridEnvelope {
     pub fn new(msg: GridMessage, source_peer_id: Option<String>) -> Self {
         Self {
             v: GRID_ENVELOPE_VERSION,
-            sent_at: Utc::now(),
+            sent_at: time::now(),
             source_peer_id,
             msg,
         }
@@ -161,7 +167,7 @@ mod tests {
                 peer_id: "node-1".into(),
                 address: "127.0.0.1".into(),
                 port: 8080,
-                last_seen: Utc::now(),
+                last_seen: time::now(),
                 cpu_cores: 8,
                 memory_mb: 16384,
                 gpu_devices: vec![0],
@@ -216,13 +222,13 @@ mod tests {
     fn rejects_unsupported_version() {
         let env = GridEnvelope {
             v: 99,
-            sent_at: Utc::now(),
+            sent_at: time::now(),
             source_peer_id: None,
             msg: GridMessage::PeerStatus(GridPeerStatusBody {
                 peer_id: "x".into(),
                 address: "h".into(),
                 port: 1,
-                last_seen: Utc::now(),
+                last_seen: time::now(),
                 cpu_cores: 1,
                 memory_mb: 1024,
                 gpu_devices: vec![],

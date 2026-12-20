@@ -2,10 +2,10 @@
 //!
 //! Tests application state management, worker tracking, and system state operations.
 
-use chrono::Utc;
 use poolai::core::state::{
     AppState, SystemMetrics, SystemStatus, Worker, WorkerMetrics, WorkerStatus,
 };
+use poolai::core::time;
 
 #[tokio::test]
 async fn test_app_state_creation() {
@@ -47,7 +47,7 @@ async fn test_add_worker() {
         address: "127.0.0.1:8080".to_string(),
         mining_power: 100.0,
         status: WorkerStatus::Active,
-        last_seen: Utc::now(),
+        last_seen: time::now(),
         metrics: WorkerMetrics::default(),
         active_models: vec![],
     };
@@ -71,7 +71,7 @@ async fn test_remove_worker() {
         address: "127.0.0.1:8080".to_string(),
         mining_power: 100.0,
         status: WorkerStatus::Active,
-        last_seen: Utc::now(),
+        last_seen: time::now(),
         metrics: WorkerMetrics::default(),
         active_models: vec![],
     };
@@ -96,7 +96,7 @@ async fn test_update_worker_status() {
         address: "127.0.0.1:8080".to_string(),
         mining_power: 100.0,
         status: WorkerStatus::Active,
-        last_seen: Utc::now(),
+        last_seen: time::now(),
         metrics: WorkerMetrics::default(),
         active_models: vec![],
     };
@@ -123,7 +123,7 @@ async fn test_update_worker_metrics() {
         address: "127.0.0.1:8080".to_string(),
         mining_power: 100.0,
         status: WorkerStatus::Active,
-        last_seen: Utc::now(),
+        last_seen: time::now(),
         metrics: WorkerMetrics::default(),
         active_models: vec![],
     };
@@ -163,7 +163,7 @@ async fn test_get_all_workers() {
             address: format!("127.0.0.1:{}", 8080 + i),
             mining_power: 100.0 * i as f64,
             status: WorkerStatus::Active,
-            last_seen: Utc::now(),
+            last_seen: time::now(),
             metrics: WorkerMetrics::default(),
             active_models: vec![],
         };

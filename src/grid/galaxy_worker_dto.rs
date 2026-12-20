@@ -165,7 +165,6 @@ pub fn galaxy_worker_from_peer(peer: &PeerInfo) -> GalaxyWorkerDto {
 mod tests {
     use super::*;
     use crate::core::discovery_types::PeerCapabilities;
-    use chrono::Utc;
     use std::collections::HashMap;
 
     #[test]
@@ -181,7 +180,7 @@ mod tests {
             peer_id: "peer-1".into(),
             address: "127.0.0.1".into(),
             port: 9000,
-            last_seen: Utc::now(),
+            last_seen: crate::core::time::now(),
             capabilities: PeerCapabilities {
                 memory_mb: 4096,
                 ..Default::default()
@@ -208,7 +207,7 @@ mod tests {
             peer_id: "peer-2".into(),
             address: "127.0.0.1".into(),
             port: 9000,
-            last_seen: Utc::now(),
+            last_seen: crate::core::time::now(),
             capabilities: PeerCapabilities::default(),
             metadata,
         };
@@ -230,7 +229,7 @@ mod tests {
             peer_id: "peer-cold".into(),
             address: "127.0.0.1".into(),
             port: 9000,
-            last_seen: Utc::now(),
+            last_seen: crate::core::time::now(),
             capabilities: PeerCapabilities::default(),
             metadata,
         };

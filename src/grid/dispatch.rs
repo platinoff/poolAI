@@ -2610,7 +2610,7 @@ mod tests {
         let memory = MemoryShardStore::open_for_test(None);
         let env = GridEnvelope {
             v: GRID_ENVELOPE_VERSION,
-            sent_at: Utc::now(),
+            sent_at: crate::core::time::now(),
             source_peer_id: None,
             msg: GridMessage::Job(GridJobBody {
                 job_id: "job-prefetch-1".into(),

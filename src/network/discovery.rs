@@ -8,9 +8,9 @@
 //! Inspired by exo's automatic device discovery feature.
 
 use crate::core::error::AppError;
+use crate::core::time;
 use crate::runtime::instance::InstanceManager;
 use async_trait::async_trait;
-use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket};
@@ -545,7 +545,7 @@ impl DiscoveryService {
                                         peer_id: peer_id.clone(),
                                         address,
                                         port,
-                                        last_seen: Utc::now(),
+                                        last_seen: time::now(),
                                         capabilities,
                                         metadata,
                                     };
@@ -565,7 +565,7 @@ impl DiscoveryService {
                                 }
                                 DiscoveryMessage::Heartbeat { peer_id } => {
                                     if let Some(peer_info) = peers.get_mut(&peer_id) {
-                                        peer_info.last_seen = Utc::now();
+                                        peer_info.last_seen = time::now();
                                         debug!("Received heartbeat from: {}", peer_id);
                                     }
                                 }
@@ -609,13 +609,13 @@ impl DiscoveryService {
         loop {
             interval.tick().await;
 
-            let now = Utc::now();
+            let now = time::now();
             let timeout_duration = Duration::from_secs(config.worker_timeout_secs);
 
             let mut peers_guard = peers.write().await;
             peers_guard.retain(|peer_id, peer_info| {
-                let elapsed = now.signed_duration_since(peer_info.last_seen);
-                let is_valid = elapsed.num_seconds() < timeout_duration.as_secs() as i64;
+                let elapsed = now.duration_since(peer_info.last_seen);
+                let is_valid = elapsed.as_secs() < timeout_duration.as_secs() as i64;
 
                 if !is_valid {
                     info!(
@@ -640,7 +640,7 @@ impl DiscoveryService {
         let peer = peers.get_mut(peer_id).ok_or_else(|| {
             AppError::ApiNotFound(format!("remote peer not registered: {peer_id}"))
         })?;
-        peer.last_seen = Utc::now();
+        peer.last_seen = time::now();
         if let Some(cap) = capabilities {
             peer.capabilities = cap;
         }
@@ -762,7 +762,7 @@ impl DiscoveryService {
                     peer_id: peer_id.clone(),
                     address,
                     port,
-                    last_seen: Utc::now(),
+                    last_seen: time::now(),
                     capabilities,
                     metadata,
                 };
@@ -784,7 +784,7 @@ impl DiscoveryService {
             DiscoveryMessage::Heartbeat { peer_id } => {
                 let mut peers = self.peers.write().await;
                 if let Some(peer_info) = peers.get_mut(&peer_id) {
-                    peer_info.last_seen = Utc::now();
+                    peer_info.last_seen = time::now();
                     debug!("Received heartbeat from: {}", peer_id);
                 }
             }
@@ -875,7 +875,7 @@ mod tests {
             peer_id: "tg-worker-hb".to_string(),
             address: "10.0.0.6".to_string(),
             port: 9091,
-            last_seen: Utc::now() - chrono::Duration::seconds(120),
+            last_seen: time::now() - crate::core::time::SignedDuration::from_secs(120),
             capabilities: PeerCapabilities::default(),
             metadata: HashMap::from([("role".to_string(), "virtual_node".to_string())]),
         };
@@ -886,7 +886,7 @@ mod tests {
             .await
             .unwrap();
         let updated = service.get_peer("tg-worker-hb").await.expect("peer");
-        assert!(updated.last_seen > Utc::now() - chrono::Duration::seconds(5));
+        assert!(updated.last_seen > time::now() - crate::core::time::SignedDuration::from_secs(5));
     }
 
     #[tokio::test]
@@ -910,7 +910,7 @@ mod tests {
             peer_id: "np-hb-s664".to_string(),
             address: "10.0.0.7".to_string(),
             port: 9092,
-            last_seen: Utc::now(),
+            last_seen: time::now(),
             capabilities: PeerCapabilities::default(),
             metadata: HashMap::from([("role".to_string(), "virtual_node".to_string())]),
         };
@@ -953,7 +953,7 @@ mod tests {
             peer_id: "tg-worker-1".to_string(),
             address: "10.0.0.5".to_string(),
             port: 9090,
-            last_seen: Utc::now(),
+            last_seen: time::now(),
             capabilities: PeerCapabilities::default(),
             metadata: HashMap::from([("channel".to_string(), "telegram".to_string())]),
         };

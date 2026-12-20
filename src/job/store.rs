@@ -345,7 +345,13 @@ impl JobStore {
             let mut bound_vms = 0usize;
             let mut expired = 0usize;
             for i in indices {
-                if job_past_deadline(&guard[i].spec, now) {
+                if job_past_deadline(
+                    &guard[i].spec,
+                    crate::core::time::from_unix_nanos(
+                        now.timestamp_nanos_opt().unwrap_or_default() as i128,
+                    )
+                    .unwrap_or_else(crate::core::time::now),
+                ) {
                     guard[i].status = JobStatus::Failed;
                     expired += 1;
                     continue;
@@ -404,7 +410,7 @@ impl JobStore {
     }
 }
 
-fn job_past_deadline(spec: &JobSpec, now: chrono::DateTime<Utc>) -> bool {
+fn job_past_deadline(spec: &JobSpec, now: crate::core::time::UtcTimestamp) -> bool {
     spec.deadline.is_some_and(|d| d < now)
 }
 

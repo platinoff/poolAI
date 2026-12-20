@@ -419,7 +419,8 @@ mod tests {
     fn expired_deadline_in_promote() {
         let store = JobStore::open_for_test(None);
         let mut record = sample_record("expired", 0);
-        record.spec.deadline = Some(Utc::now() - chrono::Duration::minutes(5));
+        record.spec.deadline =
+            Some(crate::core::time::now() - crate::core::time::SignedDuration::from_mins(5));
         store.push(record).expect("push");
 
         let outcome = schedule_with_workers(&store, &[], &[]).expect("schedule");

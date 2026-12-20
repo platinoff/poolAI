@@ -8,6 +8,7 @@ use crate::core::model_interface::{
     ModelConfig, ModelInfo, ModelInterface, ModelMetrics, ModelParameters, ModelRequest,
     ModelResponse, ModelState, ModelStatus, ResponseStatus,
 };
+use crate::core::time;
 use crate::libs::LibraryInfo;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
@@ -86,7 +87,7 @@ impl ModelInterface for LoadedLibraryModel {
             st.status = ModelStatus::Ready;
             st.active_requests = 0;
             st.total_requests = *total;
-            st.last_activity = chrono::Utc::now();
+            st.last_activity = time::now();
             st.metrics.processing_time_ms = elapsed;
             st.metrics.tokens_generated = tokens;
             st.metrics.throughput_tokens_per_sec = if elapsed > 0 {

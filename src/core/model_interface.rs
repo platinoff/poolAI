@@ -34,6 +34,7 @@
 
 use crate::core::config::ModelConfig as ConfigModelConfig;
 use crate::core::error::AppError;
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -195,7 +196,8 @@ pub struct ModelState {
     /// Total processed requests
     pub total_requests: u64,
     /// Last activity time
-    pub last_activity: chrono::DateTime<chrono::Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub last_activity: UtcTimestamp,
     /// Errors (if any)
     pub errors: Vec<String>,
     /// Performance metrics
@@ -219,7 +221,7 @@ impl Default for ModelState {
             status: ModelStatus::default(),
             active_requests: 0,
             total_requests: 0,
-            last_activity: chrono::Utc::now(),
+            last_activity: time::now(),
             errors: Vec::new(),
             metrics: ModelMetrics::default(),
         }

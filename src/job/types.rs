@@ -1,5 +1,6 @@
 //! Job layer wire types (P6 / Horizon S38).
 
+use crate::core::time::UtcTimestamp;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -86,8 +87,12 @@ pub struct JobSpec {
     pub input_artifact_ids: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub verification_policy: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub deadline: Option<DateTime<Utc>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::core::time::serde_rfc3339_z::option"
+    )]
+    pub deadline: Option<UtcTimestamp>,
 }
 
 /// Optional VM/worker target chosen by the scheduler (FM-034).

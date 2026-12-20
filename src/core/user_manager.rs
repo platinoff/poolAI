@@ -2,6 +2,7 @@
 //!
 //! Production deployments should replace this with a database-backed store.
 
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -164,8 +165,10 @@ pub struct User {
     pub password_hash: String,
     pub role: UserRole,
     pub active: bool,
-    pub created_at: chrono::DateTime<chrono::Utc>,
-    pub updated_at: chrono::DateTime<chrono::Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub updated_at: UtcTimestamp,
 }
 
 /// User information for API responses (without password hash)
@@ -175,8 +178,10 @@ pub struct UserInfo {
     pub username: String,
     pub role: UserRole,
     pub active: bool,
-    pub created_at: chrono::DateTime<chrono::Utc>,
-    pub updated_at: chrono::DateTime<chrono::Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub updated_at: UtcTimestamp,
 }
 
 impl From<User> for UserInfo {
@@ -272,7 +277,7 @@ impl UserManager {
 
         let mut users = self.users.write().await;
         let mut username_index = self.username_index.write().await;
-        let now = chrono::Utc::now();
+        let now = time::now();
 
         for (username, password, role) in default_users {
             let id = Uuid::new_v4();
@@ -314,7 +319,7 @@ impl UserManager {
             return Err(format!("Username '{}' already exists", username));
         }
 
-        let now = chrono::Utc::now();
+        let now = time::now();
         let id = Uuid::new_v4();
         let user = User {
             id,
@@ -391,7 +396,7 @@ impl UserManager {
             user.active = new_active;
         }
 
-        user.updated_at = chrono::Utc::now();
+        user.updated_at = time::now();
         let updated_user = user.clone();
 
         info!("Updated user: {} ({})", updated_user.username, id);

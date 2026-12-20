@@ -8,6 +8,7 @@ use poolai::core::model_interface::{
     ModelConfig, ModelInfo, ModelInterface, ModelManager, ModelMetrics, ModelParameters,
     ModelRequest, ModelResponse, ModelState, ModelStatus,
 };
+use poolai::core::time;
 use std::collections::HashMap;
 
 // Mock implementation of ModelInterface for testing
@@ -85,7 +86,7 @@ impl ModelInterface for MockModel {
             },
             active_requests: 0,
             total_requests: 0,
-            last_activity: chrono::Utc::now(),
+            last_activity: time::now(),
             errors: vec![],
             metrics: ModelMetrics {
                 processing_time_ms: 0,

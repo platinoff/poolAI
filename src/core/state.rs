@@ -15,7 +15,7 @@
 //! ```no_run
 //! use poolai::core::state::AppState;
 //! use poolai::core::state::{Worker, WorkerStatus, WorkerMetrics};
-//! use chrono::Utc;
+//! use poolai::core::time;
 //!
 //! # async fn example() -> Result<(), poolai::core::error::AppError> {
 //! let state = AppState::new();
@@ -27,7 +27,7 @@
 //!     address: "127.0.0.1:8080".to_string(),
 //!     mining_power: 100.0,
 //!     status: WorkerStatus::Active,
-//!     last_seen: Utc::now(),
+//!     last_seen: time::now(),
 //!     metrics: WorkerMetrics::default(),
 //!     active_models: vec![],
 //! };
@@ -55,6 +55,7 @@ use crate::core::error::AppError;
 use crate::core::model_interface::{ModelState, ModelStatus};
 #[cfg(feature = "enterprise")]
 use crate::core::oauth2_pending::OAuth2PendingEntry;
+use crate::core::time::{self, UtcTimestamp};
 use crate::core::user_manager::UserManager;
 use crate::core::ws_manager::WebSocketManager;
 #[cfg(feature = "enterprise")]
@@ -76,7 +77,6 @@ use crate::raid::RaidManager;
 use crate::rewards::RewardSystem;
 use crate::runtime::instance::InstanceManager;
 use crate::vm::VmManager;
-use chrono::{DateTime, Utc};
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -103,7 +103,8 @@ pub struct Worker {
     /// Worker status
     pub status: WorkerStatus,
     /// Last activity time
-    pub last_seen: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub last_seen: UtcTimestamp,
     /// Performance metrics
     pub metrics: WorkerMetrics,
     /// Active models being processed
@@ -168,9 +169,11 @@ pub struct SystemState {
     /// System status
     pub status: SystemStatus,
     /// Start time
-    pub start_time: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub start_time: UtcTimestamp,
     /// Last activity time
-    pub last_activity: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub last_activity: UtcTimestamp,
     /// Number of active workers
     pub active_workers: usize,
     /// Total number of workers
@@ -340,8 +343,8 @@ impl AppState {
             config: Arc::new(RwLock::new(PoolAIConfig::default())),
             system_state: Arc::new(RwLock::new(SystemState {
                 status: SystemStatus::Initializing,
-                start_time: Utc::now(),
-                last_activity: Utc::now(),
+                start_time: time::now(),
+                last_activity: time::now(),
                 active_workers: 0,
                 total_workers: 0,
                 active_models: 0,
@@ -397,7 +400,7 @@ impl AppState {
         // Update system state
         let mut system_state = self.system_state.write();
         system_state.status = SystemStatus::Running;
-        system_state.last_activity = Utc::now();
+        system_state.last_activity = time::now();
 
         *initialized = true;
         info!("Application state initialized successfully");
@@ -597,7 +600,7 @@ impl AppState {
             system_state.active_workers += 1;
         }
 
-        system_state.last_activity = Utc::now();
+        system_state.last_activity = time::now();
 
         info!("Added worker: {} (status: {:?})", worker.id, worker.status);
         Ok(())
@@ -616,7 +619,7 @@ impl AppState {
                 system_state.active_workers = system_state.active_workers.saturating_sub(1);
             }
 
-            system_state.last_activity = Utc::now();
+            system_state.last_activity = time::now();
 
             info!("Removed worker: {}", worker_id);
             Ok(())
@@ -653,7 +656,7 @@ impl AppState {
             let is_active = matches!(status, WorkerStatus::Active);
 
             worker.status = status.clone();
-            worker.last_seen = Utc::now();
+            worker.last_seen = time::now();
 
             // Update active worker counters
             if was_active && !is_active {
@@ -662,7 +665,7 @@ impl AppState {
                 system_state.active_workers += 1;
             }
 
-            system_state.last_activity = Utc::now();
+            system_state.last_activity = time::now();
 
             info!("Updated worker {} status to {:?}", worker_id, status);
             Ok(())
@@ -684,7 +687,7 @@ impl AppState {
 
         if let Some(worker) = workers.get_mut(worker_id) {
             worker.metrics = metrics;
-            worker.last_seen = Utc::now();
+            worker.last_seen = time::now();
             Ok(())
         } else {
             Err(AppError::ResourceError(format!(
@@ -706,7 +709,7 @@ impl AppState {
             system_state.active_models += 1;
         }
 
-        system_state.last_activity = Utc::now();
+        system_state.last_activity = time::now();
 
         info!(
             "Added model state: {} (status: {:?})",
@@ -734,7 +737,7 @@ impl AppState {
         }
 
         model_states.insert(model_name.to_string(), state.clone());
-        system_state.last_activity = Utc::now();
+        system_state.last_activity = time::now();
 
         info!(
             "Updated model state: {} (status: {:?})",
@@ -756,8 +759,10 @@ impl AppState {
     /// Get uptime
     pub fn get_uptime(&self) -> std::time::Duration {
         let system_state = self.system_state.read();
-        let now = Utc::now();
-        (now - system_state.start_time).to_std().unwrap_or_default()
+        let now = time::now();
+        now.duration_since(system_state.start_time)
+            .try_into()
+            .unwrap_or_default()
     }
 
     /// Check if system is ready
@@ -774,7 +779,7 @@ impl AppState {
     pub fn update_system_metrics(&self, metrics: SystemMetrics) -> Result<(), AppError> {
         let mut system_state = self.system_state.write();
         system_state.system_metrics = metrics;
-        system_state.last_activity = Utc::now();
+        system_state.last_activity = time::now();
         Ok(())
     }
 }
@@ -806,7 +811,7 @@ mod tests {
             address: "127.0.0.1:1234".to_string(),
             mining_power: 1.0,
             status: WorkerStatus::Active,
-            last_seen: Utc::now(),
+            last_seen: time::now(),
             metrics: WorkerMetrics::default(),
             active_models: vec!["m-1".to_string()],
         };

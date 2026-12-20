@@ -1,4 +1,4 @@
-use chrono;
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use serde_json;
 use std::io;
@@ -383,7 +383,8 @@ pub struct ErrorMetrics {
     /// Error counts by type
     pub error_counts: std::collections::HashMap<String, u64>,
     /// Last error time
-    pub last_error_time: Option<chrono::DateTime<chrono::Utc>>,
+    #[serde(default, with = "crate::core::time::serde_rfc3339_z::option")]
+    pub last_error_time: Option<UtcTimestamp>,
     /// Total error count
     pub total_errors: u64,
     /// Recovery count
@@ -397,7 +398,7 @@ impl ErrorMetrics {
     pub fn add_error(&mut self, error: &AppError) {
         let error_code = error.error_code();
         *self.error_counts.entry(error_code.to_string()).or_insert(0) += 1;
-        self.last_error_time = Some(chrono::Utc::now());
+        self.last_error_time = Some(time::now());
         self.total_errors += 1;
     }
 

@@ -23,6 +23,11 @@ use jiff::Timestamp;
 /// UTC timestamp type replacing chrono `DateTime<Utc>` during migration.
 pub type UtcTimestamp = Timestamp;
 
+/// Signed duration replacing chrono `Duration` (`from_secs`/`from_mins`/
+/// `from_hours`/`from_millis`; `UtcTimestamp ± SignedDuration` and
+/// `duration_since` mirror chrono arithmetic, panicking on overflow).
+pub use jiff::SignedDuration;
+
 /// Current UTC time (chrono `Utc::now()`).
 pub fn now() -> UtcTimestamp {
     Timestamp::now()
@@ -42,6 +47,20 @@ pub fn parse_rfc3339(raw: &str) -> Option<UtcTimestamp> {
 /// Timestamp from unix seconds (chrono `DateTime::from_timestamp(secs, 0)`).
 pub fn from_unix_secs(secs: i64) -> Option<UtcTimestamp> {
     Timestamp::from_second(secs).ok()
+}
+
+/// Timestamp from unix nanoseconds (exact bridge while chrono-typed call
+/// sites remain in later migration bands).
+pub fn from_unix_nanos(nanos: i128) -> Option<UtcTimestamp> {
+    Timestamp::from_nanosecond(nanos).ok()
+}
+
+/// Parse a naive civil datetime with `format`, interpreted as UTC (chrono
+/// `DateTime::parse_from_str(.., format).with_timezone(&Utc)` on a naive
+/// value, e.g. Azure `"%Y-%m-%d %H:%M:%S%.f"` expiry strings).
+pub fn parse_naive_utc(format: &str, raw: &str) -> Option<UtcTimestamp> {
+    let civil = jiff::civil::DateTime::strptime(format, raw.trim()).ok()?;
+    jiff::tz::Offset::UTC.to_timestamp(civil).ok()
 }
 
 /// Chrono `SecondsFormat::AutoSi` fraction: `.mmm`, `.mmmmmm` or
@@ -134,6 +153,48 @@ pub mod serde_rfc3339_z {
                 Some(raw) => parse_rfc3339(&raw).map(Some).ok_or_else(|| {
                     serde::de::Error::custom(format!("invalid RFC3339 timestamp: {raw}"))
                 }),
+            }
+        }
+    }
+
+    /// `Option<HashMap<String, UtcTimestamp>>` variant (raid
+    /// `remote_versions` wire map) for `#[serde(with = "...::option_map")]`.
+    pub mod option_map {
+        use super::super::{format_serde_rfc3339_z, parse_rfc3339, UtcTimestamp};
+        use serde::{Deserialize, Deserializer, Serializer};
+        use std::collections::HashMap;
+
+        pub fn serialize<S: Serializer>(
+            map: &Option<HashMap<String, UtcTimestamp>>,
+            ser: S,
+        ) -> Result<S::Ok, S::Error> {
+            match map {
+                Some(map) => {
+                    let raw: HashMap<&String, String> = map
+                        .iter()
+                        .map(|(k, v)| (k, format_serde_rfc3339_z(*v)))
+                        .collect();
+                    ser.serialize_some(&raw)
+                }
+                None => ser.serialize_none(),
+            }
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(
+            de: D,
+        ) -> Result<Option<HashMap<String, UtcTimestamp>>, D::Error> {
+            let raw = Option::<HashMap<String, String>>::deserialize(de)?;
+            match raw {
+                None => Ok(None),
+                Some(raw) => raw
+                    .into_iter()
+                    .map(|(k, v)| {
+                        parse_rfc3339(&v).map(|ts| (k, ts)).ok_or_else(|| {
+                            serde::de::Error::custom(format!("invalid RFC3339 timestamp: {v}"))
+                        })
+                    })
+                    .collect::<Result<HashMap<_, _>, _>>()
+                    .map(Some),
             }
         }
     }
@@ -233,5 +294,29 @@ mod tests {
             1_718_280_000
         );
         assert!(from_unix_secs(i64::MAX).is_none());
+    }
+
+    #[test]
+    fn parse_naive_utc_and_option_map_serde() {
+        // Azure-style naive expiry, interpreted as UTC like chrono did.
+        let parsed = parse_naive_utc("%Y-%m-%d %H:%M:%S%.f", "2024-06-13 12:00:00.100").unwrap();
+        assert_eq!(format_serde_rfc3339_z(parsed), "2024-06-13T12:00:00.100Z");
+        assert!(parse_naive_utc("%Y-%m-%d %H:%M:%S%.f", "nope").is_none());
+
+        #[derive(serde::Serialize, serde::Deserialize, PartialEq, Debug)]
+        struct Wire {
+            #[serde(with = "super::serde_rfc3339_z::option_map")]
+            versions: Option<std::collections::HashMap<String, UtcTimestamp>>,
+        }
+        let wire = Wire {
+            versions: Some(
+                [("a".to_string(), ts(1_718_280_000, 100_000_000))]
+                    .into_iter()
+                    .collect(),
+            ),
+        };
+        let json = serde_json::to_string(&wire).unwrap();
+        assert_eq!(json, r#"{"versions":{"a":"2024-06-13T12:00:00.100Z"}}"#);
+        assert_eq!(serde_json::from_str::<Wire>(&json).unwrap(), wire);
     }
 }
