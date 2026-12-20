@@ -100,7 +100,6 @@ fn write_all(conn: &mut Connection, jobs: &[JobRecord]) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::job::{JobId, JobKind, JobSpec, JobStatus};
-    use chrono::Utc;
     use tempfile::TempDir;
 
     fn sample_record(id: &str) -> JobRecord {
@@ -116,7 +115,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -148,7 +147,8 @@ mod tests {
         record.status = JobStatus::Leased;
         record.lease_owner = Some("worker-sqlite".into());
         record.lease_epoch = Some(2);
-        record.lease_expires_at = Some(Utc::now() + chrono::Duration::seconds(90));
+        record.lease_expires_at =
+            Some(crate::core::time::now() + crate::core::time::SignedDuration::from_secs(90));
 
         persist(dir, std::slice::from_ref(&record)).expect("persist");
         let jobs = load(dir).expect("load");

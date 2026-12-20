@@ -26,7 +26,7 @@ fn schedule_skips_unhealthy_worker_ph_s525() {
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: chrono::Utc::now(),
+            created_at: poolai::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,

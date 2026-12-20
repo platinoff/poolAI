@@ -6,7 +6,6 @@
 use axum::body::to_bytes;
 use axum::http::{Request, StatusCode};
 use axum::{body::Body, Router};
-use chrono::Utc;
 use poolai::core::state::ApiContext;
 use poolai::job::{JobId, JobKind, JobRecord, JobSpec, JobStatus, JobStore};
 use poolai::network::api::create_api_routes;
@@ -27,7 +26,7 @@ fn sample_record(id: &str) -> JobRecord {
             deadline: None,
         },
         status: JobStatus::Submitted,
-        created_at: Utc::now(),
+        created_at: poolai::core::time::now(),
         worker_id: None,
         vm_id: None,
         lease_owner: None,

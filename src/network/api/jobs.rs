@@ -1,5 +1,6 @@
 //! Jobs API (P6 / FM-020–021) — store + scheduler; `PATCH` lifecycle status updates.
 
+use crate::core::time::UtcTimestamp;
 use axum::{
     extract::{Path, State},
     handler::Handler,
@@ -8,7 +9,6 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::core::error::AppError;
@@ -39,8 +39,8 @@ struct CreateJobRequest {
     lease_owner: Option<String>,
     #[serde(default)]
     lease_epoch: Option<u64>,
-    #[serde(default)]
-    lease_expires_at: Option<DateTime<Utc>>,
+    #[serde(default, with = "crate::core::time::serde_rfc3339_z::option")]
+    lease_expires_at: Option<UtcTimestamp>,
 }
 
 #[derive(Serialize)]
@@ -57,8 +57,11 @@ struct JobSummary {
     lease_owner: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     lease_epoch: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    lease_expires_at: Option<DateTime<Utc>>,
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        with = "crate::core::time::serde_rfc3339_z::option"
+    )]
+    lease_expires_at: Option<UtcTimestamp>,
 }
 
 #[derive(Serialize)]
@@ -139,7 +142,7 @@ async fn list_jobs(State(_ctx): State<ApiContext>) -> Result<Json<JobsListRespon
             id: r.spec.id.0.clone(),
             kind: r.spec.kind,
             status: r.status,
-            created_at: r.created_at.to_rfc3339(),
+            created_at: crate::core::time::format_rfc3339(r.created_at),
             worker_id: r.worker_id,
             vm_id: r.vm_id,
             lease_owner: r.lease_owner,
@@ -198,7 +201,7 @@ async fn create_job_impl(
     let record = JobRecord {
         spec: spec.clone(),
         status: JobStatus::Submitted,
-        created_at: Utc::now(),
+        created_at: crate::core::time::now(),
         worker_id: None,
         vm_id: None,
         lease_owner: body.lease_owner,
@@ -217,7 +220,7 @@ async fn create_job_impl(
         id: id.0.clone(),
         kind: scheduled.spec.kind,
         status: scheduled.status,
-        created_at: scheduled.created_at.to_rfc3339(),
+        created_at: crate::core::time::format_rfc3339(scheduled.created_at),
         worker_id: scheduled.worker_id,
         vm_id: scheduled.vm_id,
         lease_owner: scheduled.lease_owner,
@@ -362,7 +365,7 @@ fn patch_job_impl(
     let existing = store()
         .get(id)?
         .ok_or_else(|| HttpAppError::new(AppError::ApiNotFound(format!("job '{id}' not found"))))?;
-    let now = Utc::now();
+    let now = crate::core::time::now();
     if let Err(err) = check_patch_lease_epoch(&existing, lease_epoch, now) {
         return Err(match err {
             PatchLeaseEpochError::NoLeaseOnJob => HttpAppError::new(AppError::ValidationError(

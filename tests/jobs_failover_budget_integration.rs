@@ -1,13 +1,13 @@
 //! PH-S518: lease failover retry budget integration.
 
-use chrono::{Duration, Utc};
+use poolai::core::time::{self, SignedDuration};
 use poolai::job::{
     acquire_lease_on_record, JobId, JobKind, JobRecord, JobSpec, JobStatus, JobStore,
     LeaseFailReason, ENV_JOB_MAX_MIGRATIONS_PER_JOB,
 };
 
 fn leased_record(id: &str) -> JobRecord {
-    let now = Utc::now();
+    let now = time::now();
     JobRecord {
         spec: JobSpec {
             id: JobId::new(id),
@@ -25,7 +25,7 @@ fn leased_record(id: &str) -> JobRecord {
         vm_id: None,
         lease_owner: Some("w1".into()),
         lease_epoch: Some(1),
-        lease_expires_at: Some(now - Duration::seconds(1)),
+        lease_expires_at: Some(now - SignedDuration::from_secs(1)),
         migration_count: None,
         fail_reason: None,
         leased_at: None,
@@ -66,7 +66,7 @@ fn acquire_lease_increments_epoch_after_failover_requeue_ph_s518() {
         &mut record,
         "w2",
         &poolai::job::JobLeaseConfig::from_env(),
-        Utc::now(),
+        time::now(),
         true,
     )
     .expect("acquire");

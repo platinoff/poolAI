@@ -2,7 +2,7 @@
 //!
 //! JSON shape matches `crates/poolai-solana-adapter/src/events.rs` — **no** `solana-sdk` in `poolai`.
 
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -31,7 +31,8 @@ impl std::error::Error for EventSerializeError {}
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct DomainEventEnvelope {
     pub schema_version: u32,
-    pub emitted_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub emitted_at: UtcTimestamp,
     /// Idempotency key (core-generated); sidecar deduplicates on this field.
     pub event_id: String,
     #[serde(flatten)]
@@ -76,7 +77,7 @@ impl DomainEventEnvelope {
     pub fn new(event_id: impl Into<String>, event: DomainEvent) -> Self {
         Self {
             schema_version: EVENT_SCHEMA_VERSION,
-            emitted_at: Utc::now(),
+            emitted_at: time::now(),
             event_id: event_id.into(),
             event,
         }

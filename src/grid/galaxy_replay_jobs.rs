@@ -2,7 +2,6 @@
 //!
 //! On mismatch / replay_pending, create a replay job record blocking settlement until verdict.
 
-use chrono::Utc;
 use serde_json::Value;
 
 use crate::core::error::AppError;
@@ -88,7 +87,7 @@ pub fn submit_replay_verification_job(
             deadline: None,
         },
         status: JobStatus::Verifying,
-        created_at: Utc::now(),
+        created_at: crate::core::time::now(),
         worker_id: None,
         vm_id: None,
         lease_owner: None,

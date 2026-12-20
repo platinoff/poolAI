@@ -15,8 +15,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 
 use crate::core::error::AppError;
+use crate::core::time;
 use crate::raid::{self, RaidManager};
-use chrono::Utc;
 
 use crate::job::lease_acquire::{
     acquire_lease_on_record, maybe_acquire_lease_on_schedule, renew_lease_on_record,
@@ -146,7 +146,7 @@ impl JobStore {
         id: &str,
         lease_owner: Option<String>,
     ) -> Result<JobRecord, AppError> {
-        let now = Utc::now();
+        let now = time::now();
         let updated = {
             let mut guard = self
                 .jobs
@@ -203,7 +203,7 @@ impl JobStore {
 
     /// PH-S99: lease renew / heartbeat (`POST /api/v1/jobs/{id}/lease/renew`).
     pub fn renew_lease(&self, id: &str, lease_epoch: u64) -> Result<JobRecord, AppError> {
-        let now = Utc::now();
+        let now = time::now();
         let updated = {
             let mut guard = self
                 .jobs
@@ -322,7 +322,7 @@ impl JobStore {
                 .map_err(|_| AppError::InternalError("job store lock poisoned".into()))?;
             // PH-S101 failover stub: lease expired in `Leased` state -> requeue for scheduler.
             // PH-S518/S524/S530: retry budget + fail_reason codes.
-            let now = Utc::now();
+            let now = time::now();
             let mut failover_changes = 0usize;
             for record in guard.iter_mut() {
                 if crate::job::apply_max_total_runtime_failover(record, now) {
@@ -345,13 +345,7 @@ impl JobStore {
             let mut bound_vms = 0usize;
             let mut expired = 0usize;
             for i in indices {
-                if job_past_deadline(
-                    &guard[i].spec,
-                    crate::core::time::from_unix_nanos(
-                        now.timestamp_nanos_opt().unwrap_or_default() as i128,
-                    )
-                    .unwrap_or_else(crate::core::time::now),
-                ) {
+                if job_past_deadline(&guard[i].spec, now) {
                     guard[i].status = JobStatus::Failed;
                     expired += 1;
                     continue;
@@ -410,7 +404,7 @@ impl JobStore {
     }
 }
 
-fn job_past_deadline(spec: &JobSpec, now: crate::core::time::UtcTimestamp) -> bool {
+fn job_past_deadline(spec: &JobSpec, now: time::UtcTimestamp) -> bool {
     spec.deadline.is_some_and(|d| d < now)
 }
 
@@ -578,7 +572,6 @@ fn write_json_atomic<T: serde::Serialize>(path: &Path, value: &T) -> Result<(), 
 mod tests {
     use super::*;
     use crate::job::{JobId, JobKind, JobSpec, JobStatus, ENV_JOB_MAX_MIGRATIONS_PER_JOB};
-    use chrono::Utc;
     use tempfile::TempDir;
 
     fn env_lock() -> std::sync::MutexGuard<'static, ()> {
@@ -603,7 +596,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: Utc::now(),
+            created_at: time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -643,7 +636,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -682,7 +675,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: Utc::now(),
+            created_at: time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -717,12 +710,12 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Leased,
-            created_at: Utc::now(),
+            created_at: time::now(),
             worker_id: Some("w1".into()),
             vm_id: None,
             lease_owner: Some("w1".into()),
             lease_epoch: Some(1),
-            lease_expires_at: Some(Utc::now() - chrono::Duration::seconds(5)),
+            lease_expires_at: Some(time::now() - time::SignedDuration::from_secs(5)),
             migration_count: None,
             fail_reason: None,
             leased_at: None,
@@ -758,7 +751,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: Utc::now(),
+            created_at: time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,

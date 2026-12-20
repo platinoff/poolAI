@@ -8,7 +8,6 @@
 //! Verification sampling stub on result path (PH-S164, Galaxy ?6.2).
 //! Seed inventory + task-driven prefetch policy stub (PH-S129, Galaxy ?5.5).
 
-use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 
@@ -1082,7 +1081,7 @@ fn ingest_job(
     let record = JobRecord {
         spec,
         status: JobStatus::Submitted,
-        created_at: Utc::now(),
+        created_at: crate::core::time::now(),
         worker_id: None,
         vm_id: None,
         lease_owner: None,
@@ -1133,7 +1132,7 @@ fn ingest_result(
     let existing = jobs
         .get(&job_id)?
         .ok_or_else(|| AppError::ApiNotFound(format!("job '{job_id}' not found")))?;
-    let now = Utc::now();
+    let now = crate::core::time::now();
     if let Err(PatchLeaseEpochError::Rejected) =
         check_grid_result_lease_epoch(&existing, body.lease_epoch, now)
     {
@@ -1239,7 +1238,7 @@ fn ingest_result(
     if settlement_status == SettlementStatus::Cleared {
         let entry = build_payout_batch_entry(
             &job_id,
-            now.to_rfc3339(),
+            crate::core::time::format_rfc3339(now),
             body.metrics.as_ref(),
             source_peer_id,
         );
@@ -1323,7 +1322,6 @@ mod tests {
     use crate::grid::galaxy_trust_score::SettlementGateVerdict;
     use crate::grid::{GridEnvelope, GridJobBody, GridMessage, GridResultStatus};
     use crate::job::{JobId, JobKind, JobSpec, JobStatus};
-    use chrono::Utc;
 
     #[test]
     fn ingest_job_with_peer_sets_leased_and_lease_fields() {
@@ -1460,7 +1458,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -1501,7 +1499,7 @@ mod tests {
         let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
-        let now = Utc::now();
+        let now = crate::core::time::now();
         jobs.push(JobRecord {
             spec: JobSpec {
                 id: JobId::new("grid-result-ok"),
@@ -1519,7 +1517,7 @@ mod tests {
             vm_id: None,
             lease_owner: Some("peer-r".into()),
             lease_epoch: Some(3),
-            lease_expires_at: Some(now + chrono::Duration::seconds(90)),
+            lease_expires_at: Some(now + crate::core::time::SignedDuration::from_secs(90)),
             migration_count: None,
             fail_reason: None,
             leased_at: None,
@@ -1555,7 +1553,7 @@ mod tests {
         let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
-        let now = Utc::now();
+        let now = crate::core::time::now();
         jobs.push(JobRecord {
             spec: JobSpec {
                 id: JobId::new("grid-result-bad"),
@@ -1573,7 +1571,7 @@ mod tests {
             vm_id: None,
             lease_owner: Some("peer-r".into()),
             lease_epoch: Some(5),
-            lease_expires_at: Some(now + chrono::Duration::seconds(90)),
+            lease_expires_at: Some(now + crate::core::time::SignedDuration::from_secs(90)),
             migration_count: None,
             fail_reason: None,
             leased_at: None,
@@ -1605,7 +1603,7 @@ mod tests {
         let _guard = crate::test_support::global_state_lock();
         let jobs = JobStore::open_for_test(None);
         let memory = MemoryShardStore::open_for_test(None);
-        let now = Utc::now();
+        let now = crate::core::time::now();
         jobs.push(JobRecord {
             spec: JobSpec {
                 id: JobId::new("grid-result-no-epoch"),
@@ -1623,7 +1621,7 @@ mod tests {
             vm_id: None,
             lease_owner: Some("peer-r".into()),
             lease_epoch: Some(1),
-            lease_expires_at: Some(now + chrono::Duration::seconds(90)),
+            lease_expires_at: Some(now + crate::core::time::SignedDuration::from_secs(90)),
             migration_count: None,
             fail_reason: None,
             leased_at: None,
@@ -1803,7 +1801,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -1868,7 +1866,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -1946,7 +1944,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2024,7 +2022,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2088,7 +2086,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2143,7 +2141,7 @@ mod tests {
                     deadline: None,
                 },
                 status: JobStatus::Scheduled,
-                created_at: Utc::now(),
+                created_at: crate::core::time::now(),
                 worker_id: None,
                 vm_id: None,
                 lease_owner: None,
@@ -2198,7 +2196,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2251,7 +2249,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2303,7 +2301,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2356,7 +2354,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2409,7 +2407,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,
@@ -2455,7 +2453,7 @@ mod tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,

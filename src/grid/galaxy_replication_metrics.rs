@@ -4,8 +4,6 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use chrono::Utc;
-
 use crate::core::error::AppError;
 use crate::grid::galaxy_replication::{ReplicationProfile, ReplicationTierConfig};
 use crate::job::{JobId, JobKind, JobRecord, JobSpec, JobStatus, JobStore};
@@ -157,7 +155,7 @@ pub fn enqueue_replication_executor_jobs(
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: Utc::now(),
+            created_at: crate::core::time::now(),
             worker_id: None,
             vm_id: None,
             lease_owner: None,

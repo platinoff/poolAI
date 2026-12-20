@@ -1,13 +1,13 @@
 //! PH-S524: worker-unhealthy lease failover integration.
 
-use chrono::{Duration, Utc};
+use poolai::core::time::{self, SignedDuration};
 use poolai::grid::galaxy_worker_health::{on_heartbeat_miss, reset_worker_health_for_test};
 use poolai::job::{
     JobId, JobKind, JobRecord, JobSpec, JobStatus, JobStore, ENV_JOB_MAX_MIGRATIONS_PER_JOB,
 };
 
 fn leased_record(id: &str, owner: &str) -> JobRecord {
-    let now = Utc::now();
+    let now = time::now();
     JobRecord {
         spec: JobSpec {
             id: JobId::new(id),
@@ -25,7 +25,7 @@ fn leased_record(id: &str, owner: &str) -> JobRecord {
         vm_id: None,
         lease_owner: Some(owner.into()),
         lease_epoch: Some(1),
-        lease_expires_at: Some(now + Duration::seconds(120)),
+        lease_expires_at: Some(now + SignedDuration::from_secs(120)),
         migration_count: None,
         fail_reason: None,
         leased_at: Some(now),

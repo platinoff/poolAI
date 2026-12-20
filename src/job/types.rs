@@ -1,7 +1,6 @@
 //! Job layer wire types (P6 / Horizon S38).
 
 use crate::core::time::UtcTimestamp;
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 /// Opaque job identifier (string for Grid / HTTP interop).
@@ -109,7 +108,8 @@ pub struct JobScheduleBinding {
 pub struct JobRecord {
     pub spec: JobSpec,
     pub status: JobStatus,
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub created_at: UtcTimestamp,
     /// Pool worker assigned at schedule time (FM-034).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worker_id: Option<String>,
@@ -123,8 +123,12 @@ pub struct JobRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lease_epoch: Option<u64>,
     /// Lease expiry (RFC3339); worker must renew before this instant (PH-S94 stub).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lease_expires_at: Option<DateTime<Utc>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::core::time::serde_rfc3339_z::option"
+    )]
+    pub lease_expires_at: Option<UtcTimestamp>,
     /// Lease-timeout re-migration count (PH-S518, Galaxy §4.3.3).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub migration_count: Option<u32>,
@@ -132,8 +136,12 @@ pub struct JobRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fail_reason: Option<String>,
     /// When job entered `Leased` (PH-S530 queue-starvation stub).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub leased_at: Option<DateTime<Utc>>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "crate::core::time::serde_rfc3339_z::option"
+    )]
+    pub leased_at: Option<UtcTimestamp>,
 }
 
 impl JobRecord {
@@ -143,7 +151,7 @@ impl JobRecord {
     }
 
     /// Active lease at `now`: owner + epoch set and not expired (Galaxy §4.3.1 stub).
-    pub fn lease_active_at(&self, now: DateTime<Utc>) -> bool {
+    pub fn lease_active_at(&self, now: UtcTimestamp) -> bool {
         let Some(expires) = self.lease_expires_at else {
             return false;
         };
@@ -153,7 +161,7 @@ impl JobRecord {
     }
 
     /// CAS helper stub: epoch matches and lease still active at `now`.
-    pub fn lease_epoch_matches(&self, epoch: u64, now: DateTime<Utc>) -> bool {
+    pub fn lease_epoch_matches(&self, epoch: u64, now: UtcTimestamp) -> bool {
         self.lease_epoch == Some(epoch) && self.lease_active_at(now)
     }
 }
@@ -171,7 +179,7 @@ pub enum PatchLeaseEpochError {
 pub fn check_grid_result_lease_epoch(
     record: &JobRecord,
     provided: Option<u64>,
-    now: DateTime<Utc>,
+    now: UtcTimestamp,
 ) -> Result<(), PatchLeaseEpochError> {
     if !record.has_lease_fields() {
         return Ok(());
@@ -190,7 +198,7 @@ pub fn check_grid_result_lease_epoch(
 pub fn check_patch_lease_epoch(
     record: &JobRecord,
     provided: Option<u64>,
-    now: DateTime<Utc>,
+    now: UtcTimestamp,
 ) -> Result<(), PatchLeaseEpochError> {
     let Some(epoch) = provided else {
         return Ok(());
@@ -208,7 +216,7 @@ pub fn check_patch_lease_epoch(
 #[cfg(test)]
 mod lease_tests {
     use super::*;
-    use chrono::TimeZone;
+    use crate::core::time::SignedDuration;
 
     #[test]
     fn job_status_deserializes_leased_from_json() {
@@ -245,12 +253,12 @@ mod lease_tests {
         }"#;
         let record: JobRecord = serde_json::from_str(json).expect("parse legacy job");
         assert!(!record.has_lease_fields());
-        assert!(!record.lease_active_at(Utc::now()));
+        assert!(!record.lease_active_at(crate::core::time::now()));
     }
 
     #[test]
     fn check_grid_result_lease_epoch_requires_epoch_when_job_leased() {
-        let before = Utc.with_ymd_and_hms(2026, 5, 28, 12, 0, 0).unwrap();
+        let before = crate::core::time::parse_rfc3339("2026-05-28T12:00:00Z").unwrap();
         let mut record = JobRecord {
             spec: JobSpec {
                 id: JobId::new("grid-cas"),
@@ -268,7 +276,7 @@ mod lease_tests {
             vm_id: None,
             lease_owner: Some("peer-1".into()),
             lease_epoch: Some(2),
-            lease_expires_at: Some(before + chrono::Duration::seconds(90)),
+            lease_expires_at: Some(before + SignedDuration::from_secs(90)),
             migration_count: None,
             fail_reason: None,
             leased_at: None,
@@ -276,14 +284,14 @@ mod lease_tests {
         assert!(check_grid_result_lease_epoch(&record, Some(2), before).is_ok());
         assert!(check_grid_result_lease_epoch(&record, None, before).is_err());
         assert!(check_grid_result_lease_epoch(&record, Some(1), before).is_err());
-        record.lease_expires_at = Some(before - chrono::Duration::seconds(1));
+        record.lease_expires_at = Some(before - SignedDuration::from_secs(1));
         assert!(check_grid_result_lease_epoch(&record, Some(2), before).is_err());
     }
 
     #[test]
     fn check_patch_lease_epoch_accepts_match_and_rejects_mismatch() {
-        let expires = Utc.with_ymd_and_hms(2026, 5, 27, 13, 0, 0).unwrap();
-        let before = expires - chrono::Duration::seconds(1);
+        let expires = crate::core::time::parse_rfc3339("2026-05-27T13:00:00Z").unwrap();
+        let before = expires - SignedDuration::from_secs(1);
         let record = JobRecord {
             spec: JobSpec {
                 id: JobId::new("lease-patch"),
@@ -296,7 +304,7 @@ mod lease_tests {
                 deadline: None,
             },
             status: JobStatus::Scheduled,
-            created_at: Utc.with_ymd_and_hms(2026, 5, 27, 12, 0, 0).unwrap(),
+            created_at: crate::core::time::parse_rfc3339("2026-05-27T12:00:00Z").unwrap(),
             worker_id: None,
             vm_id: None,
             lease_owner: Some("worker-a".into()),
@@ -326,7 +334,7 @@ mod lease_tests {
 
     #[test]
     fn job_record_lease_roundtrip_and_active_window() {
-        let expires = Utc.with_ymd_and_hms(2026, 5, 27, 13, 0, 0).unwrap();
+        let expires = crate::core::time::parse_rfc3339("2026-05-27T13:00:00Z").unwrap();
         let record = JobRecord {
             spec: JobSpec {
                 id: JobId::new("lease-1"),
@@ -339,7 +347,7 @@ mod lease_tests {
                 deadline: None,
             },
             status: JobStatus::Submitted,
-            created_at: Utc.with_ymd_and_hms(2026, 5, 27, 12, 0, 0).unwrap(),
+            created_at: crate::core::time::parse_rfc3339("2026-05-27T12:00:00Z").unwrap(),
             worker_id: None,
             vm_id: None,
             lease_owner: Some("worker-a".into()),
@@ -352,8 +360,8 @@ mod lease_tests {
         let json = serde_json::to_string(&record).expect("serialize");
         let back: JobRecord = serde_json::from_str(&json).expect("deserialize");
         assert!(back.has_lease_fields());
-        let before = expires - chrono::Duration::seconds(1);
-        let after = expires + chrono::Duration::seconds(1);
+        let before = expires - SignedDuration::from_secs(1);
+        let after = expires + SignedDuration::from_secs(1);
         assert!(back.lease_active_at(before));
         assert!(!back.lease_active_at(after));
         assert!(back.lease_epoch_matches(3, before));

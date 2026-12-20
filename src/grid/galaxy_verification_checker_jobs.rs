@@ -2,8 +2,6 @@
 //!
 //! On `SampleScheduled`, enqueue a trusted `local_srv` shadow job in [`JobStore`].
 
-use chrono::Utc;
-
 use crate::core::error::AppError;
 use crate::grid::galaxy_verification_metrics::{
     enqueue_verification_checker_task, record_verification_checker_enqueue,
@@ -58,7 +56,7 @@ pub fn submit_shadow_verification_checker_job(
             deadline: None,
         },
         status: JobStatus::Scheduled,
-        created_at: Utc::now(),
+        created_at: crate::core::time::now(),
         worker_id: Some(SHADOW_CHECKER_WORKER_ID.into()),
         vm_id: None,
         lease_owner: None,
