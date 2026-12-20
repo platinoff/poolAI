@@ -3380,6 +3380,12 @@
       "from": "handoff",
       "kind": "session-tracks",
       "to": "docs_development_RS27_RIG_SANDBOX_VERDICT_md"
+    },
+    {
+      "auto_synced": true,
+      "from": "crate_solana",
+      "kind": "implements",
+      "to": "crates_poolai_ui_core_src_time_rs"
     }
   ],
   "galaxy_background": "vision2.webp",
@@ -11912,9 +11918,37 @@
       "label": "RS27_RIG_SANDBOX_VERDICT.md",
       "layer": "L1",
       "path": "docs/development/RS27_RIG_SANDBOX_VERDICT.md"
+    },
+    {
+      "auto_synced": true,
+      "id": "crates_poolai_ui_core_src_time_rs",
+      "label": "time.rs",
+      "layer": "L4",
+      "path": "crates/poolai-ui-core/src/time.rs"
+    },
+    {
+      "auto_synced": true,
+      "id": "src_bin_poolai_gate_rs",
+      "label": "poolai_gate.rs",
+      "layer": "L3",
+      "path": "src/bin/poolai_gate.rs"
+    },
+    {
+      "auto_synced": true,
+      "id": "src_test_support_rs",
+      "label": "test_support.rs",
+      "layer": "L3",
+      "path": "src/test_support.rs"
+    },
+    {
+      "auto_synced": true,
+      "id": "tests_raft_auth_integration_rs",
+      "label": "raft_auth_integration.rs",
+      "layer": "L3",
+      "path": "tests/raft_auth_integration.rs"
     }
   ],
-  "revision": 514,
+  "revision": 515,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",
