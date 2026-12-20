@@ -77,7 +77,7 @@ Layers follow the code: `src/network/` (axum router, auth, discovery, enterprise
 
 **Версія в репозиторії:** `0.2.2` (див. `Cargo.toml`). **Робоча гілка:** `main`.
 
-Зрілий **MVP і модулі Stage 1–3** здані й покриті тестами; **Galaxy Grid wire:** PH-S65…S1918 ✅ (phase F Ratio96 stand smoke). **Rust ratio:** **95.78%** (`poolai-loc-audit`, 2026-12-18; hold **95%** advisory; docs/.md/.svg excluded from the denominator). **Vision:** manifest rev **516**. **§5.12:** **1** відкритих (band 114 ✅ · band 115 next) · tech **PH-SVC75…SVC84** Cursor **3.13.21** ✅ · наступна сесія **`абракадабра`** (band 115) — [`NEXT_SESSION_PROMPT.md`](docs/development/NEXT_SESSION_PROMPT.md).
+Зрілий **MVP і модулі Stage 1–3** здані й покриті тестами; **Galaxy Grid wire:** PH-S65…S1918 ✅ (phase F Ratio96 stand smoke). **Rust ratio:** **95.83%** (`poolai-loc-audit`, 2026-12-18; hold **95%** advisory; docs/.md/.svg excluded from the denominator). **Vision:** manifest rev **516**. **§5.12:** **1** відкритих (band 114 ✅ · band 115 next) · tech **PH-SVC75…SVC84** Cursor **3.13.21** ✅ · наступна сесія **`абракадабра`** (band 115) — [`NEXT_SESSION_PROMPT.md`](docs/development/NEXT_SESSION_PROMPT.md).
 
 **Репозиторій:** [github.com/platinoff/poolAI](https://github.com/platinoff/poolAI)
 
