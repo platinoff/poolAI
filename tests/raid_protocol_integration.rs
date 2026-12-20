@@ -1,6 +1,6 @@
 //! Integration tests for Distributed RAID Protocol
 
-use chrono::Utc;
+use poolai::core::time;
 use poolai::raid::protocol::*;
 
 #[test]
@@ -13,7 +13,7 @@ fn test_put_artifact_message_flow() {
         version: "1.0.0".to_string(),
         size_bytes: 1024,
         checksum: "sha256-hash-123".to_string(),
-        created_at: Utc::now(),
+        created_at: time::now(),
         content_type: Some("application/octet-stream".to_string()),
         tags: Some(vec!["test".to_string(), "library".to_string()]),
     };
@@ -82,7 +82,7 @@ fn test_delete_artifact_message_flow() {
 #[test]
 fn test_sync_artifacts_message_flow() {
     let node_id = "test-node-1".to_string();
-    let last_sync = Utc::now();
+    let last_sync = time::now();
 
     let payload = SyncArtifactsPayload {
         last_sync_timestamp: Some(last_sync),
@@ -154,7 +154,7 @@ fn test_message_serialization_roundtrip() {
         version: "1.0.0".to_string(),
         size_bytes: 1024,
         checksum: "sha256-hash".to_string(),
-        created_at: Utc::now(),
+        created_at: time::now(),
         content_type: None,
         tags: None,
     };
@@ -200,7 +200,7 @@ fn test_health_check_response() {
         artifact_count: 150,
         raft_role: RaftRole::Leader,
         raft_term: 5,
-        last_heartbeat: Utc::now(),
+        last_heartbeat: time::now(),
     };
 
     // Test serialization

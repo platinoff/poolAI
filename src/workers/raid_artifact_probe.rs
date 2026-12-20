@@ -1,8 +1,8 @@
 //! Build distributed RAID PutArtifact probe messages for virtual-node workers (FM-016+++).
 
+use crate::core::time;
 use crate::raid::protocol::{ArtifactMetadata, ProtocolMessage, PutArtifactPayload, SyncMode};
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
-use chrono::Utc;
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -39,7 +39,7 @@ pub fn build_probe_message(
         version: "probe-1".to_string(),
         size_bytes: bytes.len() as u64,
         checksum: format!("probe-{}", bytes.len()),
-        created_at: Utc::now(),
+        created_at: time::now(),
         content_type: Some("application/octet-stream".to_string()),
         tags: Some(vec!["virtual_node".to_string(), "probe".to_string()]),
     };

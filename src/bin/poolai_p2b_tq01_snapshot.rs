@@ -30,7 +30,7 @@ fn put_artifact_json(data_b64: Option<String>, logical_name: &str, data_len: u64
         version: "1.0.0".to_string(),
         size_bytes: data_len,
         checksum: "fm028-snapshot".to_string(),
-        created_at: chrono::Utc::now(),
+        created_at: poolai::core::time::now(),
         content_type: Some("application/octet-stream".to_string()),
         tags: None,
     };

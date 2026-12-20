@@ -7,7 +7,7 @@
 //! - Snapshot creation and loading
 //! - Event queries (by artifact, time range)
 
-use chrono::Utc;
+use poolai::core::time;
 use poolai::raid::{
     events::{EventStore, RaidEvent},
     RaidConfig, RaidManager, RaidMode,
@@ -47,7 +47,7 @@ async fn test_event_append_and_load() {
     let event = RaidEvent::ArtifactCreated {
         artifact_id: "test-artifact-1".to_string(),
         node_id: 1,
-        timestamp: Utc::now(),
+        timestamp: time::now(),
         metadata: serde_json::json!({
             "name": "test",
             "size": 1024
@@ -77,7 +77,7 @@ async fn test_event_replay() {
         let event = RaidEvent::ArtifactCreated {
             artifact_id: format!("test-artifact-{}", i),
             node_id: 1,
-            timestamp: Utc::now(),
+            timestamp: time::now(),
             metadata: serde_json::json!({
                 "index": i
             }),
@@ -112,7 +112,7 @@ async fn test_event_queries() {
         let event = RaidEvent::ArtifactCreated {
             artifact_id: format!("artifact-{}", i),
             node_id: 1,
-            timestamp: Utc::now(),
+            timestamp: time::now(),
             metadata: serde_json::json!({}),
         };
         event_store.append_event(event).await.unwrap();
@@ -193,7 +193,7 @@ async fn test_snapshot_replay() {
         let event = RaidEvent::ArtifactCreated {
             artifact_id: format!("artifact-{}", i),
             node_id: 1,
-            timestamp: Utc::now(),
+            timestamp: time::now(),
             metadata: serde_json::json!({}),
         };
         event_store.append_event(event).await.unwrap();
@@ -237,7 +237,7 @@ async fn test_event_time_range() {
     let event_store = EventStore::new(storage_path.join("events"));
     event_store.initialize().await.unwrap();
 
-    let start_time = Utc::now();
+    let start_time = time::now();
 
     // Append events with delays
     for i in 0..3 {
@@ -245,13 +245,13 @@ async fn test_event_time_range() {
         let event = RaidEvent::ArtifactCreated {
             artifact_id: format!("artifact-{}", i),
             node_id: 1,
-            timestamp: Utc::now(),
+            timestamp: time::now(),
             metadata: serde_json::json!({}),
         };
         event_store.append_event(event).await.unwrap();
     }
 
-    let end_time = Utc::now();
+    let end_time = time::now();
 
     // Query events in time range
     let events = event_store

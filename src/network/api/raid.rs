@@ -16,7 +16,6 @@ use axum::{
     Json as AxumJson, Router,
 };
 use base64::{engine::general_purpose::STANDARD as base64_engine, Engine};
-use chrono::DateTime;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -24,6 +23,7 @@ use uuid::Uuid;
 use crate::core::error::AppError;
 use crate::core::error::ErrorContext;
 use crate::core::state::ApiContext;
+use crate::core::time::{self, SignedDuration};
 use crate::network::api::common::check_permission;
 use crate::network::api::raid_http::{
     raid_api_err, raid_events_load_failed, raid_gc_failed, raid_invalid_worker_uuid,
@@ -231,7 +231,7 @@ async fn raid_artifact_create_handler(
             let response = CreateArtifactResponse {
                 artifact_id: artifact.id.to_string(),
                 name: artifact.name,
-                stored_at: artifact.stored_at.to_rfc3339(),
+                stored_at: time::format_rfc3339(artifact.stored_at),
                 message: "Artifact created successfully".to_string(),
             };
             (StatusCode::CREATED, AxumJson(response)).into_response()
@@ -408,20 +408,18 @@ async fn raid_events_range_handler(
 ) -> impl IntoResponse {
     let start = params
         .start
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&chrono::Utc))
-        .unwrap_or_else(|| chrono::Utc::now() - chrono::Duration::days(7));
+        .and_then(|s| time::parse_rfc3339(&s))
+        .unwrap_or_else(|| time::now() - SignedDuration::from_hours(7 * 24));
 
     let end = params
         .end
-        .and_then(|s| DateTime::parse_from_rfc3339(&s).ok())
-        .map(|dt| dt.with_timezone(&chrono::Utc))
-        .unwrap_or_else(chrono::Utc::now);
+        .and_then(|s| time::parse_rfc3339(&s))
+        .unwrap_or_else(time::now);
 
     match RaidService::load_events_in_range(&ctx, start, end).await {
         Ok(events) => AxumJson(serde_json::json!({
-            "start": start.to_rfc3339(),
-            "end": end.to_rfc3339(),
+            "start": time::format_rfc3339(start),
+            "end": time::format_rfc3339(end),
             "events": events,
             "count": events.len()
         }))
@@ -535,7 +533,7 @@ async fn raid_workers_handler(State(ctx): State<ApiContext>) -> impl IntoRespons
                 .map(|node| RaidWorkerResponse {
                     id: node.id.to_string(),
                     address: node.address,
-                    last_seen: node.last_seen.to_rfc3339(),
+                    last_seen: time::format_rfc3339(node.last_seen),
                 })
                 .collect();
             AxumJson(workers).into_response()
@@ -558,7 +556,7 @@ async fn raid_worker_get_handler(
             let response = RaidWorkerResponse {
                 id: node.id.to_string(),
                 address: node.address,
-                last_seen: node.last_seen.to_rfc3339(),
+                last_seen: time::format_rfc3339(node.last_seen),
             };
             AxumJson(response).into_response()
         }
@@ -592,7 +590,7 @@ async fn raid_worker_create_handler(
             let response = RaidWorkerResponse {
                 id: node.id.to_string(),
                 address: node.address,
-                last_seen: node.last_seen.to_rfc3339(),
+                last_seen: time::format_rfc3339(node.last_seen),
             };
             (StatusCode::CREATED, AxumJson(response)).into_response()
         }
@@ -622,7 +620,7 @@ async fn raid_worker_update_handler(
             let response = RaidWorkerResponse {
                 id: node.id.to_string(),
                 address: node.address,
-                last_seen: node.last_seen.to_rfc3339(),
+                last_seen: time::format_rfc3339(node.last_seen),
             };
             AxumJson(response).into_response()
         }

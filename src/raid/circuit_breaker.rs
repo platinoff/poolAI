@@ -9,7 +9,7 @@
 //! - **Half-Open**: Testing if node has recovered, limited requests allowed
 
 use crate::core::error::AppError;
-use chrono::{DateTime, Utc};
+use crate::core::time::{self, UtcTimestamp};
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use tracing::{debug, info, warn};
@@ -85,7 +85,7 @@ pub struct CircuitBreaker {
     /// Success count (for half-open state)
     success_count: Arc<RwLock<u32>>,
     /// Time when circuit was opened
-    opened_at: Arc<RwLock<Option<DateTime<Utc>>>>,
+    opened_at: Arc<RwLock<Option<UtcTimestamp>>>,
 }
 
 impl CircuitBreaker {
@@ -124,8 +124,8 @@ impl CircuitBreaker {
                 // Check if timeout has passed
                 let opened_at = *self.opened_at.read().await;
                 if let Some(opened_time) = opened_at {
-                    let elapsed = Utc::now().signed_duration_since(opened_time);
-                    if elapsed.num_seconds() >= self.config.timeout_seconds as i64 {
+                    let elapsed = time::now().duration_since(opened_time);
+                    if elapsed.as_secs() >= self.config.timeout_seconds as i64 {
                         // Transition to half-open
                         *self.state.write().await = CircuitState::HalfOpen;
                         *self.success_count.write().await = 0;
@@ -251,7 +251,7 @@ impl CircuitBreaker {
                     drop(state);
 
                     let mut opened_at = self.opened_at.write().await;
-                    *opened_at = Some(Utc::now());
+                    *opened_at = Some(time::now());
                     drop(opened_at);
 
                     info!(
@@ -263,7 +263,7 @@ impl CircuitBreaker {
             CircuitState::Open => {
                 // Already open, just update timestamp (optimized: single write lock)
                 let mut opened_at = self.opened_at.write().await;
-                *opened_at = Some(Utc::now());
+                *opened_at = Some(time::now());
                 drop(opened_at);
 
                 debug!(
@@ -286,7 +286,7 @@ impl CircuitBreaker {
                 drop(success_count);
 
                 let mut opened_at = self.opened_at.write().await;
-                *opened_at = Some(Utc::now());
+                *opened_at = Some(time::now());
                 drop(opened_at);
 
                 warn!(
@@ -308,7 +308,7 @@ impl CircuitBreaker {
     }
 
     /// Get time when circuit was opened
-    pub async fn opened_at(&self) -> Option<DateTime<Utc>> {
+    pub async fn opened_at(&self) -> Option<UtcTimestamp> {
         *self.opened_at.read().await
     }
 

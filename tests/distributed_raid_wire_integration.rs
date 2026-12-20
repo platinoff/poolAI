@@ -9,8 +9,8 @@ use axum::body::{to_bytes, Body};
 use axum::http::{Request, StatusCode};
 use axum::Router;
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
-use chrono::Utc;
 use poolai::core::state::{ApiContext, AppState};
+use poolai::core::time::{self, SignedDuration};
 use poolai::network::api::raid::create_raid_routes;
 use poolai::raid::protocol::{
     ArtifactMetadata, LeaveClusterPayload, LeaveClusterResponse, LeaveReason, ProtocolMessage,
@@ -55,7 +55,7 @@ fn put_artifact_message(data_b64: Option<String>, logical_name: &str) -> Protoco
         version: "1.0.0".to_string(),
         size_bytes: data_len,
         checksum: "test-checksum".to_string(),
-        created_at: Utc::now(),
+        created_at: time::now(),
         content_type: Some("application/octet-stream".to_string()),
         tags: None,
     };
@@ -283,7 +283,7 @@ async fn wire_sync_artifacts_reports_conflict_when_remote_version_differs() {
     let mut remote_versions = HashMap::new();
     remote_versions.insert(
         local_id.clone(),
-        art.stored_at - chrono::Duration::seconds(5),
+        art.stored_at - SignedDuration::from_secs(5),
     );
     let payload = SyncArtifactsPayload {
         last_sync_timestamp: None,
@@ -328,7 +328,7 @@ async fn wire_sync_artifacts_reports_remote_newer_conflict() {
     let mut remote_versions = HashMap::new();
     remote_versions.insert(
         local_id.clone(),
-        art.stored_at + chrono::Duration::seconds(5),
+        art.stored_at + SignedDuration::from_secs(5),
     );
     let payload = SyncArtifactsPayload {
         last_sync_timestamp: None,
@@ -373,7 +373,7 @@ async fn wire_sync_artifacts_ignores_remote_versions_outside_remote_catalog() {
     let mut remote_versions = HashMap::new();
     remote_versions.insert(
         local_id.clone(),
-        art.stored_at + chrono::Duration::seconds(5),
+        art.stored_at + SignedDuration::from_secs(5),
     );
     let payload = SyncArtifactsPayload {
         last_sync_timestamp: None,

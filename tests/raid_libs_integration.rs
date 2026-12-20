@@ -48,7 +48,7 @@ async fn test_library_install_stores_artifact_in_raid() {
 #[tokio::test]
 async fn test_library_info_has_artifact_ref() {
     // Test that LibraryInfo can have artifact_ref field
-    use chrono::Utc;
+    use poolai::core::time;
     use poolai::libs::{LibraryInfo, LibraryMetadata};
     use poolai::raid::ArtifactRef;
     use uuid::Uuid;
@@ -56,7 +56,7 @@ async fn test_library_info_has_artifact_ref() {
     let artifact_ref = ArtifactRef {
         id: Uuid::new_v4(),
         name: "test-lib-1.0.0.tar.gz".to_string(),
-        stored_at: Utc::now(),
+        stored_at: time::now(),
         path: PathBuf::from("/test/path"),
     };
 
@@ -116,7 +116,7 @@ async fn test_get_library_path_or_load_from_raid() {
 
 #[tokio::test]
 async fn test_multiple_libraries_with_artifacts() {
-    use chrono::Utc;
+    use poolai::core::time;
     use poolai::libs::{LibraryInfo, LibraryMetadata};
     use poolai::raid::ArtifactRef;
     use uuid::Uuid;
@@ -131,7 +131,7 @@ async fn test_multiple_libraries_with_artifacts() {
         artifact_ref: Some(ArtifactRef {
             id: Uuid::new_v4(),
             name: "lib1-1.0.0.tar.gz".to_string(),
-            stored_at: Utc::now(),
+            stored_at: time::now(),
             path: PathBuf::from("/raid/artifacts/lib1-1.0.0.tar.gz"),
         }),
     };
@@ -145,7 +145,7 @@ async fn test_multiple_libraries_with_artifacts() {
         artifact_ref: Some(ArtifactRef {
             id: Uuid::new_v4(),
             name: "lib2-2.0.0.tar.gz".to_string(),
-            stored_at: Utc::now(),
+            stored_at: time::now(),
             path: PathBuf::from("/raid/artifacts/lib2-2.0.0.tar.gz"),
         }),
     };

@@ -3,8 +3,8 @@
 //! Goal: keep a durable list of stored artifacts for UI/API, GC and quota management.
 
 use crate::core::error::AppError;
+use crate::core::time::{self, UtcTimestamp};
 use crate::raid::ArtifactRef;
-use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -14,7 +14,8 @@ use uuid::Uuid;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ArtifactManifest {
     pub schema_version: u32,
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "crate::core::time::serde_rfc3339_z")]
+    pub updated_at: UtcTimestamp,
     pub artifacts: HashMap<Uuid, ArtifactRef>,
 }
 
@@ -28,7 +29,7 @@ impl ArtifactManifest {
     pub fn new() -> Self {
         Self {
             schema_version: 1,
-            updated_at: Utc::now(),
+            updated_at: time::now(),
             artifacts: HashMap::new(),
         }
     }
