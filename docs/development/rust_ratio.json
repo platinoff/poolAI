@@ -1,23 +1,23 @@
 {
-  "generated_at": "2026-12-18",
+  "generated_at": "2026-12-20",
   "sprint": "PH-S1010",
   "formal_band_min": 0.9,
   "formal_band_max": 0.95,
   "warn_below": 0.93,
   "target_ratio": 0.95,
   "stretch_spirit": 0.96,
-  "advisory_mode": true,
-  "min_ratio": 0.95,
-  "rust_loc": 198568,
+  "advisory_mode": false,
+  "min_ratio": null,
+  "rust_loc": 200907,
   "non_rust_product_loc": 8738,
-  "product_loc_total": 207306,
-  "rust_ratio": 0.9578497486806943,
-  "rust_ratio_pct": 95.78497486806943,
+  "product_loc_total": 209645,
+  "rust_ratio": 0.9583200171718858,
+  "rust_ratio_pct": 95.83200171718858,
   "in_formal_band": false,
   "below_warn_threshold": false,
   "below_target": false,
   "below_stretch_spirit": true,
-  "meets_min_ratio": true,
+  "meets_min_ratio": null,
   "ui_js_loc": 1923,
   "ui_js_band28_baseline_loc": 2141,
   "ui_js_loc_reduction": 218,
@@ -27,7 +27,7 @@
   "e2e_ts_band29_baseline_loc": 1155,
   "e2e_ts_loc_reduction": -5,
   "ops_shell_canon_met": true,
-  "migration_advisory_mode": false,
+  "migration_advisory_mode": true,
   "migration_candidate_total": 14,
   "migration_ui_js_candidate_count": 6,
   "migration_e2e_archived_count": 8,
@@ -228,19 +228,19 @@
     },
     "rust_benches": {
       "files": 7,
-      "loc": 606
+      "loc": 605
     },
     "rust_crates": {
-      "files": 143,
-      "loc": 30457
+      "files": 144,
+      "loc": 30756
     },
     "rust_src": {
-      "files": 306,
-      "loc": 121042
+      "files": 308,
+      "loc": 123009
     },
     "rust_tests": {
-      "files": 276,
-      "loc": 46463
+      "files": 277,
+      "loc": 46537
     },
     "ui_css": {
       "files": 2,
@@ -268,6 +268,8 @@
     "PH-S998: integration gap band 34 hold advisory — in_formal_band true; target 95% hold until band 35+",
     "PH-S1008: multi-module band 35 hold advisory — in_formal_band true; target 95% hold until PH-S1010",
     "PH-S1010: product-complete band 36 — ratio_95_formal_gate_met; stretch 96% advisory if below_stretch_spirit",
-    "PH-S1018: owner ops band 37 — run-poolai quick/light + ops power; formal gate held from PH-S1010 zriz"
+    "PH-S1018: owner ops band 37 — run-poolai quick/light + ops power; formal gate held from PH-S1010 zriz",
+    "PH-S1100: migration_advisory_mode — ui_js + archived e2e registry for stretch 96%",
+    "PH-S1108: band 46 ratio/rust migration advisory — formal gate held; stretch pending"
   ]
 }

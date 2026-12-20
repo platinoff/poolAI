@@ -1015,6 +1015,9 @@ mod tests {
 
     #[test]
     fn oracle_cache_hit_without_refresh() {
+        // Serving from L1 bumps process-global metrics; serialize with the
+        // metric tests that reset/assert those counters.
+        let _guard = crate::test_support::global_state_lock();
         let mut oracle = GalaxyPricingOracle::new(GalaxyPricingConfig {
             cache_ttl_secs: 300,
             max_stale_secs: 3600,
@@ -1043,6 +1046,9 @@ mod tests {
 
     #[test]
     fn oracle_stale_swr_then_refresh_after_expiry() {
+        // quote() bumps fresh/stale served counters; keep parallel metric
+        // snapshot tests from observing our increments.
+        let _guard = crate::test_support::global_state_lock();
         let mut oracle = GalaxyPricingOracle::new(GalaxyPricingConfig {
             cache_ttl_secs: 300,
             max_stale_secs: 3600,
@@ -1135,6 +1141,8 @@ mod tests {
 
     #[test]
     fn try_quote_l1_stale_before_l3() {
+        // Stale L1 serve bumps STALE_SERVED_TOTAL; serialize with the metric tests.
+        let _guard = crate::test_support::global_state_lock();
         let mut oracle = GalaxyPricingOracle::new(GalaxyPricingConfig {
             cache_ttl_secs: 300,
             max_stale_secs: 3600,
