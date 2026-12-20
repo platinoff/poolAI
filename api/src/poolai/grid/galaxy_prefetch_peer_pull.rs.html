@@ -114,17 +114,18 @@
 <a href=#114 id=114 data-nosnippet>114</a>
 <a href=#115 id=115 data-nosnippet>115</a>    <span class="attr">#[test]
 <a href=#116 id=116 data-nosnippet>116</a>    </span><span class="kw">fn </span>fetch_peer_http_miss_without_env_ph_s537() {
-<a href=#117 id=117 data-nosnippet>117</a>        std::env::remove_var(ENV_PREFETCH_PEER_HTTP_URL);
-<a href=#118 id=118 data-nosnippet>118</a>        <span class="kw">let </span>plan = PrefetchPlan {
-<a href=#119 id=119 data-nosnippet>119</a>            items: <span class="macro">vec!</span>[PrefetchPlanItem {
-<a href=#120 id=120 data-nosnippet>120</a>                shard_id: <span class="string">"w:emb-1"</span>.into(),
-<a href=#121 id=121 data-nosnippet>121</a>                target_tier: PrefetchTargetTier::Ram,
-<a href=#122 id=122 data-nosnippet>122</a>            }],
-<a href=#123 id=123 data-nosnippet>123</a>            trigger: PrefetchTrigger::JobAdmitted,
-<a href=#124 id=124 data-nosnippet>124</a>            deadline_ms: <span class="number">1000</span>,
-<a href=#125 id=125 data-nosnippet>125</a>            mode: PrefetchPolicyMode::BestEffort,
-<a href=#126 id=126 data-nosnippet>126</a>        };
-<a href=#127 id=127 data-nosnippet>127</a>        <span class="macro">assert_eq!</span>(fetch_seed_shards_from_peer_http(<span class="kw-2">&amp;</span>plan), <span class="number">0</span>);
-<a href=#128 id=128 data-nosnippet>128</a>    }
-<a href=#129 id=129 data-nosnippet>129</a>}
+<a href=#117 id=117 data-nosnippet>117</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::env_lock();
+<a href=#118 id=118 data-nosnippet>118</a>        std::env::remove_var(ENV_PREFETCH_PEER_HTTP_URL);
+<a href=#119 id=119 data-nosnippet>119</a>        <span class="kw">let </span>plan = PrefetchPlan {
+<a href=#120 id=120 data-nosnippet>120</a>            items: <span class="macro">vec!</span>[PrefetchPlanItem {
+<a href=#121 id=121 data-nosnippet>121</a>                shard_id: <span class="string">"w:emb-1"</span>.into(),
+<a href=#122 id=122 data-nosnippet>122</a>                target_tier: PrefetchTargetTier::Ram,
+<a href=#123 id=123 data-nosnippet>123</a>            }],
+<a href=#124 id=124 data-nosnippet>124</a>            trigger: PrefetchTrigger::JobAdmitted,
+<a href=#125 id=125 data-nosnippet>125</a>            deadline_ms: <span class="number">1000</span>,
+<a href=#126 id=126 data-nosnippet>126</a>            mode: PrefetchPolicyMode::BestEffort,
+<a href=#127 id=127 data-nosnippet>127</a>        };
+<a href=#128 id=128 data-nosnippet>128</a>        <span class="macro">assert_eq!</span>(fetch_seed_shards_from_peer_http(<span class="kw-2">&amp;</span>plan), <span class="number">0</span>);
+<a href=#129 id=129 data-nosnippet>129</a>    }
+<a href=#130 id=130 data-nosnippet>130</a>}
 </code></pre></div></section></main></body></html>

@@ -141,28 +141,27 @@
 <a href=#141 id=141 data-nosnippet>141</a>
 <a href=#142 id=142 data-nosnippet>142</a>    <span class="attr">#[test]
 <a href=#143 id=143 data-nosnippet>143</a>    </span><span class="kw">fn </span>network_profile_persist_roundtrip_ph_s489() {
-<a href=#144 id=144 data-nosnippet>144</a>        <span class="kw">static </span>ENV_LOCK: std::sync::Mutex&lt;()&gt; = std::sync::Mutex::new(());
-<a href=#145 id=145 data-nosnippet>145</a>        <span class="kw">let </span>_guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-<a href=#146 id=146 data-nosnippet>146</a>        <span class="kw">let </span>stamp = SystemTime::now()
-<a href=#147 id=147 data-nosnippet>147</a>            .duration_since(UNIX_EPOCH)
-<a href=#148 id=148 data-nosnippet>148</a>            .unwrap()
-<a href=#149 id=149 data-nosnippet>149</a>            .as_nanos();
-<a href=#150 id=150 data-nosnippet>150</a>        <span class="kw">let </span>dir = std::env::temp_dir().join(<span class="macro">format!</span>(<span class="string">"poolai-np-{stamp}"</span>));
-<a href=#151 id=151 data-nosnippet>151</a>        std::env::set_var(ENV_NETWORK_PROFILE_DATA_DIR, dir.to_string_lossy().as_ref());
-<a href=#152 id=152 data-nosnippet>152</a>        reset_network_profile_store_for_test();
-<a href=#153 id=153 data-nosnippet>153</a>        <span class="kw">let </span>inner = NetworkProfileStoreInner::open(data_dir_from_env());
-<a href=#154 id=154 data-nosnippet>154</a>        {
-<a href=#155 id=155 data-nosnippet>155</a>            <span class="kw">let </span><span class="kw-2">mut </span>guard = STORE.lock().unwrap();
-<a href=#156 id=156 data-nosnippet>156</a>            <span class="kw-2">*</span>guard = inner;
-<a href=#157 id=157 data-nosnippet>157</a>        }
-<a href=#158 id=158 data-nosnippet>158</a>        <span class="kw">let </span>json = <span class="string">r#"{"region":"eu-west","latency_ms_p50":12}"#</span>;
-<a href=#159 id=159 data-nosnippet>159</a>        persist_peer_network_profile(<span class="string">"peer-a"</span>, json).expect(<span class="string">"persist"</span>);
-<a href=#160 id=160 data-nosnippet>160</a>        <span class="macro">assert_eq!</span>(load_peer_network_profile(<span class="string">"peer-a"</span>).as_deref(), <span class="prelude-val">Some</span>(json));
-<a href=#161 id=161 data-nosnippet>161</a>        <span class="kw">let </span>inner2 = NetworkProfileStoreInner::open(data_dir_from_env());
-<a href=#162 id=162 data-nosnippet>162</a>        <span class="macro">assert_eq!</span>(inner2.get(<span class="string">"peer-a"</span>).as_deref(), <span class="prelude-val">Some</span>(json));
-<a href=#163 id=163 data-nosnippet>163</a>        <span class="kw">let _ </span>= fs::remove_dir_all(<span class="kw-2">&amp;</span>dir);
-<a href=#164 id=164 data-nosnippet>164</a>        std::env::remove_var(ENV_NETWORK_PROFILE_DATA_DIR);
-<a href=#165 id=165 data-nosnippet>165</a>        reset_network_profile_store_for_test();
-<a href=#166 id=166 data-nosnippet>166</a>    }
-<a href=#167 id=167 data-nosnippet>167</a>}
+<a href=#144 id=144 data-nosnippet>144</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::env_lock();
+<a href=#145 id=145 data-nosnippet>145</a>        <span class="kw">let </span>stamp = SystemTime::now()
+<a href=#146 id=146 data-nosnippet>146</a>            .duration_since(UNIX_EPOCH)
+<a href=#147 id=147 data-nosnippet>147</a>            .unwrap()
+<a href=#148 id=148 data-nosnippet>148</a>            .as_nanos();
+<a href=#149 id=149 data-nosnippet>149</a>        <span class="kw">let </span>dir = std::env::temp_dir().join(<span class="macro">format!</span>(<span class="string">"poolai-np-{stamp}"</span>));
+<a href=#150 id=150 data-nosnippet>150</a>        std::env::set_var(ENV_NETWORK_PROFILE_DATA_DIR, dir.to_string_lossy().as_ref());
+<a href=#151 id=151 data-nosnippet>151</a>        reset_network_profile_store_for_test();
+<a href=#152 id=152 data-nosnippet>152</a>        <span class="kw">let </span>inner = NetworkProfileStoreInner::open(data_dir_from_env());
+<a href=#153 id=153 data-nosnippet>153</a>        {
+<a href=#154 id=154 data-nosnippet>154</a>            <span class="kw">let </span><span class="kw-2">mut </span>guard = STORE.lock().unwrap();
+<a href=#155 id=155 data-nosnippet>155</a>            <span class="kw-2">*</span>guard = inner;
+<a href=#156 id=156 data-nosnippet>156</a>        }
+<a href=#157 id=157 data-nosnippet>157</a>        <span class="kw">let </span>json = <span class="string">r#"{"region":"eu-west","latency_ms_p50":12}"#</span>;
+<a href=#158 id=158 data-nosnippet>158</a>        persist_peer_network_profile(<span class="string">"peer-a"</span>, json).expect(<span class="string">"persist"</span>);
+<a href=#159 id=159 data-nosnippet>159</a>        <span class="macro">assert_eq!</span>(load_peer_network_profile(<span class="string">"peer-a"</span>).as_deref(), <span class="prelude-val">Some</span>(json));
+<a href=#160 id=160 data-nosnippet>160</a>        <span class="kw">let </span>inner2 = NetworkProfileStoreInner::open(data_dir_from_env());
+<a href=#161 id=161 data-nosnippet>161</a>        <span class="macro">assert_eq!</span>(inner2.get(<span class="string">"peer-a"</span>).as_deref(), <span class="prelude-val">Some</span>(json));
+<a href=#162 id=162 data-nosnippet>162</a>        <span class="kw">let _ </span>= fs::remove_dir_all(<span class="kw-2">&amp;</span>dir);
+<a href=#163 id=163 data-nosnippet>163</a>        std::env::remove_var(ENV_NETWORK_PROFILE_DATA_DIR);
+<a href=#164 id=164 data-nosnippet>164</a>        reset_network_profile_store_for_test();
+<a href=#165 id=165 data-nosnippet>165</a>    }
+<a href=#166 id=166 data-nosnippet>166</a>}
 </code></pre></div></section></main></body></html>

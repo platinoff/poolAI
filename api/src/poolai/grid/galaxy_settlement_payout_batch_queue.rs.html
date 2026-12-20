@@ -56,14 +56,15 @@
 <a href=#56 id=56 data-nosnippet>56</a>
 <a href=#57 id=57 data-nosnippet>57</a>    <span class="attr">#[test]
 <a href=#58 id=58 data-nosnippet>58</a>    </span><span class="kw">fn </span>enqueue_offline_payout_batch_on_cleared_ph_s770() {
-<a href=#59 id=59 data-nosnippet>59</a>        reset_payout_batch_queue_for_test();
-<a href=#60 id=60 data-nosnippet>60</a>        <span class="macro">assert_eq!</span>(payout_batch_queue_depth(), <span class="number">0</span>);
-<a href=#61 id=61 data-nosnippet>61</a>        enqueue_offline_payout_batch_on_cleared(<span class="string">"job-a"</span>);
-<a href=#62 id=62 data-nosnippet>62</a>        enqueue_offline_payout_batch_on_cleared(<span class="string">"job-b"</span>);
-<a href=#63 id=63 data-nosnippet>63</a>        <span class="macro">assert_eq!</span>(payout_batch_queue_depth(), <span class="number">2</span>);
-<a href=#64 id=64 data-nosnippet>64</a>        <span class="kw">let </span>snap = payout_batch_queue_snapshot(<span class="number">10</span>);
-<a href=#65 id=65 data-nosnippet>65</a>        <span class="macro">assert_eq!</span>(snap, <span class="macro">vec!</span>[<span class="string">"job-a"</span>.to_string(), <span class="string">"job-b"</span>.to_string()]);
-<a href=#66 id=66 data-nosnippet>66</a>        reset_payout_batch_queue_for_test();
-<a href=#67 id=67 data-nosnippet>67</a>    }
-<a href=#68 id=68 data-nosnippet>68</a>}
+<a href=#59 id=59 data-nosnippet>59</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::global_state_lock();
+<a href=#60 id=60 data-nosnippet>60</a>        reset_payout_batch_queue_for_test();
+<a href=#61 id=61 data-nosnippet>61</a>        <span class="macro">assert_eq!</span>(payout_batch_queue_depth(), <span class="number">0</span>);
+<a href=#62 id=62 data-nosnippet>62</a>        enqueue_offline_payout_batch_on_cleared(<span class="string">"job-a"</span>);
+<a href=#63 id=63 data-nosnippet>63</a>        enqueue_offline_payout_batch_on_cleared(<span class="string">"job-b"</span>);
+<a href=#64 id=64 data-nosnippet>64</a>        <span class="macro">assert_eq!</span>(payout_batch_queue_depth(), <span class="number">2</span>);
+<a href=#65 id=65 data-nosnippet>65</a>        <span class="kw">let </span>snap = payout_batch_queue_snapshot(<span class="number">10</span>);
+<a href=#66 id=66 data-nosnippet>66</a>        <span class="macro">assert_eq!</span>(snap, <span class="macro">vec!</span>[<span class="string">"job-a"</span>.to_string(), <span class="string">"job-b"</span>.to_string()]);
+<a href=#67 id=67 data-nosnippet>67</a>        reset_payout_batch_queue_for_test();
+<a href=#68 id=68 data-nosnippet>68</a>    }
+<a href=#69 id=69 data-nosnippet>69</a>}
 </code></pre></div></section></main></body></html>

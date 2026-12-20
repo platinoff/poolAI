@@ -159,7 +159,7 @@
 <a href=#159 id=159 data-nosnippet>159</a>        <span class="prelude-val">Ok</span>(ChatCompletionResponse {
 <a href=#160 id=160 data-nosnippet>160</a>            id: <span class="macro">format!</span>(<span class="string">"chatcmpl-{}"</span>, uuid::Uuid::new_v4()),
 <a href=#161 id=161 data-nosnippet>161</a>            object: <span class="string">"chat.completion"</span>.to_string(),
-<a href=#162 id=162 data-nosnippet>162</a>            created: chrono::Utc::now().timestamp(),
+<a href=#162 id=162 data-nosnippet>162</a>            created: <span class="kw">crate</span>::core::time::now_unix_secs(),
 <a href=#163 id=163 data-nosnippet>163</a>            model: model.to_string(),
 <a href=#164 id=164 data-nosnippet>164</a>            choices: <span class="macro">vec!</span>[ChatCompletionChoice {
 <a href=#165 id=165 data-nosnippet>165</a>                index: <span class="number">0</span>,
@@ -187,7 +187,7 @@
 <a href=#187 id=187 data-nosnippet>187</a>        <span class="prelude-val">Ok</span>(ChatCompletionResponse {
 <a href=#188 id=188 data-nosnippet>188</a>            id: <span class="macro">format!</span>(<span class="string">"chatcmpl-{}"</span>, uuid::Uuid::new_v4()),
 <a href=#189 id=189 data-nosnippet>189</a>            object: <span class="string">"chat.completion"</span>.to_string(),
-<a href=#190 id=190 data-nosnippet>190</a>            created: chrono::Utc::now().timestamp(),
+<a href=#190 id=190 data-nosnippet>190</a>            created: <span class="kw">crate</span>::core::time::now_unix_secs(),
 <a href=#191 id=191 data-nosnippet>191</a>            model: model.to_string(),
 <a href=#192 id=192 data-nosnippet>192</a>            choices: <span class="macro">vec!</span>[ChatCompletionChoice {
 <a href=#193 id=193 data-nosnippet>193</a>                index: <span class="number">0</span>,
@@ -216,7 +216,7 @@
 <a href=#216 id=216 data-nosnippet>216</a>        <span class="kw">let </span>instance_id = instance_id.to_string();
 <a href=#217 id=217 data-nosnippet>217</a>        <span class="kw">let </span>model = model.to_string();
 <a href=#218 id=218 data-nosnippet>218</a>        <span class="kw">let </span>response_id = <span class="macro">format!</span>(<span class="string">"chatcmpl-{}"</span>, uuid::Uuid::new_v4());
-<a href=#219 id=219 data-nosnippet>219</a>        <span class="kw">let </span>created = chrono::Utc::now().timestamp();
+<a href=#219 id=219 data-nosnippet>219</a>        <span class="kw">let </span>created = <span class="kw">crate</span>::core::time::now_unix_secs();
 <a href=#220 id=220 data-nosnippet>220</a>
 <a href=#221 id=221 data-nosnippet>221</a>        <span class="kw">if let </span><span class="prelude-val">Some</span>(manager_arc) = manager_opt {
 <a href=#222 id=222 data-nosnippet>222</a>            <span class="kw">let </span>(tx, rx) = mpsc::unbounded_channel();
@@ -284,7 +284,7 @@
 <a href=#284 id=284 data-nosnippet>284</a>    ) -&gt; <span class="kw">impl </span>Stream&lt;Item = <span class="prelude-ty">Result</span>&lt;Event, Infallible&gt;&gt; {
 <a href=#285 id=285 data-nosnippet>285</a>        <span class="kw">let </span>model = model.to_string();
 <a href=#286 id=286 data-nosnippet>286</a>        <span class="kw">let </span>response_id = <span class="macro">format!</span>(<span class="string">"chatcmpl-{}"</span>, uuid::Uuid::new_v4());
-<a href=#287 id=287 data-nosnippet>287</a>        <span class="kw">let </span>created = chrono::Utc::now().timestamp();
+<a href=#287 id=287 data-nosnippet>287</a>        <span class="kw">let </span>created = <span class="kw">crate</span>::core::time::now_unix_secs();
 <a href=#288 id=288 data-nosnippet>288</a>        <span class="kw">let </span>response_text = <span class="macro">format!</span>(<span class="string">"Processed: {}"</span>, request.input);
 <a href=#289 id=289 data-nosnippet>289</a>        <span class="kw">let </span>chunks: Vec&lt;String&gt; = response_text
 <a href=#290 id=290 data-nosnippet>290</a>            .chars()

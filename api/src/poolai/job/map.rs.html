@@ -84,30 +84,29 @@
 <a href=#84 id=84 data-nosnippet>84</a></span><span class="kw">mod </span>tests {
 <a href=#85 id=85 data-nosnippet>85</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
 <a href=#86 id=86 data-nosnippet>86</a>    <span class="kw">use </span><span class="kw">crate</span>::job::types::JobResources;
-<a href=#87 id=87 data-nosnippet>87</a>    <span class="kw">use </span>chrono::Utc;
-<a href=#88 id=88 data-nosnippet>88</a>
-<a href=#89 id=89 data-nosnippet>89</a>    <span class="attr">#[test]
-<a href=#90 id=90 data-nosnippet>90</a>    </span><span class="kw">fn </span>job_spec_grid_round_trip() {
-<a href=#91 id=91 data-nosnippet>91</a>        <span class="kw">let </span>spec = JobSpec {
-<a href=#92 id=92 data-nosnippet>92</a>            id: JobId::new(<span class="string">"job-1"</span>),
-<a href=#93 id=93 data-nosnippet>93</a>            kind: JobKind::Inference,
-<a href=#94 id=94 data-nosnippet>94</a>            resources: JobResources {
-<a href=#95 id=95 data-nosnippet>95</a>                cpu_threads: <span class="prelude-val">Some</span>(<span class="number">4</span>),
-<a href=#96 id=96 data-nosnippet>96</a>                ..Default::default()
-<a href=#97 id=97 data-nosnippet>97</a>            },
-<a href=#98 id=98 data-nosnippet>98</a>            priority: <span class="number">1</span>,
-<a href=#99 id=99 data-nosnippet>99</a>            max_duration_secs: <span class="prelude-val">Some</span>(<span class="number">3600</span>),
-<a href=#100 id=100 data-nosnippet>100</a>            input_artifact_ids: <span class="macro">vec!</span>[<span class="string">"art-1"</span>.into()],
-<a href=#101 id=101 data-nosnippet>101</a>            verification_policy: <span class="prelude-val">Some</span>(<span class="string">"quorum"</span>.into()),
-<a href=#102 id=102 data-nosnippet>102</a>            deadline: <span class="prelude-val">Some</span>(Utc::now()),
-<a href=#103 id=103 data-nosnippet>103</a>        };
-<a href=#104 id=104 data-nosnippet>104</a>        <span class="kw">let </span>env = envelope_from_job_spec(<span class="kw-2">&amp;</span>spec);
-<a href=#105 id=105 data-nosnippet>105</a>        <span class="kw">let </span>json = env.to_json().expect(<span class="string">"serialize"</span>);
-<a href=#106 id=106 data-nosnippet>106</a>        <span class="kw">let </span>parsed = GridEnvelope::from_json(<span class="kw-2">&amp;</span>json).expect(<span class="string">"parse"</span>);
-<a href=#107 id=107 data-nosnippet>107</a>        <span class="kw">let </span>back = job_spec_from_envelope(<span class="kw-2">&amp;</span>parsed).expect(<span class="string">"job message"</span>);
-<a href=#108 id=108 data-nosnippet>108</a>        <span class="macro">assert_eq!</span>(back.id, spec.id);
-<a href=#109 id=109 data-nosnippet>109</a>        <span class="macro">assert_eq!</span>(back.kind, spec.kind);
-<a href=#110 id=110 data-nosnippet>110</a>        <span class="macro">assert_eq!</span>(back.input_artifact_ids, spec.input_artifact_ids);
-<a href=#111 id=111 data-nosnippet>111</a>    }
-<a href=#112 id=112 data-nosnippet>112</a>}
+<a href=#87 id=87 data-nosnippet>87</a>
+<a href=#88 id=88 data-nosnippet>88</a>    <span class="attr">#[test]
+<a href=#89 id=89 data-nosnippet>89</a>    </span><span class="kw">fn </span>job_spec_grid_round_trip() {
+<a href=#90 id=90 data-nosnippet>90</a>        <span class="kw">let </span>spec = JobSpec {
+<a href=#91 id=91 data-nosnippet>91</a>            id: JobId::new(<span class="string">"job-1"</span>),
+<a href=#92 id=92 data-nosnippet>92</a>            kind: JobKind::Inference,
+<a href=#93 id=93 data-nosnippet>93</a>            resources: JobResources {
+<a href=#94 id=94 data-nosnippet>94</a>                cpu_threads: <span class="prelude-val">Some</span>(<span class="number">4</span>),
+<a href=#95 id=95 data-nosnippet>95</a>                ..Default::default()
+<a href=#96 id=96 data-nosnippet>96</a>            },
+<a href=#97 id=97 data-nosnippet>97</a>            priority: <span class="number">1</span>,
+<a href=#98 id=98 data-nosnippet>98</a>            max_duration_secs: <span class="prelude-val">Some</span>(<span class="number">3600</span>),
+<a href=#99 id=99 data-nosnippet>99</a>            input_artifact_ids: <span class="macro">vec!</span>[<span class="string">"art-1"</span>.into()],
+<a href=#100 id=100 data-nosnippet>100</a>            verification_policy: <span class="prelude-val">Some</span>(<span class="string">"quorum"</span>.into()),
+<a href=#101 id=101 data-nosnippet>101</a>            deadline: <span class="prelude-val">Some</span>(<span class="kw">crate</span>::core::time::now()),
+<a href=#102 id=102 data-nosnippet>102</a>        };
+<a href=#103 id=103 data-nosnippet>103</a>        <span class="kw">let </span>env = envelope_from_job_spec(<span class="kw-2">&amp;</span>spec);
+<a href=#104 id=104 data-nosnippet>104</a>        <span class="kw">let </span>json = env.to_json().expect(<span class="string">"serialize"</span>);
+<a href=#105 id=105 data-nosnippet>105</a>        <span class="kw">let </span>parsed = GridEnvelope::from_json(<span class="kw-2">&amp;</span>json).expect(<span class="string">"parse"</span>);
+<a href=#106 id=106 data-nosnippet>106</a>        <span class="kw">let </span>back = job_spec_from_envelope(<span class="kw-2">&amp;</span>parsed).expect(<span class="string">"job message"</span>);
+<a href=#107 id=107 data-nosnippet>107</a>        <span class="macro">assert_eq!</span>(back.id, spec.id);
+<a href=#108 id=108 data-nosnippet>108</a>        <span class="macro">assert_eq!</span>(back.kind, spec.kind);
+<a href=#109 id=109 data-nosnippet>109</a>        <span class="macro">assert_eq!</span>(back.input_artifact_ids, spec.input_artifact_ids);
+<a href=#110 id=110 data-nosnippet>110</a>    }
+<a href=#111 id=111 data-nosnippet>111</a>}
 </code></pre></div></section></main></body></html>

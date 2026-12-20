@@ -369,103 +369,111 @@
 <a href=#369 id=369 data-nosnippet>369</a>
 <a href=#370 id=370 data-nosnippet>370</a>    <span class="attr">#[test]
 <a href=#371 id=371 data-nosnippet>371</a>    </span><span class="kw">fn </span>evaluate_result_settlement_gate_uses_default_score() {
-<a href=#372 id=372 data-nosnippet>372</a>        reset_settlement_gate_metrics_for_test();
-<a href=#373 id=373 data-nosnippet>373</a>        <span class="kw">let </span>cfg = TrustScoreGateConfig::default_stub();
-<a href=#374 id=374 data-nosnippet>374</a>        <span class="macro">assert_eq!</span>(
-<a href=#375 id=375 data-nosnippet>375</a>            evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-low"</span>), <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>cfg),
-<a href=#376 id=376 data-nosnippet>376</a>            SettlementGateVerdict::PayoutEligible
-<a href=#377 id=377 data-nosnippet>377</a>        );
-<a href=#378 id=378 data-nosnippet>378</a>        <span class="macro">assert_eq!</span>(payout_eligible_total(), <span class="number">1</span>);
-<a href=#379 id=379 data-nosnippet>379</a>        <span class="macro">assert_eq!</span>(payout_held_total(), <span class="number">0</span>);
-<a href=#380 id=380 data-nosnippet>380</a>
-<a href=#381 id=381 data-nosnippet>381</a>        <span class="macro">assert_eq!</span>(
-<a href=#382 id=382 data-nosnippet>382</a>            evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-low"</span>), <span class="prelude-val">Some</span>(<span class="number">10</span>), <span class="kw-2">&amp;</span>cfg),
-<a href=#383 id=383 data-nosnippet>383</a>            SettlementGateVerdict::PayoutHeld
-<a href=#384 id=384 data-nosnippet>384</a>        );
-<a href=#385 id=385 data-nosnippet>385</a>        <span class="macro">assert_eq!</span>(payout_eligible_total(), <span class="number">1</span>);
-<a href=#386 id=386 data-nosnippet>386</a>        <span class="macro">assert_eq!</span>(payout_held_total(), <span class="number">1</span>);
-<a href=#387 id=387 data-nosnippet>387</a>        reset_settlement_gate_metrics_for_test();
-<a href=#388 id=388 data-nosnippet>388</a>    }
-<a href=#389 id=389 data-nosnippet>389</a>
-<a href=#390 id=390 data-nosnippet>390</a>    <span class="attr">#[test]
-<a href=#391 id=391 data-nosnippet>391</a>    </span><span class="kw">fn </span>record_settlement_gate_verdict_increments_counters() {
-<a href=#392 id=392 data-nosnippet>392</a>        reset_settlement_gate_metrics_for_test();
-<a href=#393 id=393 data-nosnippet>393</a>        record_settlement_gate_verdict(SettlementGateVerdict::PayoutEligible);
-<a href=#394 id=394 data-nosnippet>394</a>        record_settlement_gate_verdict(SettlementGateVerdict::PayoutEligible);
-<a href=#395 id=395 data-nosnippet>395</a>        record_settlement_gate_verdict(SettlementGateVerdict::PayoutHeld);
-<a href=#396 id=396 data-nosnippet>396</a>        record_settlement_gate_verdict(SettlementGateVerdict::NotApplicable);
-<a href=#397 id=397 data-nosnippet>397</a>        <span class="macro">assert_eq!</span>(payout_eligible_total(), <span class="number">2</span>);
-<a href=#398 id=398 data-nosnippet>398</a>        <span class="macro">assert_eq!</span>(payout_held_total(), <span class="number">1</span>);
-<a href=#399 id=399 data-nosnippet>399</a>        <span class="macro">assert_eq!</span>(payout_not_applicable_total(), <span class="number">1</span>);
-<a href=#400 id=400 data-nosnippet>400</a>        reset_settlement_gate_metrics_for_test();
-<a href=#401 id=401 data-nosnippet>401</a>    }
-<a href=#402 id=402 data-nosnippet>402</a>
-<a href=#403 id=403 data-nosnippet>403</a>    <span class="attr">#[test]
-<a href=#404 id=404 data-nosnippet>404</a>    </span><span class="kw">fn </span>record_settlement_gate_verdict_not_applicable_ph_s364() {
-<a href=#405 id=405 data-nosnippet>405</a>        reset_settlement_gate_metrics_for_test();
-<a href=#406 id=406 data-nosnippet>406</a>        record_settlement_gate_verdict(SettlementGateVerdict::NotApplicable);
-<a href=#407 id=407 data-nosnippet>407</a>        record_settlement_gate_verdict(SettlementGateVerdict::NotApplicable);
-<a href=#408 id=408 data-nosnippet>408</a>        <span class="macro">assert_eq!</span>(payout_not_applicable_total(), <span class="number">2</span>);
-<a href=#409 id=409 data-nosnippet>409</a>        <span class="macro">assert_eq!</span>(payout_eligible_total(), <span class="number">0</span>);
-<a href=#410 id=410 data-nosnippet>410</a>        reset_settlement_gate_metrics_for_test();
-<a href=#411 id=411 data-nosnippet>411</a>    }
-<a href=#412 id=412 data-nosnippet>412</a>
-<a href=#413 id=413 data-nosnippet>413</a>    <span class="attr">#[test]
-<a href=#414 id=414 data-nosnippet>414</a>    </span><span class="kw">fn </span>observe_last_trust_score_stores_effective_score() {
-<a href=#415 id=415 data-nosnippet>415</a>        reset_last_trust_score_for_test();
-<a href=#416 id=416 data-nosnippet>416</a>        observe_last_trust_score(<span class="number">72</span>);
-<a href=#417 id=417 data-nosnippet>417</a>        <span class="macro">assert_eq!</span>(last_trust_score(), <span class="number">72</span>);
-<a href=#418 id=418 data-nosnippet>418</a>        reset_last_trust_score_for_test();
-<a href=#419 id=419 data-nosnippet>419</a>    }
-<a href=#420 id=420 data-nosnippet>420</a>
-<a href=#421 id=421 data-nosnippet>421</a>    <span class="attr">#[test]
-<a href=#422 id=422 data-nosnippet>422</a>    </span><span class="kw">fn </span>configured_default_trust_score_is_constant_ph_s384() {
-<a href=#423 id=423 data-nosnippet>423</a>        <span class="macro">assert_eq!</span>(configured_default_trust_score(), <span class="number">50</span>);
-<a href=#424 id=424 data-nosnippet>424</a>    }
-<a href=#425 id=425 data-nosnippet>425</a>
-<a href=#426 id=426 data-nosnippet>426</a>    <span class="attr">#[test]
-<a href=#427 id=427 data-nosnippet>427</a>    </span><span class="kw">fn </span>gate_evaluations_and_default_score_counters_ph_s394_s395() {
-<a href=#428 id=428 data-nosnippet>428</a>        reset_settlement_gate_metrics_for_test();
-<a href=#429 id=429 data-nosnippet>429</a>        <span class="kw">let </span>cfg = TrustScoreGateConfig::default_stub();
-<a href=#430 id=430 data-nosnippet>430</a>        evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-peer"</span>), <span class="prelude-val">Some</span>(<span class="number">80</span>), <span class="kw-2">&amp;</span>cfg);
-<a href=#431 id=431 data-nosnippet>431</a>        evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-peer"</span>), <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>cfg);
-<a href=#432 id=432 data-nosnippet>432</a>        evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"peer-local"</span>), <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>cfg);
-<a href=#433 id=433 data-nosnippet>433</a>        <span class="macro">assert_eq!</span>(gate_evaluations_total(), <span class="number">3</span>);
-<a href=#434 id=434 data-nosnippet>434</a>        <span class="macro">assert_eq!</span>(default_score_applied_total(), <span class="number">2</span>);
-<a href=#435 id=435 data-nosnippet>435</a>        <span class="macro">assert_eq!</span>(explicit_score_total(), <span class="number">1</span>);
-<a href=#436 id=436 data-nosnippet>436</a>        reset_settlement_gate_metrics_for_test();
-<a href=#437 id=437 data-nosnippet>437</a>    }
-<a href=#438 id=438 data-nosnippet>438</a>
-<a href=#439 id=439 data-nosnippet>439</a>    <span class="attr">#[test]
-<a href=#440 id=440 data-nosnippet>440</a>    </span><span class="kw">fn </span>explicit_score_counter_ph_s405() {
+<a href=#372 id=372 data-nosnippet>372</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::global_state_lock();
+<a href=#373 id=373 data-nosnippet>373</a>        reset_settlement_gate_metrics_for_test();
+<a href=#374 id=374 data-nosnippet>374</a>        <span class="kw">let </span>cfg = TrustScoreGateConfig::default_stub();
+<a href=#375 id=375 data-nosnippet>375</a>        <span class="macro">assert_eq!</span>(
+<a href=#376 id=376 data-nosnippet>376</a>            evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-low"</span>), <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>cfg),
+<a href=#377 id=377 data-nosnippet>377</a>            SettlementGateVerdict::PayoutEligible
+<a href=#378 id=378 data-nosnippet>378</a>        );
+<a href=#379 id=379 data-nosnippet>379</a>        <span class="macro">assert_eq!</span>(payout_eligible_total(), <span class="number">1</span>);
+<a href=#380 id=380 data-nosnippet>380</a>        <span class="macro">assert_eq!</span>(payout_held_total(), <span class="number">0</span>);
+<a href=#381 id=381 data-nosnippet>381</a>
+<a href=#382 id=382 data-nosnippet>382</a>        <span class="macro">assert_eq!</span>(
+<a href=#383 id=383 data-nosnippet>383</a>            evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-low"</span>), <span class="prelude-val">Some</span>(<span class="number">10</span>), <span class="kw-2">&amp;</span>cfg),
+<a href=#384 id=384 data-nosnippet>384</a>            SettlementGateVerdict::PayoutHeld
+<a href=#385 id=385 data-nosnippet>385</a>        );
+<a href=#386 id=386 data-nosnippet>386</a>        <span class="macro">assert_eq!</span>(payout_eligible_total(), <span class="number">1</span>);
+<a href=#387 id=387 data-nosnippet>387</a>        <span class="macro">assert_eq!</span>(payout_held_total(), <span class="number">1</span>);
+<a href=#388 id=388 data-nosnippet>388</a>        reset_settlement_gate_metrics_for_test();
+<a href=#389 id=389 data-nosnippet>389</a>    }
+<a href=#390 id=390 data-nosnippet>390</a>
+<a href=#391 id=391 data-nosnippet>391</a>    <span class="attr">#[test]
+<a href=#392 id=392 data-nosnippet>392</a>    </span><span class="kw">fn </span>record_settlement_gate_verdict_increments_counters() {
+<a href=#393 id=393 data-nosnippet>393</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::global_state_lock();
+<a href=#394 id=394 data-nosnippet>394</a>        reset_settlement_gate_metrics_for_test();
+<a href=#395 id=395 data-nosnippet>395</a>        record_settlement_gate_verdict(SettlementGateVerdict::PayoutEligible);
+<a href=#396 id=396 data-nosnippet>396</a>        record_settlement_gate_verdict(SettlementGateVerdict::PayoutEligible);
+<a href=#397 id=397 data-nosnippet>397</a>        record_settlement_gate_verdict(SettlementGateVerdict::PayoutHeld);
+<a href=#398 id=398 data-nosnippet>398</a>        record_settlement_gate_verdict(SettlementGateVerdict::NotApplicable);
+<a href=#399 id=399 data-nosnippet>399</a>        <span class="macro">assert_eq!</span>(payout_eligible_total(), <span class="number">2</span>);
+<a href=#400 id=400 data-nosnippet>400</a>        <span class="macro">assert_eq!</span>(payout_held_total(), <span class="number">1</span>);
+<a href=#401 id=401 data-nosnippet>401</a>        <span class="macro">assert_eq!</span>(payout_not_applicable_total(), <span class="number">1</span>);
+<a href=#402 id=402 data-nosnippet>402</a>        reset_settlement_gate_metrics_for_test();
+<a href=#403 id=403 data-nosnippet>403</a>    }
+<a href=#404 id=404 data-nosnippet>404</a>
+<a href=#405 id=405 data-nosnippet>405</a>    <span class="attr">#[test]
+<a href=#406 id=406 data-nosnippet>406</a>    </span><span class="kw">fn </span>record_settlement_gate_verdict_not_applicable_ph_s364() {
+<a href=#407 id=407 data-nosnippet>407</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::global_state_lock();
+<a href=#408 id=408 data-nosnippet>408</a>        reset_settlement_gate_metrics_for_test();
+<a href=#409 id=409 data-nosnippet>409</a>        record_settlement_gate_verdict(SettlementGateVerdict::NotApplicable);
+<a href=#410 id=410 data-nosnippet>410</a>        record_settlement_gate_verdict(SettlementGateVerdict::NotApplicable);
+<a href=#411 id=411 data-nosnippet>411</a>        <span class="macro">assert_eq!</span>(payout_not_applicable_total(), <span class="number">2</span>);
+<a href=#412 id=412 data-nosnippet>412</a>        <span class="macro">assert_eq!</span>(payout_eligible_total(), <span class="number">0</span>);
+<a href=#413 id=413 data-nosnippet>413</a>        reset_settlement_gate_metrics_for_test();
+<a href=#414 id=414 data-nosnippet>414</a>    }
+<a href=#415 id=415 data-nosnippet>415</a>
+<a href=#416 id=416 data-nosnippet>416</a>    <span class="attr">#[test]
+<a href=#417 id=417 data-nosnippet>417</a>    </span><span class="kw">fn </span>observe_last_trust_score_stores_effective_score() {
+<a href=#418 id=418 data-nosnippet>418</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::global_state_lock();
+<a href=#419 id=419 data-nosnippet>419</a>        reset_last_trust_score_for_test();
+<a href=#420 id=420 data-nosnippet>420</a>        observe_last_trust_score(<span class="number">72</span>);
+<a href=#421 id=421 data-nosnippet>421</a>        <span class="macro">assert_eq!</span>(last_trust_score(), <span class="number">72</span>);
+<a href=#422 id=422 data-nosnippet>422</a>        reset_last_trust_score_for_test();
+<a href=#423 id=423 data-nosnippet>423</a>    }
+<a href=#424 id=424 data-nosnippet>424</a>
+<a href=#425 id=425 data-nosnippet>425</a>    <span class="attr">#[test]
+<a href=#426 id=426 data-nosnippet>426</a>    </span><span class="kw">fn </span>configured_default_trust_score_is_constant_ph_s384() {
+<a href=#427 id=427 data-nosnippet>427</a>        <span class="macro">assert_eq!</span>(configured_default_trust_score(), <span class="number">50</span>);
+<a href=#428 id=428 data-nosnippet>428</a>    }
+<a href=#429 id=429 data-nosnippet>429</a>
+<a href=#430 id=430 data-nosnippet>430</a>    <span class="attr">#[test]
+<a href=#431 id=431 data-nosnippet>431</a>    </span><span class="kw">fn </span>gate_evaluations_and_default_score_counters_ph_s394_s395() {
+<a href=#432 id=432 data-nosnippet>432</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::global_state_lock();
+<a href=#433 id=433 data-nosnippet>433</a>        reset_settlement_gate_metrics_for_test();
+<a href=#434 id=434 data-nosnippet>434</a>        <span class="kw">let </span>cfg = TrustScoreGateConfig::default_stub();
+<a href=#435 id=435 data-nosnippet>435</a>        evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-peer"</span>), <span class="prelude-val">Some</span>(<span class="number">80</span>), <span class="kw-2">&amp;</span>cfg);
+<a href=#436 id=436 data-nosnippet>436</a>        evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-peer"</span>), <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>cfg);
+<a href=#437 id=437 data-nosnippet>437</a>        evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"peer-local"</span>), <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>cfg);
+<a href=#438 id=438 data-nosnippet>438</a>        <span class="macro">assert_eq!</span>(gate_evaluations_total(), <span class="number">3</span>);
+<a href=#439 id=439 data-nosnippet>439</a>        <span class="macro">assert_eq!</span>(default_score_applied_total(), <span class="number">2</span>);
+<a href=#440 id=440 data-nosnippet>440</a>        <span class="macro">assert_eq!</span>(explicit_score_total(), <span class="number">1</span>);
 <a href=#441 id=441 data-nosnippet>441</a>        reset_settlement_gate_metrics_for_test();
-<a href=#442 id=442 data-nosnippet>442</a>        <span class="kw">let </span>cfg = TrustScoreGateConfig::default_stub();
-<a href=#443 id=443 data-nosnippet>443</a>        evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-peer"</span>), <span class="prelude-val">Some</span>(<span class="number">55</span>), <span class="kw-2">&amp;</span>cfg);
-<a href=#444 id=444 data-nosnippet>444</a>        evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-peer"</span>), <span class="prelude-val">Some</span>(<span class="number">70</span>), <span class="kw-2">&amp;</span>cfg);
-<a href=#445 id=445 data-nosnippet>445</a>        evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-peer"</span>), <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>cfg);
-<a href=#446 id=446 data-nosnippet>446</a>        <span class="macro">assert_eq!</span>(explicit_score_total(), <span class="number">2</span>);
-<a href=#447 id=447 data-nosnippet>447</a>        <span class="macro">assert_eq!</span>(default_score_applied_total(), <span class="number">1</span>);
-<a href=#448 id=448 data-nosnippet>448</a>        reset_settlement_gate_metrics_for_test();
-<a href=#449 id=449 data-nosnippet>449</a>    }
-<a href=#450 id=450 data-nosnippet>450</a>
-<a href=#451 id=451 data-nosnippet>451</a>    <span class="attr">#[test]
-<a href=#452 id=452 data-nosnippet>452</a>    </span><span class="kw">fn </span>configured_min_trust_for_payout_reads_env_ph_s374() {
-<a href=#453 id=453 data-nosnippet>453</a>        <span class="kw">let </span>prior = std::env::var(ENV_MIN_TRUST_PAYOUT).ok();
-<a href=#454 id=454 data-nosnippet>454</a>        std::env::set_var(ENV_MIN_TRUST_PAYOUT, <span class="string">"62"</span>);
-<a href=#455 id=455 data-nosnippet>455</a>        <span class="macro">assert_eq!</span>(configured_min_trust_for_payout(), <span class="number">62</span>);
-<a href=#456 id=456 data-nosnippet>456</a>        <span class="kw">match </span>prior {
-<a href=#457 id=457 data-nosnippet>457</a>            <span class="prelude-val">Some</span>(v) =&gt; std::env::set_var(ENV_MIN_TRUST_PAYOUT, v),
-<a href=#458 id=458 data-nosnippet>458</a>            <span class="prelude-val">None </span>=&gt; std::env::remove_var(ENV_MIN_TRUST_PAYOUT),
-<a href=#459 id=459 data-nosnippet>459</a>        }
-<a href=#460 id=460 data-nosnippet>460</a>    }
-<a href=#461 id=461 data-nosnippet>461</a>
-<a href=#462 id=462 data-nosnippet>462</a>    <span class="attr">#[test]
-<a href=#463 id=463 data-nosnippet>463</a>    </span><span class="kw">fn </span>apply_verification_trust_delta_ph_s456() {
-<a href=#464 id=464 data-nosnippet>464</a>        reset_settlement_gate_metrics_for_test();
-<a href=#465 id=465 data-nosnippet>465</a>        <span class="macro">assert_eq!</span>(apply_verification_trust_delta(<span class="string">"match"</span>, <span class="number">50</span>), <span class="number">60</span>);
-<a href=#466 id=466 data-nosnippet>466</a>        <span class="macro">assert_eq!</span>(apply_verification_trust_delta(<span class="string">"mismatch"</span>, <span class="number">50</span>), <span class="number">0</span>);
-<a href=#467 id=467 data-nosnippet>467</a>        <span class="macro">assert_eq!</span>(trust_score_delta_total(), <span class="number">2</span>);
-<a href=#468 id=468 data-nosnippet>468</a>        reset_settlement_gate_metrics_for_test();
-<a href=#469 id=469 data-nosnippet>469</a>    }
-<a href=#470 id=470 data-nosnippet>470</a>}
+<a href=#442 id=442 data-nosnippet>442</a>    }
+<a href=#443 id=443 data-nosnippet>443</a>
+<a href=#444 id=444 data-nosnippet>444</a>    <span class="attr">#[test]
+<a href=#445 id=445 data-nosnippet>445</a>    </span><span class="kw">fn </span>explicit_score_counter_ph_s405() {
+<a href=#446 id=446 data-nosnippet>446</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::global_state_lock();
+<a href=#447 id=447 data-nosnippet>447</a>        reset_settlement_gate_metrics_for_test();
+<a href=#448 id=448 data-nosnippet>448</a>        <span class="kw">let </span>cfg = TrustScoreGateConfig::default_stub();
+<a href=#449 id=449 data-nosnippet>449</a>        evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-peer"</span>), <span class="prelude-val">Some</span>(<span class="number">55</span>), <span class="kw-2">&amp;</span>cfg);
+<a href=#450 id=450 data-nosnippet>450</a>        evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-peer"</span>), <span class="prelude-val">Some</span>(<span class="number">70</span>), <span class="kw-2">&amp;</span>cfg);
+<a href=#451 id=451 data-nosnippet>451</a>        evaluate_result_settlement_gate(<span class="prelude-val">Some</span>(<span class="string">"tg-peer"</span>), <span class="prelude-val">None</span>, <span class="kw-2">&amp;</span>cfg);
+<a href=#452 id=452 data-nosnippet>452</a>        <span class="macro">assert_eq!</span>(explicit_score_total(), <span class="number">2</span>);
+<a href=#453 id=453 data-nosnippet>453</a>        <span class="macro">assert_eq!</span>(default_score_applied_total(), <span class="number">1</span>);
+<a href=#454 id=454 data-nosnippet>454</a>        reset_settlement_gate_metrics_for_test();
+<a href=#455 id=455 data-nosnippet>455</a>    }
+<a href=#456 id=456 data-nosnippet>456</a>
+<a href=#457 id=457 data-nosnippet>457</a>    <span class="attr">#[test]
+<a href=#458 id=458 data-nosnippet>458</a>    </span><span class="kw">fn </span>configured_min_trust_for_payout_reads_env_ph_s374() {
+<a href=#459 id=459 data-nosnippet>459</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::env_lock();
+<a href=#460 id=460 data-nosnippet>460</a>        <span class="kw">let </span>prior = std::env::var(ENV_MIN_TRUST_PAYOUT).ok();
+<a href=#461 id=461 data-nosnippet>461</a>        std::env::set_var(ENV_MIN_TRUST_PAYOUT, <span class="string">"62"</span>);
+<a href=#462 id=462 data-nosnippet>462</a>        <span class="macro">assert_eq!</span>(configured_min_trust_for_payout(), <span class="number">62</span>);
+<a href=#463 id=463 data-nosnippet>463</a>        <span class="kw">match </span>prior {
+<a href=#464 id=464 data-nosnippet>464</a>            <span class="prelude-val">Some</span>(v) =&gt; std::env::set_var(ENV_MIN_TRUST_PAYOUT, v),
+<a href=#465 id=465 data-nosnippet>465</a>            <span class="prelude-val">None </span>=&gt; std::env::remove_var(ENV_MIN_TRUST_PAYOUT),
+<a href=#466 id=466 data-nosnippet>466</a>        }
+<a href=#467 id=467 data-nosnippet>467</a>    }
+<a href=#468 id=468 data-nosnippet>468</a>
+<a href=#469 id=469 data-nosnippet>469</a>    <span class="attr">#[test]
+<a href=#470 id=470 data-nosnippet>470</a>    </span><span class="kw">fn </span>apply_verification_trust_delta_ph_s456() {
+<a href=#471 id=471 data-nosnippet>471</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::global_state_lock();
+<a href=#472 id=472 data-nosnippet>472</a>        reset_settlement_gate_metrics_for_test();
+<a href=#473 id=473 data-nosnippet>473</a>        <span class="macro">assert_eq!</span>(apply_verification_trust_delta(<span class="string">"match"</span>, <span class="number">50</span>), <span class="number">60</span>);
+<a href=#474 id=474 data-nosnippet>474</a>        <span class="macro">assert_eq!</span>(apply_verification_trust_delta(<span class="string">"mismatch"</span>, <span class="number">50</span>), <span class="number">0</span>);
+<a href=#475 id=475 data-nosnippet>475</a>        <span class="macro">assert_eq!</span>(trust_score_delta_total(), <span class="number">2</span>);
+<a href=#476 id=476 data-nosnippet>476</a>        reset_settlement_gate_metrics_for_test();
+<a href=#477 id=477 data-nosnippet>477</a>    }
+<a href=#478 id=478 data-nosnippet>478</a>}
 </code></pre></div></section></main></body></html>

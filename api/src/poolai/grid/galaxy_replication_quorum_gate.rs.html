@@ -63,24 +63,25 @@
 <a href=#63 id=63 data-nosnippet>63</a>
 <a href=#64 id=64 data-nosnippet>64</a>    <span class="attr">#[test]
 <a href=#65 id=65 data-nosnippet>65</a>    </span><span class="kw">fn </span>quorum_gate_blocks_mismatch_ph_s545() {
-<a href=#66 id=66 data-nosnippet>66</a>        reset_replication_quorum_gate_for_test();
-<a href=#67 id=67 data-nosnippet>67</a>        record_result_executor_digest(<span class="string">"job-1"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="macro">serde_json::json!</span>({<span class="string">"executor_digest"</span>: <span class="string">"a"</span>})));
+<a href=#66 id=66 data-nosnippet>66</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::global_state_lock();
+<a href=#67 id=67 data-nosnippet>67</a>        reset_replication_quorum_gate_for_test();
 <a href=#68 id=68 data-nosnippet>68</a>        record_result_executor_digest(<span class="string">"job-1"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="macro">serde_json::json!</span>({<span class="string">"executor_digest"</span>: <span class="string">"a"</span>})));
-<a href=#69 id=69 data-nosnippet>69</a>        record_result_executor_digest(<span class="string">"job-1"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="macro">serde_json::json!</span>({<span class="string">"executor_digest"</span>: <span class="string">"b"</span>})));
-<a href=#70 id=70 data-nosnippet>70</a>        <span class="macro">assert!</span>(!replication_quorum_allows_cleared(
-<a href=#71 id=71 data-nosnippet>71</a>            <span class="string">"job-1"</span>,
-<a href=#72 id=72 data-nosnippet>72</a>            <span class="prelude-val">Some</span>(<span class="string">"replication_strict"</span>)
-<a href=#73 id=73 data-nosnippet>73</a>        ));
-<a href=#74 id=74 data-nosnippet>74</a>        reset_replication_quorum_gate_for_test();
-<a href=#75 id=75 data-nosnippet>75</a>        record_result_executor_digest(<span class="string">"job-1"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="macro">serde_json::json!</span>({<span class="string">"executor_digest"</span>: <span class="string">"a"</span>})));
+<a href=#69 id=69 data-nosnippet>69</a>        record_result_executor_digest(<span class="string">"job-1"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="macro">serde_json::json!</span>({<span class="string">"executor_digest"</span>: <span class="string">"a"</span>})));
+<a href=#70 id=70 data-nosnippet>70</a>        record_result_executor_digest(<span class="string">"job-1"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="macro">serde_json::json!</span>({<span class="string">"executor_digest"</span>: <span class="string">"b"</span>})));
+<a href=#71 id=71 data-nosnippet>71</a>        <span class="macro">assert!</span>(!replication_quorum_allows_cleared(
+<a href=#72 id=72 data-nosnippet>72</a>            <span class="string">"job-1"</span>,
+<a href=#73 id=73 data-nosnippet>73</a>            <span class="prelude-val">Some</span>(<span class="string">"replication_strict"</span>)
+<a href=#74 id=74 data-nosnippet>74</a>        ));
+<a href=#75 id=75 data-nosnippet>75</a>        reset_replication_quorum_gate_for_test();
 <a href=#76 id=76 data-nosnippet>76</a>        record_result_executor_digest(<span class="string">"job-1"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="macro">serde_json::json!</span>({<span class="string">"executor_digest"</span>: <span class="string">"a"</span>})));
 <a href=#77 id=77 data-nosnippet>77</a>        record_result_executor_digest(<span class="string">"job-1"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="macro">serde_json::json!</span>({<span class="string">"executor_digest"</span>: <span class="string">"a"</span>})));
-<a href=#78 id=78 data-nosnippet>78</a>        <span class="macro">assert!</span>(replication_quorum_allows_cleared(
-<a href=#79 id=79 data-nosnippet>79</a>            <span class="string">"job-1"</span>,
-<a href=#80 id=80 data-nosnippet>80</a>            <span class="prelude-val">Some</span>(<span class="string">"replication_strict"</span>)
-<a href=#81 id=81 data-nosnippet>81</a>        ));
-<a href=#82 id=82 data-nosnippet>82</a>        <span class="macro">assert_eq!</span>(REPLICATION_STRICT.quorum_k, <span class="number">3</span>);
-<a href=#83 id=83 data-nosnippet>83</a>        reset_replication_quorum_gate_for_test();
-<a href=#84 id=84 data-nosnippet>84</a>    }
-<a href=#85 id=85 data-nosnippet>85</a>}
+<a href=#78 id=78 data-nosnippet>78</a>        record_result_executor_digest(<span class="string">"job-1"</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span><span class="macro">serde_json::json!</span>({<span class="string">"executor_digest"</span>: <span class="string">"a"</span>})));
+<a href=#79 id=79 data-nosnippet>79</a>        <span class="macro">assert!</span>(replication_quorum_allows_cleared(
+<a href=#80 id=80 data-nosnippet>80</a>            <span class="string">"job-1"</span>,
+<a href=#81 id=81 data-nosnippet>81</a>            <span class="prelude-val">Some</span>(<span class="string">"replication_strict"</span>)
+<a href=#82 id=82 data-nosnippet>82</a>        ));
+<a href=#83 id=83 data-nosnippet>83</a>        <span class="macro">assert_eq!</span>(REPLICATION_STRICT.quorum_k, <span class="number">3</span>);
+<a href=#84 id=84 data-nosnippet>84</a>        reset_replication_quorum_gate_for_test();
+<a href=#85 id=85 data-nosnippet>85</a>    }
+<a href=#86 id=86 data-nosnippet>86</a>}
 </code></pre></div></section></main></body></html>

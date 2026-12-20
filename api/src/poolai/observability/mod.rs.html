@@ -38,9 +38,10 @@
 <a href=#38 id=38 data-nosnippet>38</a>    <span class="attr">#[cfg(feature = <span class="string">"otel"</span>)]
 <a href=#39 id=39 data-nosnippet>39</a>    #[test]
 <a href=#40 id=40 data-nosnippet>40</a>    </span><span class="kw">fn </span>otel_export_skipped_without_endpoint() {
-<a href=#41 id=41 data-nosnippet>41</a>        std::env::remove_var(<span class="string">"OTEL_EXPORTER_OTLP_ENDPOINT"</span>);
-<a href=#42 id=42 data-nosnippet>42</a>        <span class="kw">let </span>guard = init_tracing();
-<a href=#43 id=43 data-nosnippet>43</a>        <span class="macro">assert!</span>(!guard.export_enabled());
-<a href=#44 id=44 data-nosnippet>44</a>    }
-<a href=#45 id=45 data-nosnippet>45</a>}
+<a href=#41 id=41 data-nosnippet>41</a>        <span class="kw">let </span>_guard = <span class="kw">crate</span>::test_support::env_lock();
+<a href=#42 id=42 data-nosnippet>42</a>        std::env::remove_var(<span class="string">"OTEL_EXPORTER_OTLP_ENDPOINT"</span>);
+<a href=#43 id=43 data-nosnippet>43</a>        <span class="kw">let </span>guard = init_tracing();
+<a href=#44 id=44 data-nosnippet>44</a>        <span class="macro">assert!</span>(!guard.export_enabled());
+<a href=#45 id=45 data-nosnippet>45</a>    }
+<a href=#46 id=46 data-nosnippet>46</a>}
 </code></pre></div></section></main></body></html>

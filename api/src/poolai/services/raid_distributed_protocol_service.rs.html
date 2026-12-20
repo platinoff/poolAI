@@ -8,16 +8,16 @@
 <a href=#8 id=8 data-nosnippet>8</a>
 <a href=#9 id=9 data-nosnippet>9</a></span><span class="kw">use </span><span class="kw">crate</span>::core::error::AppError;
 <a href=#10 id=10 data-nosnippet>10</a><span class="kw">use </span><span class="kw">crate</span>::core::state::ApiContext;
-<a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span><span class="kw">crate</span>::raid::protocol::<span class="kw-2">*</span>;
-<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span><span class="kw">crate</span>::raid::ArtifactRef;
-<a href=#13 id=13 data-nosnippet>13</a><span class="kw">use </span><span class="kw">crate</span>::services::raid_service::{RaidService, RaidServiceError};
-<a href=#14 id=14 data-nosnippet>14</a><span class="kw">use </span><span class="kw">crate</span>::version;
-<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use </span>axum::{
-<a href=#16 id=16 data-nosnippet>16</a>    http::StatusCode,
-<a href=#17 id=17 data-nosnippet>17</a>    response::{IntoResponse, Response},
-<a href=#18 id=18 data-nosnippet>18</a>    Json,
-<a href=#19 id=19 data-nosnippet>19</a>};
-<a href=#20 id=20 data-nosnippet>20</a><span class="kw">use </span>chrono::Utc;
+<a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span><span class="kw">crate</span>::core::time::{<span class="self">self</span>, UtcTimestamp};
+<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span><span class="kw">crate</span>::raid::protocol::<span class="kw-2">*</span>;
+<a href=#13 id=13 data-nosnippet>13</a><span class="kw">use </span><span class="kw">crate</span>::raid::ArtifactRef;
+<a href=#14 id=14 data-nosnippet>14</a><span class="kw">use </span><span class="kw">crate</span>::services::raid_service::{RaidService, RaidServiceError};
+<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use </span><span class="kw">crate</span>::version;
+<a href=#16 id=16 data-nosnippet>16</a><span class="kw">use </span>axum::{
+<a href=#17 id=17 data-nosnippet>17</a>    http::StatusCode,
+<a href=#18 id=18 data-nosnippet>18</a>    response::{IntoResponse, Response},
+<a href=#19 id=19 data-nosnippet>19</a>    Json,
+<a href=#20 id=20 data-nosnippet>20</a>};
 <a href=#21 id=21 data-nosnippet>21</a><span class="kw">use </span>std::collections::{HashMap, HashSet};
 <a href=#22 id=22 data-nosnippet>22</a><span class="kw">use </span>tracing::{error, info, warn};
 <a href=#23 id=23 data-nosnippet>23</a><span class="kw">use </span>uuid::Uuid;
@@ -71,7 +71,7 @@
 <a href=#71 id=71 data-nosnippet>71</a>                    <span class="kw">let </span>response = PutArtifactResponse {
 <a href=#72 id=72 data-nosnippet>72</a>                        status: OperationStatus::Success,
 <a href=#73 id=73 data-nosnippet>73</a>                        artifact_id: payload.artifact_id,
-<a href=#74 id=74 data-nosnippet>74</a>                        stored_at: Utc::now(),
+<a href=#74 id=74 data-nosnippet>74</a>                        stored_at: time::now(),
 <a href=#75 id=75 data-nosnippet>75</a>                        error: <span class="prelude-val">None</span>,
 <a href=#76 id=76 data-nosnippet>76</a>                    };
 <a href=#77 id=77 data-nosnippet>77</a>                    create_success_response(<span class="kw-2">&amp;</span>message, response)
@@ -104,7 +104,7 @@
 <a href=#104 id=104 data-nosnippet>104</a>                <span class="kw">let </span>response = PutArtifactResponse {
 <a href=#105 id=105 data-nosnippet>105</a>                    status: OperationStatus::Success,
 <a href=#106 id=106 data-nosnippet>106</a>                    artifact_id: payload.artifact_id,
-<a href=#107 id=107 data-nosnippet>107</a>                    stored_at: Utc::now(),
+<a href=#107 id=107 data-nosnippet>107</a>                    stored_at: time::now(),
 <a href=#108 id=108 data-nosnippet>108</a>                    error: <span class="prelude-val">None</span>,
 <a href=#109 id=109 data-nosnippet>109</a>                };
 <a href=#110 id=110 data-nosnippet>110</a>                create_success_response(<span class="kw-2">&amp;</span>message, response)
@@ -251,7 +251,7 @@
 <a href=#251 id=251 data-nosnippet>251</a>                <span class="kw">let </span>response = DeleteArtifactResponse {
 <a href=#252 id=252 data-nosnippet>252</a>                    status: OperationStatus::Success,
 <a href=#253 id=253 data-nosnippet>253</a>                    artifact_id: payload.artifact_id,
-<a href=#254 id=254 data-nosnippet>254</a>                    deleted_at: Utc::now(),
+<a href=#254 id=254 data-nosnippet>254</a>                    deleted_at: time::now(),
 <a href=#255 id=255 data-nosnippet>255</a>                    error: <span class="prelude-val">None</span>,
 <a href=#256 id=256 data-nosnippet>256</a>                };
 <a href=#257 id=257 data-nosnippet>257</a>                create_success_response(<span class="kw-2">&amp;</span>message, response)
@@ -266,7 +266,7 @@
 <a href=#266 id=266 data-nosnippet>266</a>                <span class="kw">let </span>response = DeleteArtifactResponse {
 <a href=#267 id=267 data-nosnippet>267</a>                    status: OperationStatus::Success, <span class="comment">// Idempotent - already deleted
 <a href=#268 id=268 data-nosnippet>268</a>                    </span>artifact_id: payload.artifact_id,
-<a href=#269 id=269 data-nosnippet>269</a>                    deleted_at: Utc::now(),
+<a href=#269 id=269 data-nosnippet>269</a>                    deleted_at: time::now(),
 <a href=#270 id=270 data-nosnippet>270</a>                    error: <span class="prelude-val">None</span>,
 <a href=#271 id=271 data-nosnippet>271</a>                };
 <a href=#272 id=272 data-nosnippet>272</a>                create_success_response(<span class="kw-2">&amp;</span>message, response)
@@ -412,7 +412,7 @@
 <a href=#412 id=412 data-nosnippet>412</a>            //        0
 <a href=#413 id=413 data-nosnippet>413</a>            //    };
 <a href=#414 id=414 data-nosnippet>414</a>            </span>raft_term: <span class="number">0</span>,
-<a href=#415 id=415 data-nosnippet>415</a>            last_heartbeat: Utc::now(),
+<a href=#415 id=415 data-nosnippet>415</a>            last_heartbeat: time::now(),
 <a href=#416 id=416 data-nosnippet>416</a>        };
 <a href=#417 id=417 data-nosnippet>417</a>
 <a href=#418 id=418 data-nosnippet>418</a>        create_success_response(<span class="kw-2">&amp;</span>message, response)
@@ -697,7 +697,7 @@
 <a href=#697 id=697 data-nosnippet>697</a></span><span class="kw">fn </span>build_sync_conflicts(
 <a href=#698 id=698 data-nosnippet>698</a>    local: <span class="kw-2">&amp;</span>[ArtifactRef],
 <a href=#699 id=699 data-nosnippet>699</a>    remote_ids: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>[String]&gt;,
-<a href=#700 id=700 data-nosnippet>700</a>    remote_versions: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>HashMap&lt;String, chrono::DateTime&lt;Utc&gt;&gt;&gt;,
+<a href=#700 id=700 data-nosnippet>700</a>    remote_versions: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>HashMap&lt;String, UtcTimestamp&gt;&gt;,
 <a href=#701 id=701 data-nosnippet>701</a>) -&gt; Vec&lt;ArtifactConflict&gt; {
 <a href=#702 id=702 data-nosnippet>702</a>    <span class="kw">let </span><span class="prelude-val">Some</span>(remote) = remote_versions <span class="kw">else </span>{
 <a href=#703 id=703 data-nosnippet>703</a>        <span class="kw">return </span>Vec::new();
@@ -740,7 +740,7 @@
 <a href=#740 id=740 data-nosnippet>740</a>    <span class="kw">let </span>response_message = ProtocolMessage {
 <a href=#741 id=741 data-nosnippet>741</a>        message_type: <span class="macro">format!</span>(<span class="string">"{}_response"</span>, original_message.message_type),
 <a href=#742 id=742 data-nosnippet>742</a>        id: Uuid::new_v4().to_string(),
-<a href=#743 id=743 data-nosnippet>743</a>        timestamp: Utc::now(),
+<a href=#743 id=743 data-nosnippet>743</a>        timestamp: time::now(),
 <a href=#744 id=744 data-nosnippet>744</a>        <span class="comment">// Future improvement: Use actual node ID instead of copying from request
 <a href=#745 id=745 data-nosnippet>745</a>        // 1. Get node ID from RaidManager using manager.get_node_id().await
 <a href=#746 id=746 data-nosnippet>746</a>        //    - This returns the actual node ID from Raft configuration
@@ -770,7 +770,7 @@
 <a href=#770 id=770 data-nosnippet>770</a>    <span class="kw">let </span>response_message = ProtocolMessage {
 <a href=#771 id=771 data-nosnippet>771</a>        message_type: <span class="string">"error"</span>.to_string(),
 <a href=#772 id=772 data-nosnippet>772</a>        id: Uuid::new_v4().to_string(),
-<a href=#773 id=773 data-nosnippet>773</a>        timestamp: Utc::now(),
+<a href=#773 id=773 data-nosnippet>773</a>        timestamp: time::now(),
 <a href=#774 id=774 data-nosnippet>774</a>        node_id: original_message.node_id.clone(),
 <a href=#775 id=775 data-nosnippet>775</a>        payload: serde_json::to_value(error).unwrap_or(serde_json::Value::Null),
 <a href=#776 id=776 data-nosnippet>776</a>    };
@@ -793,9 +793,9 @@
 <a href=#793 id=793 data-nosnippet>793</a><span class="attr">#[cfg(test)]
 <a href=#794 id=794 data-nosnippet>794</a></span><span class="kw">mod </span>sync_catalog_tests {
 <a href=#795 id=795 data-nosnippet>795</a>    <span class="kw">use super</span>::{build_sync_conflicts, diff_sync_catalog};
-<a href=#796 id=796 data-nosnippet>796</a>    <span class="kw">use </span><span class="kw">crate</span>::raid::protocol::SyncDirection;
-<a href=#797 id=797 data-nosnippet>797</a>    <span class="kw">use </span><span class="kw">crate</span>::raid::ArtifactRef;
-<a href=#798 id=798 data-nosnippet>798</a>    <span class="kw">use </span>chrono::Utc;
+<a href=#796 id=796 data-nosnippet>796</a>    <span class="kw">use </span><span class="kw">crate</span>::core::time::{<span class="self">self</span>, SignedDuration};
+<a href=#797 id=797 data-nosnippet>797</a>    <span class="kw">use </span><span class="kw">crate</span>::raid::protocol::SyncDirection;
+<a href=#798 id=798 data-nosnippet>798</a>    <span class="kw">use </span><span class="kw">crate</span>::raid::ArtifactRef;
 <a href=#799 id=799 data-nosnippet>799</a>    <span class="kw">use </span>std::collections::HashMap;
 <a href=#800 id=800 data-nosnippet>800</a>    <span class="kw">use </span>std::path::PathBuf;
 <a href=#801 id=801 data-nosnippet>801</a>    <span class="kw">use </span>uuid::Uuid;
@@ -804,7 +804,7 @@
 <a href=#804 id=804 data-nosnippet>804</a>        ArtifactRef {
 <a href=#805 id=805 data-nosnippet>805</a>            id: Uuid::parse_str(id).unwrap(),
 <a href=#806 id=806 data-nosnippet>806</a>            name: <span class="string">"n"</span>.into(),
-<a href=#807 id=807 data-nosnippet>807</a>            stored_at: Utc::now(),
+<a href=#807 id=807 data-nosnippet>807</a>            stored_at: time::now(),
 <a href=#808 id=808 data-nosnippet>808</a>            path: PathBuf::from(<span class="string">"/tmp/x"</span>),
 <a href=#809 id=809 data-nosnippet>809</a>        }
 <a href=#810 id=810 data-nosnippet>810</a>    }
@@ -854,7 +854,7 @@
 <a href=#854 id=854 data-nosnippet>854</a>        <span class="kw">let </span>local_ts = local[<span class="number">0</span>].stored_at;
 <a href=#855 id=855 data-nosnippet>855</a>        remote_versions.insert(
 <a href=#856 id=856 data-nosnippet>856</a>            <span class="string">"00000000-0000-0000-0000-00000000000b"</span>.to_string(),
-<a href=#857 id=857 data-nosnippet>857</a>            local_ts - chrono::Duration::seconds(<span class="number">1</span>),
+<a href=#857 id=857 data-nosnippet>857</a>            local_ts - SignedDuration::from_secs(<span class="number">1</span>),
 <a href=#858 id=858 data-nosnippet>858</a>        );
 <a href=#859 id=859 data-nosnippet>859</a>        <span class="kw">let </span>conflicts = build_sync_conflicts(<span class="kw-2">&amp;</span>local, <span class="prelude-val">None</span>, <span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>remote_versions));
 <a href=#860 id=860 data-nosnippet>860</a>        <span class="macro">assert_eq!</span>(conflicts.len(), <span class="number">1</span>);
@@ -871,7 +871,7 @@
 <a href=#871 id=871 data-nosnippet>871</a>        <span class="kw">let </span><span class="kw-2">mut </span>remote_versions = HashMap::new();
 <a href=#872 id=872 data-nosnippet>872</a>        remote_versions.insert(
 <a href=#873 id=873 data-nosnippet>873</a>            <span class="string">"00000000-0000-0000-0000-00000000000c"</span>.to_string(),
-<a href=#874 id=874 data-nosnippet>874</a>            local[<span class="number">0</span>].stored_at - chrono::Duration::seconds(<span class="number">1</span>),
+<a href=#874 id=874 data-nosnippet>874</a>            local[<span class="number">0</span>].stored_at - SignedDuration::from_secs(<span class="number">1</span>),
 <a href=#875 id=875 data-nosnippet>875</a>        );
 <a href=#876 id=876 data-nosnippet>876</a>        <span class="kw">let </span>remote_catalog = <span class="macro">vec!</span>[<span class="string">"00000000-0000-0000-0000-00000000000d"</span>.to_string()];
 <a href=#877 id=877 data-nosnippet>877</a>        <span class="kw">let </span>conflicts = build_sync_conflicts(

@@ -2,7 +2,7 @@
     record: &amp;mut <a class="struct" href="struct.JobRecord.html" title="struct poolai::job::JobRecord">JobRecord</a>,
     owner: &amp;<a class="primitive" href="https://doc.rust-lang.org/1.100.1/std/primitive.str.html">str</a>,
     cfg: &amp;<a class="struct" href="struct.JobLeaseConfig.html" title="struct poolai::job::JobLeaseConfig">JobLeaseConfig</a>,
-    now: <a class="struct" href="https://docs.rs/chrono/latest/chrono/datetime/struct.DateTime.html" title="struct chrono::datetime::DateTime">DateTime</a>&lt;<a class="struct" href="https://docs.rs/chrono/latest/chrono/offset/utc/struct.Utc.html" title="struct chrono::offset::utc::Utc">Utc</a>&gt;,
+    now: <a class="type" href="../core/time/type.UtcTimestamp.html" title="type poolai::core::time::UtcTimestamp">UtcTimestamp</a>,
     reject_if_active: <a class="primitive" href="https://doc.rust-lang.org/1.100.1/std/primitive.bool.html">bool</a>,
 ) -&gt; <a class="enum" href="https://doc.rust-lang.org/1.100.1/core/result/enum.Result.html" title="enum core::result::Result">Result</a>&lt;<a class="primitive" href="https://doc.rust-lang.org/1.100.1/std/primitive.unit.html">()</a>, <a class="enum" href="enum.AcquireLeaseError.html" title="enum poolai::job::AcquireLeaseError">AcquireLeaseError</a>&gt;</code></pre><details class="toggle top-doc" open><summary class="hideme"><span>Expand description</span></summary><div class="docblock"><p>Acquire or bump lease on <code>record</code> (mutates in place).</p>
 </div></details></section></div></main></body></html>

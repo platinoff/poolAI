@@ -3,8 +3,8 @@
 <a href=#3 id=3 data-nosnippet>3</a>//! Parses `metadata.network_profile` on `POST /api/v1/discovery/register-remote` and
 <a href=#4 id=4 data-nosnippet>4</a>//! normalizes to canonical JSON for peer metadata storage.
 <a href=#5 id=5 data-nosnippet>5</a>
-<a href=#6 id=6 data-nosnippet>6</a></span><span class="kw">use </span><span class="kw">crate</span>::grid::galaxy_locality::LocalityNetworkProfile;
-<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use </span>chrono::{DateTime, Utc};
+<a href=#6 id=6 data-nosnippet>6</a></span><span class="kw">use </span><span class="kw">crate</span>::core::time::{<span class="self">self</span>, UtcTimestamp};
+<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use </span><span class="kw">crate</span>::grid::galaxy_locality::LocalityNetworkProfile;
 <a href=#8 id=8 data-nosnippet>8</a><span class="kw">use </span>serde::{Deserialize, Serialize};
 <a href=#9 id=9 data-nosnippet>9</a><span class="kw">use </span>serde_json::Value;
 <a href=#10 id=10 data-nosnippet>10</a><span class="kw">use </span>std::collections::HashMap;
@@ -70,7 +70,7 @@
 <a href=#70 id=70 data-nosnippet>70</a>    }
 <a href=#71 id=71 data-nosnippet>71</a>
 <a href=#72 id=72 data-nosnippet>72</a>    <span class="doccomment">/// Locality subset with computed profile age at `now` (PH-S519).
-<a href=#73 id=73 data-nosnippet>73</a>    </span><span class="kw">pub fn </span>locality_subset_at(<span class="kw-2">&amp;</span><span class="self">self</span>, now: DateTime&lt;Utc&gt;) -&gt; LocalityNetworkProfile {
+<a href=#73 id=73 data-nosnippet>73</a>    </span><span class="kw">pub fn </span>locality_subset_at(<span class="kw-2">&amp;</span><span class="self">self</span>, now: UtcTimestamp) -&gt; LocalityNetworkProfile {
 <a href=#74 id=74 data-nosnippet>74</a>        LocalityNetworkProfile {
 <a href=#75 id=75 data-nosnippet>75</a>            region: <span class="self">self</span>.region.clone(),
 <a href=#76 id=76 data-nosnippet>76</a>            latency_ms_p50: <span class="self">self</span>.latency_ms_p50,
@@ -87,7 +87,7 @@
 <a href=#87 id=87 data-nosnippet>87</a>    }
 <a href=#88 id=88 data-nosnippet>88</a>
 <a href=#89 id=89 data-nosnippet>89</a>    <span class="doccomment">/// Seconds since `last_measured_at`; `None` when missing or unparsable (§8.1).
-<a href=#90 id=90 data-nosnippet>90</a>    </span><span class="kw">pub fn </span>profile_age_secs_at(<span class="kw-2">&amp;</span><span class="self">self</span>, now: DateTime&lt;Utc&gt;) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
+<a href=#90 id=90 data-nosnippet>90</a>    </span><span class="kw">pub fn </span>profile_age_secs_at(<span class="kw-2">&amp;</span><span class="self">self</span>, now: UtcTimestamp) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
 <a href=#91 id=91 data-nosnippet>91</a>        profile_age_secs_from_measured_at(<span class="self">self</span>.last_measured_at.as_deref(), now)
 <a href=#92 id=92 data-nosnippet>92</a>    }
 <a href=#93 id=93 data-nosnippet>93</a>}
@@ -95,23 +95,23 @@
 <a href=#95 id=95 data-nosnippet>95</a><span class="doccomment">/// Compute profile age from RFC3339 timestamp (PH-S519).
 <a href=#96 id=96 data-nosnippet>96</a></span><span class="kw">pub fn </span>profile_age_secs_from_measured_at(
 <a href=#97 id=97 data-nosnippet>97</a>    last_measured_at: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;,
-<a href=#98 id=98 data-nosnippet>98</a>    now: DateTime&lt;Utc&gt;,
+<a href=#98 id=98 data-nosnippet>98</a>    now: UtcTimestamp,
 <a href=#99 id=99 data-nosnippet>99</a>) -&gt; <span class="prelude-ty">Option</span>&lt;u64&gt; {
 <a href=#100 id=100 data-nosnippet>100</a>    <span class="kw">let </span>raw = last_measured_at<span class="question-mark">?</span>;
-<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">let </span>parsed = DateTime::parse_from_rfc3339(raw).ok()<span class="question-mark">?</span>.with_timezone(<span class="kw-2">&amp;</span>Utc);
-<a href=#102 id=102 data-nosnippet>102</a>    <span class="prelude-val">Some</span>(now.signed_duration_since(parsed).num_seconds().max(<span class="number">0</span>) <span class="kw">as </span>u64)
+<a href=#101 id=101 data-nosnippet>101</a>    <span class="kw">let </span>parsed = time::parse_rfc3339(raw)<span class="question-mark">?</span>;
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="prelude-val">Some</span>(now.duration_since(parsed).as_secs().max(<span class="number">0</span>) <span class="kw">as </span>u64)
 <a href=#103 id=103 data-nosnippet>103</a>}
 <a href=#104 id=104 data-nosnippet>104</a>
 <a href=#105 id=105 data-nosnippet>105</a><span class="doccomment">/// Refresh `last_measured_at` on stored profile JSON (PH-S519).
 <a href=#106 id=106 data-nosnippet>106</a></span><span class="kw">pub fn </span>refresh_network_profile_measured_at(
 <a href=#107 id=107 data-nosnippet>107</a>    profile_json: <span class="kw-2">&amp;</span>str,
-<a href=#108 id=108 data-nosnippet>108</a>    now: DateTime&lt;Utc&gt;,
+<a href=#108 id=108 data-nosnippet>108</a>    now: UtcTimestamp,
 <a href=#109 id=109 data-nosnippet>109</a>) -&gt; <span class="prelude-ty">Result</span>&lt;String, NetworkProfileParseError&gt; {
 <a href=#110 id=110 data-nosnippet>110</a>    <span class="kw">let </span>value: Value = serde_json::from_str(profile_json).map_err(|e| {
 <a href=#111 id=111 data-nosnippet>111</a>        NetworkProfileParseError::new(<span class="macro">format!</span>(<span class="string">"network_profile JSON parse failed: {e}"</span>))
 <a href=#112 id=112 data-nosnippet>112</a>    })<span class="question-mark">?</span>;
 <a href=#113 id=113 data-nosnippet>113</a>    <span class="kw">let </span><span class="kw-2">mut </span>profile = parse_network_profile_value(<span class="kw-2">&amp;</span>value)<span class="question-mark">?</span>;
-<a href=#114 id=114 data-nosnippet>114</a>    profile.last_measured_at = <span class="prelude-val">Some</span>(now.to_rfc3339());
+<a href=#114 id=114 data-nosnippet>114</a>    profile.last_measured_at = <span class="prelude-val">Some</span>(time::format_rfc3339(now));
 <a href=#115 id=115 data-nosnippet>115</a>    profile.to_storage_json()
 <a href=#116 id=116 data-nosnippet>116</a>}
 <a href=#117 id=117 data-nosnippet>117</a>
