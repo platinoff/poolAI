@@ -2,6 +2,7 @@
 
 #![allow(clippy::await_holding_lock)]
 use poolai::core::discovery_types::{PeerCapabilities, PeerInfo};
+use poolai::core::time;
 use poolai::grid::galaxy_network_profile_store::{
     persist_peer_network_profile, reopen_network_profile_store_for_test,
     reset_network_profile_store_for_test, ENV_NETWORK_PROFILE_DATA_DIR,
@@ -39,7 +40,7 @@ async fn hydrate_network_profiles_on_discovery_start_ph_s529() {
             peer_id: "peer-hydrate-1".into(),
             address: "127.0.0.1".into(),
             port: 9100,
-            last_seen: chrono::Utc::now(),
+            last_seen: time::now(),
             capabilities: PeerCapabilities::default(),
             metadata: HashMap::new(),
         })

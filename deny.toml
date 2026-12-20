@@ -60,17 +60,9 @@ deny = [
 ]
 
 [advisories]
-# Known finding, ignored explicitly (not silently):
-# - RUSTSEC-2026-0543: chrono is unmaintained (all versions); not a
-#   vulnerability, no CVE applies to 0.4.45. Migration to jiff is in
-#   progress band by band (docs/development/HANDOFF_NEW_SESSION.md):
-#   band 1 (2026-12-19) landed the central poolai-ui-core::time module
-#   (chrono-byte-identical RFC3339/serde formats) and removed chrono
-#   from poolai-ui-core + poolai-ui-wasm; 206 chrono::/use-chrono lines
-#   in 98 files remain, direct deps: poolai + poolai-solana-adapter.
-#   This ignore drops with the last band that removes chrono.
-#   Until then this ignore keeps the gate honest-green; any NEW
-#   advisory still fails the gate.
-ignore = [
-    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained, not a vulnerability; jiff migration band 1 done (ui crates clean), 206 lines/98 files remain, plan in HANDOFF_NEW_SESSION.md" },
-]
+# No ignores: chrono (RUSTSEC-2026-0543, unmaintained) was migrated to
+# jiff band by band and removed as a direct dependency in band 7
+# (2026-12-20, docs/development/HANDOFF_NEW_SESSION.md). chrono remains
+# in Cargo.lock only transitively behind optional cloud-sdk deps
+# (aws-sign-v4), outside the default graphs checked here. Any advisory
+# in either graph fails the gate.

@@ -11,8 +11,11 @@ publish = false
 [dependencies]
 base64 = "0.22"
 bincode = "1.3"
-borsh = "1.5"
-chrono = { version = "0.4", features = ["serde"] }
+borsh = { version = "1.5", features = ["derive"] } # instruction.rs derives BorshSerialize/Deserialize; without this the adapter does not compile standalone (found band 7)
+# chrono unmaintained (RUSTSEC-2026-0543): migrated to jiff via the
+# central poolai-ui-core::time module, band 7 (2026-12-20); NDJSON
+# emitted_at wire format byte-identical to chrono serde.
+poolai-ui-core = { path = "../poolai-ui-core" }
 reqwest = { version = "0.13", features = ["json", "blocking", "rustls"], default-features = false }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
