@@ -11946,9 +11946,16 @@
       "label": "raft_auth_integration.rs",
       "layer": "L3",
       "path": "tests/raft_auth_integration.rs"
+    },
+    {
+      "auto_synced": true,
+      "id": "src_cloud_providers_aws_sigv4_rs",
+      "label": "aws_sigv4.rs",
+      "layer": "L3",
+      "path": "src/cloud/providers/aws_sigv4.rs"
     }
   ],
-  "revision": 515,
+  "revision": 516,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",
