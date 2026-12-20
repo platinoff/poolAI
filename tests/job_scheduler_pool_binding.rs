@@ -5,6 +5,7 @@ use axum::http::{Request, StatusCode};
 use axum::Router;
 use poolai::core::state::ApiContext;
 use poolai::network::api::create_api_routes;
+use poolai::network::auth::{generate_token, UserRole};
 use poolai::pool::worker::{Worker, WorkerConfig};
 use poolai::pool::{LoadBalancingStrategy, Pool, PoolConfig};
 use serde_json::Value;
@@ -63,6 +64,8 @@ async fn app_with_pool_workers() -> Router {
 }
 
 async fn post_json(app: &Router, uri: &str, body: &str) -> (StatusCode, Value) {
+    // UIX-8.2a: jobs write routes require a bearer token; admin covers create.
+    let token = generate_token("pool-binding-test", UserRole::Admin).expect("token");
     let response = app
         .clone()
         .oneshot(
@@ -70,6 +73,7 @@ async fn post_json(app: &Router, uri: &str, body: &str) -> (StatusCode, Value) {
                 .method("POST")
                 .uri(uri)
                 .header("content-type", "application/json")
+                .header("authorization", format!("Bearer {token}"))
                 .body(Body::from(body.to_string()))
                 .unwrap(),
         )

@@ -15,6 +15,25 @@ fn grid_app() -> Router {
         .with_state(ApiContext::default())
 }
 
+/// The job store and grid metrics are process-global: parallel tests in this
+/// binary interfere. When `test-utils` is on (CI) take the shared state lock.
+#[cfg(feature = "test-utils")]
+fn state_lock() -> std::sync::MutexGuard<'static, ()> {
+    poolai::test_support::global_state_lock()
+}
+
+#[cfg(feature = "test-utils")]
+macro_rules! state_guard {
+    () => {
+        let _guard = state_lock();
+    };
+}
+
+#[cfg(not(feature = "test-utils"))]
+macro_rules! state_guard {
+    () => {};
+}
+
 async fn request_json(
     app: &Router,
     method: &str,
@@ -75,6 +94,7 @@ fn result_envelope(job_id: &str, lease_epoch: Option<u64>) -> Value {
 
 #[tokio::test]
 async fn grid_envelope_job_with_peer_leases_job() {
+    state_guard!();
     let app = grid_app();
     let job_id = format!(
         "ph-s144-grid-{}",
@@ -108,6 +128,7 @@ async fn grid_envelope_job_with_peer_leases_job() {
 
 #[tokio::test]
 async fn grid_envelope_job_without_peer_stays_scheduled() {
+    state_guard!();
     let app = grid_app();
     let job_id = format!(
         "ph-s144-grid-nopeer-{}",
@@ -134,6 +155,7 @@ async fn grid_envelope_job_without_peer_stays_scheduled() {
 
 #[tokio::test]
 async fn grid_envelope_result_stale_lease_epoch_rejected() {
+    state_guard!();
     let app = grid_app();
     let job_id = format!(
         "ph-s144-grid-result-{}",
@@ -169,6 +191,7 @@ async fn grid_envelope_result_stale_lease_epoch_rejected() {
 
 #[tokio::test]
 async fn grid_envelope_result_matching_epoch_completes_job() {
+    state_guard!();
     let app = grid_app();
     let job_id = format!(
         "ph-s144-grid-ok-{}",
