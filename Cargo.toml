@@ -798,7 +798,7 @@ path = "tests/galaxy_horizon_bands_02.rs"
 required-features = ["test-utils", "prometheus"]
 
 [features]
-default = []
+default = ["topcoat-ui"]
 # JWT authentication (optional - requires native toolchain: gcc/dlltool on Windows GNU)
 # Use: cargo build --features jwt
 # Note: Without this feature, uses fallback base64 encoding (dev only, NOT SECURE)

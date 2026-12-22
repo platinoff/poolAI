@@ -1,5 +1,12 @@
 # Передача контексту новій сесії (PoolAI)
 
+## 2026-12-22 (SubQ Windows): `topcoat-ui` flipped to default (TC-9c)
+- `Cargo.toml`: `default = ["topcoat-ui"]`; axum UI лишається через `--no-default-features` (окремої `ui-legacy` фічі нема). Топкоут-шел обслуговує 11 read-only `/ui` сторінок + guarded write procedures, решта йде в axum через `TowerRoute`; TLS-шлях лишається `axum_server`.
+- FM `MODULE-TOPCOAT-UI` оновлено (default on, статус Default UI); AGENTS не мав topcoat-рядків; ratio не змінюється (код уже Rust).
+- Локальний гейт: `cargo gate` **PASS 198.1s** (fmt 6.3 · ratio 95.83% · deny обидва графи · clippy 7.2 · lib 647/0/1 ignored, прогін 44.8s). `cargo check -p poolai --lib` на default PASS 4m52s.
+- Повний `cargo test-ci` — лише GitHub Actions (owner policy 2026-11-18); CI-вердикт цієї банди перевірити після push.
+- Локальний `.gitignore` власника (`data/poolai-8091.log`) не стейджився.
+
 ## Пост-приймальний фікс 2026-12-20 (SubQ Windows): cloud-sdk SigV4 після chrono→jiff
 - CI **#1773** (run 50650858360, `main` `6a6a2cba9`, post-merge) червоний на блокуючому кроці `Lint with clippy (cloud-sdk feature)` обох ОС: `src/cloud/providers/aws.rs` передавав jiff `UtcTimestamp` у `AwsSign::new` (`aws-sign-v4 0.3` вимагає `chrono::DateTime<Utc>`, E0308) і кликав `datetime.format(...)` (у jiff немає, E0599). Причина — chrono→jiff банда 6 (`19e7e8ecc`): код перейшов на `time::now()`, а крейт-підписувач лишився chrono-вимогливим; на Linux-банді cloud-sdk граф не компілювався (OOM), тож регресію зловив CI.
 - Фікс: first-party SigV4 signer `src/cloud/providers/aws_sigv4.rs` (jiff `UtcTimestamp` + `hmac 0.12` / `sha2 0.10` / `hex 0.4` / `reqwest::Url`, уже прямі залежності; канонічні URI/query/headers, payload hash, `AWS4-HMAC-SHA256` scope). `aws.rs` (EC2 RunInstances + ECS RunTask REST-fallback) тепер кличе `sign_v4(...)`, `X-Amz-Date` через `strftime`. `aws-sign-v4` прибрано з `Cargo.toml` і зі списку фічі `cloud-sdk`; Cargo.lock −118 рядків (`aws-sign-v4`, `android_system_properties`, chrono-варіантів менше). `deny.toml`-коментар і `docs/cloud/CLOUD_SDK_STATUS.md` / `docs/development/CLOUD_SDK_SETUP.md` оновлені; chrono лишається в lock тільки транзитивно (k8s-openapi під cloud-sdk, teloxide під tgbot) — поза default-графами deny.
