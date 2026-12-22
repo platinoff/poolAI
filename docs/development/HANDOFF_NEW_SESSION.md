@@ -1,5 +1,12 @@
 # Передача контексту новій сесії (PoolAI)
 
+## 2026-12-22 (SubQ Windows): browser wasm UI removed (TC-6 / TC-9d wasm slice)
+- Канон 2027: wasm лишається лише для compute, UI-browser wasm прибрано. Видалено крейт `crates/poolai-ui-wasm` (3 файли, lib 1107 рядків) з workspace, `src/ui/wasm_static.rs` (132), `bin/build-ui-wasm.sh`, `src/ui/wasm/README.md`, wasm32-target у `.cargo/config.toml` і регресійний `tests/multi_module_admin_wasm_regression.rs`. З `poolai-ui-core` прибрано 5 browser-only модулів (admin_dom 50 · api_error 144 · grid_verification 73 · lease 112 · updates_compat 47 = 426 рядків); `prometheus` лишився бо його внутрішньо вживає `stand_smoke_metrics`.
+- Легасі axum HTML UI **лишається** (Topcoat покриває лише 11 read-only сторінок + 13 write procedures; рішення власника 2026-12-22). Щоб сторінки не ламались без wasm, додано `src/ui/admin_ui_helpers.js` — простий JS-fallback об'єкта `window.poolaiUiWasm` (форматери й підписи, жодного .wasm не вантажиться); renderer-strips, які були wasm-only, тепер просто не рендеряться (guarded calls).
+- Оновлено: README (без wasm-крейта), тести, що пінили wasm-модуль (jobs, grid_pricing, payout_batch, updates_compat, dashboard/login shell, galaxy_horizon_bands_02), vision canon (revision 517, −11 вузлів / −8 ребер).
+- Локальний гейт: `cargo gate` **PASS 161.8s** (fmt 7.2 · ratio 95.83% · deny обидва графи · clippy 64.6 · lib 644/0/1 ignored). `cargo clippy -p poolai --lib --features enterprise -D warnings` чисто; `test galaxy_horizon_bands_02 --features test-utils,prometheus -- --test-threads=1` 93/93 (у паралельному прогоні один пре-існуючий тест флейкнув, ізольовано зелений).
+- Повний `cargo test-ci` — лише GitHub Actions (owner policy); CI-вердикт перевірити після push. Локальний `.gitignore` власника не стейджився.
+
 ## 2026-12-22 (SubQ Windows): `topcoat-ui` flipped to default (TC-9c)
 - `Cargo.toml`: `default = ["topcoat-ui"]`; axum UI лишається через `--no-default-features` (окремої `ui-legacy` фічі нема). Топкоут-шел обслуговує 11 read-only `/ui` сторінок + guarded write procedures, решта йде в axum через `TowerRoute`; TLS-шлях лишається `axum_server`.
 - FM `MODULE-TOPCOAT-UI` оновлено (default on, статус Default UI); AGENTS не мав topcoat-рядків; ratio не змінюється (код уже Rust).

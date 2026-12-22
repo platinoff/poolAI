@@ -126,12 +126,7 @@ pub async fn admin_grid_pricing() -> Html<String> {
       }
     }
 
-    if (window.poolaiUiWasm && (window.poolaiUiWasm.ready || window.poolaiUiWasm.failed)) {
-      startGridPricingPage();
-    } else {
-      window.addEventListener('poolai-ui-wasm-ready', startGridPricingPage, { once: true });
-      setTimeout(startGridPricingPage, 2500);
-    }
+    startGridPricingPage();
     "#;
 
     admin_layout_grid_pricing(
@@ -214,13 +209,11 @@ async fn admin_grid_pricing_page_includes_form_and_api() {
 }
 
 #[tokio::test]
-async fn admin_grid_pricing_page_wires_poolai_ui_wasm_module() {
+async fn admin_grid_pricing_page_has_no_wasm_module() {
     let html = admin_grid_pricing().await.0;
-    assert!(html.contains("type=\"module\""));
-    assert!(html.contains("/ui/wasm/poolai_ui_wasm.js"));
-    assert!(html.contains("window.poolaiUiWasm"));
-    assert!(html.contains("poolai-ui-wasm-ready"));
-    assert!(html.contains("window.poolaiUiWasm.formatUsdMicro"));
+    assert!(!html.contains("/ui/wasm/"));
+    assert!(!html.contains("poolai-ui-wasm-ready"));
+    assert!(html.contains("formatUsdMicro"));
     assert!(!html.contains("formatUsdMicroFallback"));
 }
 

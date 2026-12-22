@@ -73,10 +73,9 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn admin_payout_batch_includes_wasm_renderer_ph_s564() {
+    async fn admin_payout_batch_has_no_wasm_module_ph_s564() {
         let html = admin_payout_batch().await.0;
-        assert!(html.contains("/ui/wasm/poolai_ui_wasm.js"));
-        assert!(html.contains("renderPayoutBatchPanelHtml"));
+        assert!(!html.contains("/ui/wasm/"));
         assert!(html.contains("payout-batch-panel"));
         assert!(html.contains("/api/v1/grid/settlement-metrics"));
         assert!(html.contains("/api/v1/grid/trust-metrics"));

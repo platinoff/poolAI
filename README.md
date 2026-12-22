@@ -56,7 +56,7 @@ PoolAI is a comprehensive distributed system for managing AI mining pools with i
   <img src="docs/assets/architecture.svg" alt="PoolAI architecture: clients, axum network layer, services, domain modules (pool, raid/Raft, vm, ml, cloud), workspace crates" width="100%">
 </p>
 
-Layers follow the code: `src/network/` (axum router, auth, discovery, enterprise API) → `src/services/` → domain modules (`pool`, `raid`, `vm`, `ml`, `cloud`, `grid`, `job`, `memory`, `rewards`, `runtime`, `platform`) → workspace crates (`poolai-ui-core`, `poolai-ui-wasm`, `poolai-solana-adapter`, `poolai-rig-sandbox`). Binaries: `poolai` (server, default-run), `poolai-worker`, `poolai-telegram-bot`, plus audit/stand tools (`poolai-loc-audit`, `poolai-openapi-gap-audit`, `poolai-vision-sync`, …).
+Layers follow the code: `src/network/` (axum router, auth, discovery, enterprise API) → `src/services/` → domain modules (`pool`, `raid`, `vm`, `ml`, `cloud`, `grid`, `job`, `memory`, `rewards`, `runtime`, `platform`) → workspace crates (`poolai-ui-core`, `poolai-solana-adapter`, `poolai-rig-sandbox`). Binaries: `poolai` (server, default-run), `poolai-worker`, `poolai-telegram-bot`, plus audit/stand tools (`poolai-loc-audit`, `poolai-openapi-gap-audit`, `poolai-vision-sync`, …).
 
 **No Python** in the repository (0× `.py`; ML/TurboQuant — `src/ml/` on Rust). OpenAPI route audit: `cargo run --bin poolai-openapi-gap-audit`. Cursor agents: [`.cursor/rules/runtime-stack-policy.mdc`](.cursor/rules/runtime-stack-policy.mdc).
 

@@ -1477,19 +1477,7 @@
       "auto_synced": true,
       "from": "crate_solana",
       "kind": "implements",
-      "to": "crates_poolai_ui_core_src_api_error_rs"
-    },
-    {
-      "auto_synced": true,
-      "from": "crate_solana",
-      "kind": "implements",
       "to": "crates_poolai_ui_core_src_format_rs"
-    },
-    {
-      "auto_synced": true,
-      "from": "crate_solana",
-      "kind": "implements",
-      "to": "crates_poolai_ui_core_src_lease_rs"
     },
     {
       "auto_synced": true,
@@ -1514,24 +1502,6 @@
       "from": "crate_solana",
       "kind": "implements",
       "to": "crates_poolai_ui_core_src_validate_rs"
-    },
-    {
-      "auto_synced": true,
-      "from": "crate_solana",
-      "kind": "implements",
-      "to": "crates_poolai_ui_wasm_Cargo_toml"
-    },
-    {
-      "auto_synced": true,
-      "from": "crate_solana",
-      "kind": "implements",
-      "to": "crates_poolai_ui_wasm_README_md"
-    },
-    {
-      "auto_synced": true,
-      "from": "crate_solana",
-      "kind": "implements",
-      "to": "crates_poolai_ui_wasm_src_lib_rs"
     },
     {
       "auto_synced": true,
@@ -1703,12 +1673,6 @@
     },
     {
       "auto_synced": true,
-      "from": "crate_solana",
-      "kind": "implements",
-      "to": "crates_poolai_ui_core_src_updates_compat_rs"
-    },
-    {
-      "auto_synced": true,
       "from": "handoff",
       "kind": "session-tracks",
       "to": "_cursor_rules_autonomous_orchestrator_mdc"
@@ -1781,12 +1745,6 @@
     },
     {
       "auto_synced": true,
-      "from": "crate_solana",
-      "kind": "implements",
-      "to": "crates_poolai_ui_core_src_admin_dom_rs"
-    },
-    {
-      "auto_synced": true,
       "from": "galaxy_grid",
       "kind": "implements",
       "to": "src_grid_galaxy_capability_doc_rs"
@@ -1832,12 +1790,6 @@
       "from": "crate_solana",
       "kind": "implements",
       "to": "crates_poolai_ui_core_src_galaxy_virtual_nodes_rs"
-    },
-    {
-      "auto_synced": true,
-      "from": "crate_solana",
-      "kind": "implements",
-      "to": "crates_poolai_ui_core_src_grid_verification_rs"
     },
     {
       "auto_synced": true,
@@ -6237,30 +6189,10 @@
     },
     {
       "auto_synced": true,
-      "id": "crates_poolai_ui_core_src_lease_rs",
-      "label": "lease.rs",
-      "layer": "L3",
-      "path": "crates/poolai-ui-core/src/lease.rs",
-      "sprints": [
-        "PH-S146"
-      ]
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_pricing_rs",
       "label": "pricing.rs",
       "layer": "L3",
       "path": "crates/poolai-ui-core/src/pricing.rs",
-      "sprints": [
-        "PH-S146"
-      ]
-    },
-    {
-      "auto_synced": true,
-      "id": "crates_poolai_ui_core_src_api_error_rs",
-      "label": "api_error.rs",
-      "layer": "L3",
-      "path": "crates/poolai-ui-core/src/api_error.rs",
       "sprints": [
         "PH-S146"
       ]
@@ -6293,38 +6225,6 @@
       "path": "crates/poolai-ui-core/src/ml.rs",
       "sprints": [
         "PH-S146"
-      ]
-    },
-    {
-      "auto_synced": true,
-      "id": "crates_poolai_ui_wasm_Cargo_toml",
-      "label": "poolai-ui-wasm Cargo.toml",
-      "layer": "L3",
-      "path": "crates/poolai-ui-wasm/Cargo.toml",
-      "sprints": [
-        "PH-S147"
-      ]
-    },
-    {
-      "auto_synced": true,
-      "id": "crates_poolai_ui_wasm_src_lib_rs",
-      "label": "poolai-ui-wasm lib.rs",
-      "layer": "L3",
-      "path": "crates/poolai-ui-wasm/src/lib.rs",
-      "sprints": [
-        "PH-S147",
-        "PH-S151",
-        "PH-S152"
-      ]
-    },
-    {
-      "auto_synced": true,
-      "id": "src_ui_wasm_README_md",
-      "label": "ui/wasm README",
-      "layer": "L3",
-      "path": "src/ui/wasm/README.md",
-      "sprints": [
-        "PH-S147"
       ]
     },
     {
@@ -8511,20 +8411,6 @@
     },
     {
       "auto_synced": true,
-      "id": "crates_poolai_ui_wasm_README_md",
-      "label": "README.md",
-      "layer": "L4",
-      "path": "crates/poolai-ui-wasm/README.md"
-    },
-    {
-      "auto_synced": true,
-      "id": "src_ui_wasm_static_rs",
-      "label": "wasm_static.rs",
-      "layer": "L3",
-      "path": "src/ui/wasm_static.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "crates_poolai_ui_core_src_table_rs",
       "label": "table.rs",
       "layer": "L4",
@@ -8813,13 +8699,6 @@
     },
     {
       "auto_synced": true,
-      "id": "crates_poolai_ui_core_src_updates_compat_rs",
-      "label": "updates_compat.rs",
-      "layer": "L4",
-      "path": "crates/poolai-ui-core/src/updates_compat.rs"
-    },
-    {
-      "auto_synced": true,
       "id": "tests_grid_seed_inventory_integration_rs",
       "label": "grid_seed_inventory_integration.rs",
       "layer": "L3",
@@ -8908,13 +8787,6 @@
       "label": "virtual-development-team.mdc",
       "layer": "L1",
       "path": ".cursor/rules/virtual-development-team.mdc"
-    },
-    {
-      "auto_synced": true,
-      "id": "crates_poolai_ui_core_src_admin_dom_rs",
-      "label": "admin_dom.rs",
-      "layer": "L4",
-      "path": "crates/poolai-ui-core/src/admin_dom.rs"
     },
     {
       "auto_synced": true,
@@ -9034,13 +8906,6 @@
       "label": "galaxy_virtual_nodes.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/galaxy_virtual_nodes.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "crates_poolai_ui_core_src_grid_verification_rs",
-      "label": "grid_verification.rs",
-      "layer": "L4",
-      "path": "crates/poolai-ui-core/src/grid_verification.rs"
     },
     {
       "auto_synced": true,
@@ -9902,13 +9767,6 @@
       "label": "multi_module_depth.rs",
       "layer": "L4",
       "path": "crates/poolai-ui-core/src/multi_module_depth.rs"
-    },
-    {
-      "auto_synced": true,
-      "id": "tests_multi_module_admin_wasm_regression_rs",
-      "label": "multi_module_admin_wasm_regression.rs",
-      "layer": "L3",
-      "path": "tests/multi_module_admin_wasm_regression.rs"
     },
     {
       "auto_synced": true,
@@ -11953,9 +11811,16 @@
       "label": "aws_sigv4.rs",
       "layer": "L3",
       "path": "src/cloud/providers/aws_sigv4.rs"
+    },
+    {
+      "auto_synced": true,
+      "id": "src_ui_admin_ui_helpers_js",
+      "label": "admin_ui_helpers.js",
+      "layer": "L3",
+      "path": "src/ui/admin_ui_helpers.js"
     }
   ],
-  "revision": 516,
+  "revision": 517,
   "sprint_queue": [
     {
       "acceptance": ".agents/skills/abracadabra/` роутить продукт (poolai \\",

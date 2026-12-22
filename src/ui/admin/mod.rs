@@ -112,8 +112,6 @@ pub fn create_admin_routes() -> Router<ApiContext> {
         .route("/admin/config", get(config::admin_config))
 }
 
-pub use crate::ui::wasm_static::POOLAI_UI_WASM_MODULE;
-
 /// Admin panel layout function - shared across all admin pages
 #[allow(dead_code)] // test-only helper (pages use per-module slim layouts)
 pub fn admin_layout(
@@ -127,7 +125,6 @@ pub fn admin_layout(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -145,7 +142,6 @@ pub fn admin_layout_dashboard(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -163,7 +159,6 @@ pub fn admin_layout_audit(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -181,7 +176,6 @@ pub fn admin_layout_tenants(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -199,7 +193,6 @@ pub fn admin_layout_security(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -217,7 +210,6 @@ pub fn admin_layout_topology(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -235,7 +227,6 @@ pub fn admin_layout_instances(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -253,7 +244,6 @@ pub fn admin_layout_vm(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -271,7 +261,6 @@ pub fn admin_layout_users(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -289,7 +278,6 @@ pub fn admin_layout_config(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -307,7 +295,6 @@ pub fn admin_layout_jobs(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -325,7 +312,6 @@ pub fn admin_layout_raid(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -343,7 +329,6 @@ pub fn admin_layout_grid_pricing(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -361,7 +346,6 @@ pub fn admin_layout_monitoring(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -379,7 +363,6 @@ pub fn admin_layout_updates_compat(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -397,7 +380,6 @@ pub fn admin_layout_workers(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
@@ -415,18 +397,16 @@ pub fn admin_layout_libs(
         title_i18n_key,
         title_fallback,
         body_html,
-        POOLAI_UI_WASM_MODULE,
         script_js,
         &i18n_patch,
     )
 }
 
-/// Like [`admin_layout`] but inserts a `<script type="module">` before the page IIFE (PH-S151 wasm wiring).
+/// Shared admin page layout (PH-S151; the wasm module script was removed in TC-6).
 pub fn admin_layout_with_module_script(
     title_i18n_key: &str,
     title_fallback: &str,
     body_html: &str,
-    module_script: &str,
     script_js: &str,
     i18n_patch_script: &str,
 ) -> Html<String> {
@@ -437,7 +417,11 @@ pub fn admin_layout_with_module_script(
     );
     let i18n_js = include_str!("../i18n_core.js");
     let theme_js = include_str!("../admin_theme.js");
-    let common_js = include_str!("../admin_common.js");
+    let common_js = format!(
+        "{}\n{}",
+        include_str!("../admin_common.js"),
+        include_str!("../admin_ui_helpers.js"),
+    );
     let modal_js = include_str!("../admin_modal_a11y.js");
     let charts_js = include_str!("../admin_charts.js");
     let i18n_patch = i18n_patch_script;
@@ -455,15 +439,6 @@ pub fn admin_layout_with_module_script(
     let power_patch = poolai_ui_core::i18n::admin_power_patch_script();
     let power_panel_script = poolai_ui_core::owner_ops_depth::admin_power_panel_script();
     let power_modal_html = poolai_ui_core::owner_ops_depth::admin_power_modal_html();
-    let module_block = if module_script.is_empty() {
-        String::new()
-    } else {
-        format!(
-            r#"<script type="module">
-{module_script}
-</script>"#
-        )
-    };
 
     let html = format!(
         r#"<!DOCTYPE html>
@@ -548,7 +523,6 @@ pub fn admin_layout_with_module_script(
   <script>{common_js}</script>
   <script>{modal_js}</script>
   <script>{charts_js}</script>
-  {module_block}
   <script>
     (function() {{
       function adminSyncDocTitle() {{
@@ -604,7 +578,6 @@ pub fn admin_layout_with_module_script(
         common_js = common_js,
         modal_js = modal_js,
         charts_js = charts_js,
-        module_block = module_block,
         script = script_js
     );
 
@@ -1000,14 +973,6 @@ fn admin_charts_line_chart_wasm_only_ph_s921() {
 fn admin_charts_sparkline_line_regression_ph_s922() {
     assert_admin_charts_sparkline_wasm_only();
     assert_admin_charts_line_chart_wasm_only();
-}
-
-#[test]
-fn build_ui_wasm_script_gate_ph_s923() {
-    let script = include_str!("../../../bin/build-ui-wasm.sh");
-    assert!(script.contains("poolai-ui-wasm"));
-    assert!(script.contains("wasm32-unknown-unknown"));
-    assert!(script.contains("wasm-bindgen"));
 }
 
 #[test]

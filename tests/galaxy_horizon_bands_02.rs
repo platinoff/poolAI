@@ -8811,9 +8811,6 @@ mod galaxy_horizon_s920_integration {
         );
         assert!(line.contains("metric-chart-container"));
         assert!(line.contains("latency_ms"));
-
-        let build_script = include_str!("../bin/build-ui-wasm.sh");
-        assert!(build_script.contains("poolai-ui-wasm"));
     }
 }
 

@@ -1,14 +1,13 @@
 //! Shared admin UI validators and formatters (PH-S146).
 //!
 //! Parity targets: `src/ui/admin_common.js`, embedded JS in `src/ui/admin/*.rs`,
-//! and `src/ui/admin_charts.js`. Browser WASM exports: `crates/poolai-ui-wasm` (PH-S147).
+//! and `src/ui/admin_charts.js`. Browser WASM UI exports removed in TC-6
+//! (wasm stays for compute only).
 
 pub mod admin_common_depth;
-pub mod admin_dom;
 pub mod admin_tables_forms_depth;
 pub mod admin_vm_workers;
 pub mod admin_wasm_slim_depth;
-pub mod api_error;
 pub mod audit_admin_ops_depth;
 pub mod audit_api_contracts_depth;
 pub mod audit_depth;
@@ -48,12 +47,10 @@ pub mod gpu_limits_migration6_depth;
 pub mod gpu_limits_store;
 pub mod grid_metrics_parity_depth;
 pub mod grid_replication_pricing;
-pub mod grid_verification;
 pub mod i18n;
 pub mod instances;
 pub mod integration_gap_depth;
 pub mod jobs;
-pub mod lease;
 pub mod libs;
 pub mod memory;
 pub mod ml;
@@ -126,7 +123,6 @@ pub mod time;
 pub mod topology;
 pub mod trust;
 pub mod ui_debug_depth;
-pub mod updates_compat;
 pub mod validate;
 pub mod vision_map_depth;
 pub mod vm;

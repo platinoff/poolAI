@@ -368,12 +368,7 @@ pub async fn admin_jobs() -> Html<String> {
       setInterval(loadJobs, 10000);
     }
 
-    if (window.poolaiUiWasm && (window.poolaiUiWasm.ready || window.poolaiUiWasm.failed)) {
-      startJobsPage();
-    } else {
-      window.addEventListener('poolai-ui-wasm-ready', startJobsPage, { once: true });
-      setTimeout(startJobsPage, 2500);
-    }
+    startJobsPage();
     "#;
 
     admin_layout_jobs(
@@ -464,7 +459,7 @@ async fn admin_jobs_page_includes_store_badge_and_list() {
     assert!(html.contains("leaseStateKey"));
     assert!(html.contains("leaseStateLabel"));
     assert!(!html.contains("leaseStateFallback"));
-    assert!(html.contains("poolai-ui-wasm-ready"));
+    assert!(!html.contains("poolai-ui-wasm-ready"));
     assert!(html.contains("leaseStateLabel"));
     assert!(html.contains("lease_expires_at"));
     assert!(html.contains("leaseOwnerCell"));

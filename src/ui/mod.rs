@@ -37,8 +37,6 @@ mod admin;
 #[cfg(feature = "enterprise")]
 pub use admin::create_admin_routes;
 
-mod wasm_static;
-
 #[cfg(feature = "topcoat-ui")]
 pub mod topcoat_ui;
 
@@ -92,8 +90,6 @@ pub fn create_ui_routes() -> Router<ApiContext> {
         .route("/topology", get(topology_page))
         .route("/grid", get(grid_page))
         .route("/help", get(help_page));
-
-    let router = router.merge(wasm_static::ui_wasm_routes());
 
     // UIX-8.1: never render dead admin/dashboard/component/theme links. These
     // read-only explanatory fallbacks are harmless when `enterprise` is off;
@@ -939,7 +935,6 @@ fn layout(
 
   <div id="aria_live_region" aria-live="polite" aria-atomic="true" style="position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden;"></div>
 
-  {wasm_module}
   <script>
   {script}
   </script>
@@ -972,19 +967,9 @@ fn layout(
         style_select = style_select,
         high_contrast_value = high_contrast_value,
         main_content_id = main_content_id,
-        wasm_module = ui_wasm_module_block(),
     );
 
     Html(html)
-}
-
-fn ui_wasm_module_block() -> String {
-    format!(
-        r#"<script type="module">
-{module}
-</script>"#,
-        module = wasm_static::POOLAI_UI_WASM_MODULE
-    )
 }
 
 fn common_js() -> &'static str {
@@ -3966,7 +3951,6 @@ async fn login_page() -> Html<String> {
       </div>
     </div>
   </div>
-  {wasm_module}
   <script>
     {auth_dash_patch}
     {i18n_js}
@@ -3998,8 +3982,7 @@ async fn login_page() -> Html<String> {
         auth_dash_patch = auth_dash_patch,
         i18n_js = i18n_js,
         common_js = common_js(),
-        login_js = login_js,
-        wasm_module = ui_wasm_module_block()
+        login_js = login_js
     );
     Html(html)
 }
@@ -5817,18 +5800,19 @@ mod dashboard_a11y_tests {
     }
 
     #[tokio::test]
-    async fn dashboard_shell_includes_ui_wasm_module() {
+    async fn dashboard_shell_has_no_ui_wasm_module() {
         let html = workers_page().await.0;
-        assert!(html.contains(r#"type="module""#));
-        assert!(html.contains("poolai-ui-wasm-ready"));
+        assert!(!html.contains("poolai-ui-wasm"));
+        assert!(!html.contains("/ui/wasm/"));
         assert!(html.contains("formatLocaleTimeHms"));
         assert!(html.contains("poolaiUiWasmCall"));
     }
 
     #[tokio::test]
-    async fn login_page_includes_ui_wasm_module() {
+    async fn login_page_has_no_ui_wasm_module() {
         let html = super::login_page().await.0;
-        assert!(html.contains(r#"type="module""#));
+        assert!(!html.contains("poolai-ui-wasm"));
+        assert!(!html.contains("/ui/wasm/"));
         assert!(html.contains("formatIsoDatetime"));
         assert!(!html.contains("function apiErrMsg"));
     }

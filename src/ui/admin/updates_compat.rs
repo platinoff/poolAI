@@ -405,11 +405,7 @@ pub async fn admin_updates_compat() -> Html<String> {
       loadUpdatesCompatGovernanceStrip();
     }
 
-    if (window.poolaiUiWasm && (window.poolaiUiWasm.ready || window.poolaiUiWasm.failed)) {
-      startUpdatesCompatPage();
-    } else {
-      window.addEventListener('poolai-ui-wasm-ready', startUpdatesCompatPage, { once: true });
-    }
+    startUpdatesCompatPage();
     "#;
 
     admin_layout_updates_compat(
@@ -454,15 +450,11 @@ async fn admin_updates_compat_page_slim_updates_compat_i18n_patch_ph_s221() {
 }
 
 #[tokio::test]
-async fn admin_updates_compat_page_wires_poolai_ui_wasm_labels() {
+async fn admin_updates_compat_page_has_no_wasm_module() {
     let html = admin_updates_compat().await.0;
-    assert!(html.contains("type=\"module\""));
-    assert!(html.contains("/ui/wasm/poolai_ui_wasm.js"));
-    assert!(html.contains("window.poolaiUiWasm"));
-    assert!(html.contains("poolai-ui-wasm-ready"));
-    assert!(html.contains("window.poolaiUiWasm.compatStatusLabel"));
-    assert!(!html.contains("compatStatusLabelFallback"));
-    assert!(html.contains("protocolVersionLabel"));
+    assert!(!html.contains("/ui/wasm/"));
+    assert!(!html.contains("poolai-ui-wasm-ready"));
+    assert!(html.contains("startUpdatesCompatPage"));
 }
 
 #[tokio::test]

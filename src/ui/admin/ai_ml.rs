@@ -24,7 +24,6 @@ pub async fn admin_ai_ml() -> Html<String> {
         "admin.page.aiMl",
         "AI / ML",
         body,
-        "",
         script,
         &poolai_ui_core::i18n::memory_ai_ml_patch_script(),
     )
