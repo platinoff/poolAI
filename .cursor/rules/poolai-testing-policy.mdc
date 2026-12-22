@@ -78,7 +78,7 @@ bash bin/e2e-playwright.sh --start   # API smoke + UI; встановлює node
 | Sprint | Module | Rust canon |
 |--------|--------|------------|
 | PH-S1000 | wire smoke harness | `tests/multi_module_wire_smoke.rs` (top 5 grid `*-metrics`) |
-| PH-S1001 | admin wasm regression | `tests/multi_module_admin_wasm_regression.rs` + `cargo test -p poolai-ui-core` |
+| PH-S1001 | admin wasm regression (retired 2026-12-22 with the browser wasm UI) | `cargo test -p poolai-ui-core` |
 | PH-S1002 | stand smoke full suite | `tests/multi_module_stand_smoke_audit.rs` + `poolai-http-stand-smoke --json` |
 
 **Dual gate (PH-S1004):** `cargo test-ci` **and** `cargo run --bin poolai-openapi-gap-audit` (0 missing) — FM §5.12 band 35; API scope обов'язково обидва перед push.

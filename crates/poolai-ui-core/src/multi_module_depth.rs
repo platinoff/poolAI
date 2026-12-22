@@ -24,16 +24,16 @@ pub const MULTI_MODULE_BAND35_TOP5_GRID_APIS: &[&str] = &[
 ];
 
 /// Multi-module band canon (PH-S1000…S1002).
+///
+/// PH-S1001 (`tests/multi_module_admin_wasm_regression.rs`) was retired
+/// 2026-12-22 together with the browser wasm UI: the file is gone by design
+/// and the ui-core gate stays `cargo test -p poolai-ui-core`
+/// (see [`UI_CORE_FULL_TEST_GATE`]).
 pub const MULTI_MODULE_BAND35_CANON: &[(&str, &str, &str)] = &[
     (
         "PH-S1000",
         "multi_module_wire_smoke",
         "tests/multi_module_wire_smoke.rs",
-    ),
-    (
-        "PH-S1001",
-        "admin_wasm_regression",
-        "tests/multi_module_admin_wasm_regression.rs",
     ),
     (
         "PH-S1002",
@@ -119,7 +119,7 @@ mod tests {
             MultiModuleDepth::FullMultiModule
         );
         assert_eq!(MULTI_MODULE_BAND35_TOP5_GRID_APIS.len(), 5);
-        assert_eq!(MULTI_MODULE_BAND35_CANON.len(), 3);
+        assert_eq!(MULTI_MODULE_BAND35_CANON.len(), 2);
         assert_eq!(MULTI_MODULE_BAND35_ROWS.len(), 6);
     }
 }
