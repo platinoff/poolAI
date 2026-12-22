@@ -24,7 +24,12 @@ const LEGACY_SHA256_PREFIX: &str = "sha256$";
 /// OWASP-recommended order of magnitude for PBKDF2-HMAC-SHA256 (600k is the
 /// current OWASP figure; 210k keeps debug-build logins/tests usable on the
 /// owner's small hardware while staying ~5 orders above a bare SHA-256).
+/// Unit tests exercise the same code path with a token cost: a debug-build
+/// PBKDF2 at 210k is seconds per hash and dominated the lib suite (~63s).
+#[cfg(not(test))]
 const PBKDF2_ITERATIONS: u32 = 210_000;
+#[cfg(test)]
+const PBKDF2_ITERATIONS: u32 = 1_000;
 const PBKDF2_SALT_BYTES: usize = 16;
 
 fn pbkdf2_hmac_sha256(password: &[u8], salt: &[u8], iterations: u32) -> [u8; 32] {
