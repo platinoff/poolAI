@@ -77,7 +77,7 @@ Layers follow the code: `src/network/` (axum router, auth, discovery, enterprise
 
 **Версія в репозиторії:** `0.2.2` (див. `Cargo.toml`). **Робоча гілка:** `main`.
 
-Зрілий **MVP і модулі Stage 1–3** здані й покриті тестами; **Galaxy Grid wire:** PH-S65…S1918 ✅ (phase F Ratio96 stand smoke). **Rust ratio:** **95.83%** (`poolai-loc-audit`, 2026-12-18; hold **95%** advisory; docs/.md/.svg excluded from the denominator). **Vision:** manifest rev **516**. **§5.12:** **1** відкритих (band 114 ✅ · band 115 next) · tech **PH-SVC75…SVC84** Cursor **3.13.21** ✅ · наступна сесія **`абракадабра`** (band 115) — [`NEXT_SESSION_PROMPT.md`](docs/development/NEXT_SESSION_PROMPT.md).
+Зрілий **MVP і модулі Stage 1–3** здані й покриті тестами; **Galaxy Grid wire:** PH-S65…S1918 ✅ (phase F Ratio96 stand smoke). **Rust ratio:** **95.83%** (`poolai-loc-audit`, 2026-12-18; hold **95%** advisory; docs/.md/.svg excluded from the denominator). **Vision:** manifest rev **517**. **§5.12:** **1** відкритих (band 114 ✅ · band 115 next) · tech **PH-SVC75…SVC84** Cursor **3.13.21** ✅ · наступна сесія **`абракадабра`** (band 115) — [`NEXT_SESSION_PROMPT.md`](docs/development/NEXT_SESSION_PROMPT.md).
 
 **Репозиторій:** [github.com/platinoff/poolAI](https://github.com/platinoff/poolAI)
 
@@ -115,7 +115,7 @@ For a detailed status view see `docs/status/STABLE_STATE_SUMMARY.md`. Documentat
 
 **Наступна сесія (owner):** **`абракадабра`** — drain band 115 **PH-S1789…S1798** · [`NEXT_SESSION_PROMPT.md`](docs/development/NEXT_SESSION_PROMPT.md).
 
-**§5.12:** **1** відкритих (band 114 ✅ · band 115 next) · vision **rev 516** · last **PH-S1918** · next **PH-S1910**.
+**§5.12:** **1** відкритих (band 114 ✅ · band 115 next) · vision **rev 517** · last **PH-S1918** · next **PH-S1910**.
 
 **Tech (сьогодні):** Service **PH-SVC75…SVC84** — Cursor **3.13.21** research + rules/agents + vision Speeds/eye verify · [`CURSOR_UPDATE_RESEARCH_2026-07-27.md`](docs/development/CURSOR_UPDATE_RESEARCH_2026-07-27.md) · Auto-review · prior GH tokens **PH-SVC65…74** ✅ · open **PH-SVC34** (GH verify) · **PH-SVC35** OWNER Atlassian revoke.
 
