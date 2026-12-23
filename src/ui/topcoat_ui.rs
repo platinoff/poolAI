@@ -112,6 +112,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_grid_replication_pricing)
         .page(admin_payout_batch)
         .page(admin_network_profiles)
+        .page(admin_vm_page)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -1588,6 +1589,53 @@ async fn admin_network_profiles(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Admin VM management (TC-9b): the legacy `/ui/admin/vm` page's instance
+/// list and lifecycle forms. It reuses the already-guarded vm_create /
+/// vm_delete / vm_action procedures (same axum bars) and the `/ui/vm` script.
+#[cfg(feature = "enterprise")]
+#[page("/admin/vm")]
+async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("VM Management")</title></head>
+            <body>
+                <h1>("VM Management")</h1>
+                <div id="data"></div>
+                <form id="vm-create">
+                    <h2>("Create VM instance")</h2>
+                    <input id="vm-name" placeholder="name" required="required">
+                    <select id="vm-isolation">
+                        <option value="ProcessSandbox">"ProcessSandbox"</option>
+                        <option value="HardwareVm">"HardwareVm"</option>
+                    </select>
+                    <button type="submit">("Create")</button>
+                    <p id="vm-create-status" role="status"></p>
+                </form>
+                <form id="vm-delete">
+                    <h2>("Delete VM instance")</h2>
+                    <input id="vm-delete-id" placeholder="instance id (uuid)" required="required">
+                    <button type="submit">("Delete")</button>
+                    <p id="vm-delete-status" role="status"></p>
+                </form>
+                <form id="vm-action">
+                    <h2>("VM action")</h2>
+                    <input id="vm-action-id" placeholder="instance id (uuid)" required="required">
+                    <select id="vm-action-op">
+                        <option value="start">"start"</option>
+                        <option value="stop">"stop"</option>
+                        <option value="restart">"restart"</option>
+                    </select>
+                    <button type="submit">("Run")</button>
+                    <p id="vm-action-status" role="status"></p>
+                </form>
+                <script>(vm_script())</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -2378,6 +2426,31 @@ mod tests {
             .unwrap();
         assert!(body.contains("/api/v1/grid/network-profiles"));
         assert!(body.contains("network-profile-upsert-form"));
+        assert!(body.contains("id=\"data\""));
+    }
+
+    /// TC-9b: the admin VM page reuses the guarded VM procedures.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_vm_page_reuses_the_vm_procedures() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/vm"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "/api/v1/vm/instances",
+            "/api/topcoat/vm/create",
+            "/api/topcoat/vm/delete",
+            "/api/topcoat/vm/action",
+        ] {
+            assert!(body.contains(marker), "admin vm page lost {marker}");
+        }
         assert!(body.contains("id=\"data\""));
     }
 
