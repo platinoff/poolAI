@@ -108,6 +108,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_telegram_seats)
         .page(admin_seed_inventory)
         .page(admin_security_advisories)
+        .page(admin_grid_verification)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -1396,6 +1397,63 @@ async fn admin_security_advisories(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Polling glue for the grid verification page (TC-9b): the checker tasks
+/// and the verification metrics wires, read-only.
+#[cfg(feature = "enterprise")]
+fn admin_grid_verification_script() -> String {
+    r#"
+function gvHeaders() {
+  const token = localStorage.getItem('poolai_token') || '';
+  return token ? { authorization: 'Bearer ' + token } : {};
+}
+async function gvLoadInto(id, url) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  try {
+    const response = await fetch(url, { credentials: 'same-origin', headers: gvHeaders() });
+    const text = await response.text();
+    let body = text;
+    try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
+    const pre = document.createElement('pre');
+    pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
+    el.innerHTML = '';
+    el.appendChild(pre);
+  } catch (error) {
+    el.textContent = 'fetch error: ' + error;
+  }
+}
+function gvRefresh() {
+  gvLoadInto('data', '/api/v1/grid/verification-checker/tasks');
+  gvLoadInto('data2', '/api/v1/grid/verification-metrics');
+}
+gvRefresh();
+setInterval(gvRefresh, 10000);
+"#
+    .to_string()
+}
+
+/// Grid verification checker (TC-9b): the legacy read-only task/metrics view.
+#[cfg(feature = "enterprise")]
+#[page("/admin/grid-verification")]
+async fn admin_grid_verification(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Grid verification")</title></head>
+            <body>
+                <h1>("Grid verification")</h1>
+                <p>("Read-only view of pending Galaxy verification checker tasks (PH-S494).")</p>
+                <h2>("Checker tasks")</h2>
+                <div id="data"></div>
+                <h2>("Verification metrics")</h2>
+                <div id="data2"></div>
+                <script>(admin_grid_verification_script())</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -2106,6 +2164,25 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(response.status(), reqwest::StatusCode::OK);
+    }
+
+    /// TC-9b: the grid verification page keeps both read-only wires.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_grid_verification_page_keeps_both_wires() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/grid-verification"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        assert!(body.contains("/api/v1/grid/verification-checker/tasks"));
+        assert!(body.contains("/api/v1/grid/verification-metrics"));
+        assert!(body.contains("id=\"data\""));
     }
 
     /// TC-9b: tenant procedures keep the axum bars - create/delete are
