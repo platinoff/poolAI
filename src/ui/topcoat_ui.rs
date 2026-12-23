@@ -77,6 +77,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(libs)
         .page(vm_page)
         .page(raid)
+        .page(help)
         .route(memory_register)
         .route(reward_create)
         .route(job_create)
@@ -118,6 +119,7 @@ pub const MIGRATED_PAGES: &[&str] = &[
     "/ui/libs",
     "/ui/vm",
     "/ui/raid",
+    "/ui/help",
 ];
 
 fn page_doc<'a>(cx: &'a Cx, title: &'a str, script: String) -> impl View + 'a {
@@ -588,6 +590,50 @@ async fn raid(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Static help page (TC-9b): the same onboarding pointers as the legacy
+/// `/ui/help`, linking to the Topcoat pages (unmigrated targets fall through
+/// to the axum app).
+#[page("/ui/help")]
+async fn help(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Help")</title></head>
+            <body>
+                <h1>("Help")</h1>
+                <h2>("Getting started")</h2>
+                <p>"PoolAI is a local-first grid/router. Start read-only, then connect workers."</p>
+                <h3>("First run in 3 steps")</h3>
+                <ol>
+                    <li><a href="/ui/status">"Check status"</a>" - is the server up? "<code>"/api/v1/status"</code></li>
+                    <li><a href="/ui/workers">"Connect a worker"</a>" - register or inspect workers"</li>
+                    <li><a href="/ui/libs">"Register libraries"</a>" - models and weights"</li>
+                </ol>
+                <h3>("Pages")</h3>
+                <ul>
+                    <li><a href="/ui/status">"Status"</a>" - is PoolAI running?"</li>
+                    <li><a href="/ui/health">"Health"</a>" - database / memory / workers / GPU checks"</li>
+                    <li><a href="/ui/metrics">"Metrics"</a>" - system metrics"</li>
+                    <li><a href="/ui/workers">"Workers"</a>" - worker management"</li>
+                    <li><a href="/ui/libs">"Libs"</a>" - library management"</li>
+                    <li><a href="/ui/vm">"VM"</a>" - VM instance management"</li>
+                    <li><a href="/ui/raid">"RAID"</a>" - RAID artifact management"</li>
+                    <li><a href="/ui/jobs">"Jobs"</a>" - job layer status"</li>
+                    <li><a href="/ui/memory">"Memory"</a>" - memory shards"</li>
+                    <li><a href="/ui/discovery">"Discovery"</a>" - peers + virtual nodes"</li>
+                    <li><a href="/ui/rewards">"Rewards"</a>" - reward statistics"</li>
+                    <li><a href="/ui/ops">"Ops"</a>" - ratio96 operations wire"</li>
+                    <li><a href="/ui/instances">"Instances"</a>" - model instances"</li>
+                    <li><a href="/ui/topology">"Topology"</a>" - node resources"</li>
+                    <li><a href="/ui/grid">"Grid"</a>" - read-only grid metrics"</li>
+                </ul>
+                <p>"Write operations require authentication with an appropriate role. See "<a href="/ui/auth">"Login"</a>" if actions are disabled."</p>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -982,7 +1028,11 @@ mod tests {
                 .unwrap_or_else(|e| panic!("{path}: {e}"));
             assert_eq!(r.status(), reqwest::StatusCode::OK, "{path}");
             let body = r.text().await.unwrap();
-            assert!(body.contains("id=\"data\""), "{path} lost its data div");
+            // The poll pages render into a `data` div; the static help page
+            // has no wire to poll.
+            if *path != "/ui/help" {
+                assert!(body.contains("id=\"data\""), "{path} lost its data div");
+            }
         }
         // Everything else still reaches the axum app through the catch-all.
         let r = client.get(format!("{base}/marker")).send().await.unwrap();
