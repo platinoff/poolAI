@@ -109,6 +109,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_seed_inventory)
         .page(admin_security_advisories)
         .page(admin_grid_verification)
+        .page(admin_grid_replication_pricing)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -1270,34 +1271,42 @@ async fn admin_telegram_seats(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
-/// Read-only snapshot glue (TC-9b): one JSON wire polled on an interval with
-/// the legacy Bearer token.
+/// Read-only wire glue (TC-9b): every `(div id, url)` target is polled on an
+/// interval with the legacy Bearer token.
 #[cfg(feature = "enterprise")]
-fn snapshot_script(url: &str, interval_ms: u32) -> String {
+fn wires_script(targets: &[(&str, &str)], interval_ms: u32) -> String {
+    let mut calls = String::new();
+    for (id, url) in targets {
+        calls.push_str(&format!("  wireLoadInto('{id}', '{url}');\n"));
+    }
     r#"
-function snapshotLoad() {
-  const el = document.getElementById('data');
-  if (!el) return;
+function wireHeaders() {
   const token = localStorage.getItem('poolai_token') || '';
-  fetch('__URL__', {
-    credentials: 'same-origin',
-    headers: token ? { authorization: 'Bearer ' + token } : {},
-  })
-    .then(async (response) => {
-      const text = await response.text();
-      let body = text;
-      try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
-      const pre = document.createElement('pre');
-      pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
-      el.innerHTML = '';
-      el.appendChild(pre);
-    })
-    .catch((error) => { el.textContent = 'fetch error: ' + error; });
+  return token ? { authorization: 'Bearer ' + token } : {};
 }
-snapshotLoad();
-setInterval(snapshotLoad, __INTERVAL_MS__);
+async function wireLoadInto(id, url) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  try {
+    const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+    const text = await response.text();
+    let body = text;
+    try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
+    const pre = document.createElement('pre');
+    pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
+    el.innerHTML = '';
+    el.appendChild(pre);
+  } catch (error) {
+    el.textContent = 'fetch error: ' + error;
+  }
+}
+function wireRefresh() {
+__CALLS__
+}
+wireRefresh();
+setInterval(wireRefresh, __INTERVAL_MS__);
 "#
-    .replace("__URL__", url)
+    .replace("__CALLS__", &calls)
     .replace("__INTERVAL_MS__", &interval_ms.to_string())
 }
 
@@ -1314,7 +1323,7 @@ async fn admin_seed_inventory(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <h1>("Seed inventory")</h1>
                 <p>("Read-only coordinator seed inventory stub (Galaxy §5.5, PH-S195).")</p>
                 <div id="data"></div>
-                <script>(snapshot_script("/api/v1/grid/seed-inventory", 15000))</script>
+                <script>(wires_script(&[("data", "/api/v1/grid/seed-inventory")], 15000))</script>
             </body>
         </html>
     })
@@ -1397,41 +1406,6 @@ async fn admin_security_advisories(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
-/// Polling glue for the grid verification page (TC-9b): the checker tasks
-/// and the verification metrics wires, read-only.
-#[cfg(feature = "enterprise")]
-fn admin_grid_verification_script() -> String {
-    r#"
-function gvHeaders() {
-  const token = localStorage.getItem('poolai_token') || '';
-  return token ? { authorization: 'Bearer ' + token } : {};
-}
-async function gvLoadInto(id, url) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  try {
-    const response = await fetch(url, { credentials: 'same-origin', headers: gvHeaders() });
-    const text = await response.text();
-    let body = text;
-    try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
-    const pre = document.createElement('pre');
-    pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
-    el.innerHTML = '';
-    el.appendChild(pre);
-  } catch (error) {
-    el.textContent = 'fetch error: ' + error;
-  }
-}
-function gvRefresh() {
-  gvLoadInto('data', '/api/v1/grid/verification-checker/tasks');
-  gvLoadInto('data2', '/api/v1/grid/verification-metrics');
-}
-gvRefresh();
-setInterval(gvRefresh, 10000);
-"#
-    .to_string()
-}
-
 /// Grid verification checker (TC-9b): the legacy read-only task/metrics view.
 #[cfg(feature = "enterprise")]
 #[page("/admin/grid-verification")]
@@ -1448,7 +1422,29 @@ async fn admin_grid_verification(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <div id="data"></div>
                 <h2>("Verification metrics")</h2>
                 <div id="data2"></div>
-                <script>(admin_grid_verification_script())</script>
+                <script>(wires_script(&[("data", "/api/v1/grid/verification-checker/tasks"), ("data2", "/api/v1/grid/verification-metrics")], 10000))</script>
+            </body>
+        </html>
+    })
+}
+
+/// Grid replication/pricing metrics (TC-9b): the legacy read-only counters.
+#[cfg(feature = "enterprise")]
+#[page("/admin/grid-replication-pricing")]
+async fn admin_grid_replication_pricing(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Grid replication/pricing")</title></head>
+            <body>
+                <h1>("Grid replication/pricing")</h1>
+                <p>("Read-only Galaxy replication tier and pricing oracle counters (PH-S690/S691).")</p>
+                <h2>("Replication metrics")</h2>
+                <div id="data"></div>
+                <h2>("Pricing metrics")</h2>
+                <div id="data2"></div>
+                <script>(wires_script(&[("data", "/api/v1/grid/replication-metrics"), ("data2", "/api/v1/grid/pricing-metrics")], 15000))</script>
             </body>
         </html>
     })
@@ -2182,6 +2178,25 @@ mod tests {
             .unwrap();
         assert!(body.contains("/api/v1/grid/verification-checker/tasks"));
         assert!(body.contains("/api/v1/grid/verification-metrics"));
+        assert!(body.contains("id=\"data\""));
+    }
+
+    /// TC-9b: the replication/pricing page keeps both read-only counters.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_grid_replication_pricing_page_keeps_both_counters() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/grid-replication-pricing"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        assert!(body.contains("/api/v1/grid/replication-metrics"));
+        assert!(body.contains("/api/v1/grid/pricing-metrics"));
         assert!(body.contains("id=\"data\""));
     }
 
