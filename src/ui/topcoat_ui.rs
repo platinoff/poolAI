@@ -105,6 +105,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
     let builder = builder
         .page(admin_tenants)
         .page(admin_ai_ml)
+        .page(admin_telegram_seats)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete);
@@ -1217,6 +1218,54 @@ async fn admin_ai_ml(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Polling glue for the Telegram seats page (TC-9b): read-only snapshot.
+#[cfg(feature = "enterprise")]
+fn admin_telegram_seats_script() -> String {
+    r#"
+function seatsLoad() {
+  const el = document.getElementById('data');
+  if (!el) return;
+  const token = localStorage.getItem('poolai_token') || '';
+  fetch('/api/v1/grid/telegram-seats', {
+    credentials: 'same-origin',
+    headers: token ? { authorization: 'Bearer ' + token } : {},
+  })
+    .then(async (response) => {
+      const text = await response.text();
+      let body = text;
+      try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
+      const pre = document.createElement('pre');
+      pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
+      el.innerHTML = '';
+      el.appendChild(pre);
+    })
+    .catch((error) => { el.textContent = 'fetch error: ' + error; });
+}
+seatsLoad();
+setInterval(seatsLoad, 10000);
+"#
+    .to_string()
+}
+
+/// Telegram seats snapshot (TC-9b): the legacy read-only coordinator wire.
+#[cfg(feature = "enterprise")]
+#[page("/admin/telegram-seats")]
+async fn admin_telegram_seats(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Telegram seats")</title></head>
+            <body>
+                <h1>("Telegram seats")</h1>
+                <p>("Read-only coordinator seat snapshot (Galaxy §3.1, PH-S505).")</p>
+                <div id="data"></div>
+                <script>(admin_telegram_seats_script())</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -1818,6 +1867,24 @@ mod tests {
             assert!(body.contains("does not include the ml feature"));
             assert!(!body.contains("/api/enterprise/ai-ml/"));
         }
+    }
+
+    /// TC-9b: the Telegram seats page keeps the read-only seat wire.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_telegram_seats_page_keeps_the_seat_wire() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/telegram-seats"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        assert!(body.contains("/api/v1/grid/telegram-seats"));
+        assert!(body.contains("id=\"data\""));
     }
 
     /// TC-9b: tenant procedures keep the axum bars - create/delete are
