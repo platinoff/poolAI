@@ -75,6 +75,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(grid)
         .page(workers)
         .page(libs)
+        .page(vm_page)
         .route(memory_register)
         .route(reward_create)
         .route(job_create)
@@ -113,6 +114,7 @@ pub const MIGRATED_PAGES: &[&str] = &[
     "/ui/grid",
     "/ui/workers",
     "/ui/libs",
+    "/ui/vm",
 ];
 
 fn page_doc<'a>(cx: &'a Cx, title: &'a str, script: String) -> impl View + 'a {
@@ -431,6 +433,89 @@ async fn libs(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <p id="lib-install-status" role="status"></p>
                 </form>
                 <script>(libs_script())</script>
+            </body>
+        </html>
+    })
+}
+
+/// Polling + create/delete/action form glue for the VM page (TC-9b). The
+/// write procedures (`vm/create`, `vm/delete`, `vm/action`) already exist.
+fn vm_script() -> String {
+    format!(
+        r#"{}
+function vmForm(id, url, okText, failText, args) {{
+  document.getElementById(id).addEventListener('submit', async (event) => {{
+    event.preventDefault();
+    const token = localStorage.getItem('poolai_token') || '';
+    const status = document.getElementById(id + '-status');
+    try {{
+      const response = await fetch(url, {{
+        method: 'POST',
+        headers: {{
+          'content-type': 'application/json',
+          'authorization': token ? 'Bearer ' + token : '',
+        }},
+        body: JSON.stringify(args()),
+      }});
+      status.textContent = response.ok ? okText : failText + ' (' + response.status + ').';
+    }} catch (error) {{
+      status.textContent = 'fetch error: ' + error;
+    }}
+  }});
+}}
+vmForm('vm-create', '/api/topcoat/vm/create', 'VM create requested.', 'Create failed', () => [
+  document.getElementById('vm-name').value.trim(),
+  document.getElementById('vm-isolation').value,
+]);
+vmForm('vm-delete', '/api/topcoat/vm/delete', 'VM delete requested.', 'Delete failed', () => [
+  document.getElementById('vm-delete-id').value.trim(),
+]);
+vmForm('vm-action', '/api/topcoat/vm/action', 'VM action requested.', 'Action failed', () => [
+  document.getElementById('vm-action-id').value.trim(),
+  document.getElementById('vm-action-op').value,
+]);
+"#,
+        poll_script(&[("data", "/api/v1/vm/instances")])
+    )
+}
+
+#[page("/ui/vm")]
+async fn vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("VM Instances")</title></head>
+            <body>
+                <div id="data"></div>
+                <form id="vm-create">
+                    <h2>("Create VM instance")</h2>
+                    <input id="vm-name" placeholder="name" required="required">
+                    <select id="vm-isolation">
+                        <option value="ProcessSandbox">"ProcessSandbox"</option>
+                        <option value="HardwareVm">"HardwareVm"</option>
+                    </select>
+                    <button type="submit">("Create")</button>
+                    <p id="vm-create-status" role="status"></p>
+                </form>
+                <form id="vm-delete">
+                    <h2>("Delete VM instance")</h2>
+                    <input id="vm-delete-id" placeholder="instance id (uuid)" required="required">
+                    <button type="submit">("Delete")</button>
+                    <p id="vm-delete-status" role="status"></p>
+                </form>
+                <form id="vm-action">
+                    <h2>("VM action")</h2>
+                    <input id="vm-action-id" placeholder="instance id (uuid)" required="required">
+                    <select id="vm-action-op">
+                        <option value="start">"start"</option>
+                        <option value="stop">"stop"</option>
+                        <option value="restart">"restart"</option>
+                    </select>
+                    <button type="submit">("Run")</button>
+                    <p id="vm-action-status" role="status"></p>
+                </form>
+                <script>(vm_script())</script>
             </body>
         </html>
     })
