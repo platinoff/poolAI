@@ -80,6 +80,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(help)
         .page(admin_workers)
         .page(admin_dashboard)
+        .page(admin_audit)
         .route(memory_register)
         .route(reward_create)
         .route(job_create)
@@ -123,6 +124,7 @@ pub const MIGRATED_PAGES: &[&str] = &[
     "/ui/raid",
     "/ui/help",
     "/admin",
+    "/admin/audit",
     "/admin/workers",
 ];
 
@@ -820,6 +822,88 @@ async fn admin_dashboard(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Query glue for the audit logs page (TC-9b): the event list honours the
+/// same level/date filters as the legacy viewer, and the store badge reads
+/// the audit persistence wire. Both use the legacy Bearer token.
+fn admin_audit_script() -> String {
+    r#"
+function auditLoad(id, url) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const token = localStorage.getItem('poolai_token') || '';
+  fetch(url, {
+    credentials: 'same-origin',
+    headers: token ? { authorization: 'Bearer ' + token } : {},
+  })
+    .then(async (response) => {
+      const text = await response.text();
+      let body = text;
+      try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
+      const pre = document.createElement('pre');
+      pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
+      el.innerHTML = '';
+      el.appendChild(pre);
+    })
+    .catch((error) => { el.textContent = 'fetch error: ' + error; });
+}
+function auditQuery() {
+  const params = new URLSearchParams();
+  const level = document.getElementById('audit-level').value;
+  const startDate = document.getElementById('audit-start-date').value;
+  const endDate = document.getElementById('audit-end-date').value;
+  if (level) params.append('min_level', level);
+  if (startDate) params.append('start_time', startDate + 'T00:00:00Z');
+  if (endDate) params.append('end_time', endDate + 'T23:59:59Z');
+  params.append('limit', '100');
+  auditLoad('data', '/api/enterprise/audit/events?' + params.toString());
+}
+document.getElementById('audit-query').addEventListener('click', auditQuery);
+document.getElementById('audit-refresh').addEventListener('click', () => {
+  auditLoad('audit-store-badge', '/api/enterprise/audit/store');
+  auditQuery();
+});
+auditLoad('audit-store-badge', '/api/enterprise/audit/store');
+auditQuery();
+"#
+    .to_string()
+}
+
+/// Audit logs viewer (TC-9b): event list with level/date filters and the
+/// audit-store badge from the legacy `/ui/admin/audit` page.
+#[page("/admin/audit")]
+async fn admin_audit(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Audit Logs")</title></head>
+            <body>
+                <h1>("Audit Logs")</h1>
+                <h2>("Audit Events")</h2>
+                <div id="audit-store-badge"></div>
+                <div>
+                    <label for="audit-level">("Level")</label>
+                    <select id="audit-level">
+                        <option value="">("All Levels")</option>
+                        <option value="Info">("Info")</option>
+                        <option value="Warning">("Warning")</option>
+                        <option value="Error">("Error")</option>
+                        <option value="Critical">("Critical")</option>
+                    </select>
+                    <label for="audit-start-date">("Start date")</label>
+                    <input type="date" id="audit-start-date">
+                    <label for="audit-end-date">("End date")</label>
+                    <input type="date" id="audit-end-date">
+                    <button type="button" id="audit-query">("Query")</button>
+                    <button type="button" id="audit-refresh">("Refresh")</button>
+                </div>
+                <div id="data"></div>
+                <script>(admin_audit_script())</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -1251,6 +1335,32 @@ mod tests {
             "ratio96-store-badge",
         ] {
             assert!(body.contains(marker), "dashboard lost {marker}");
+        }
+    }
+
+    /// TC-9b: the audit page keeps the legacy filters and store badge wires.
+    #[tokio::test]
+    async fn admin_audit_page_keeps_filters_and_store_wire() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/audit"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "/api/enterprise/audit/events",
+            "min_level",
+            "start_time",
+            "end_time",
+            "/api/enterprise/audit/store",
+            "audit-store-badge",
+            "audit-level",
+        ] {
+            assert!(body.contains(marker), "audit page lost {marker}");
         }
     }
 
