@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["create_workers_routes"]};
+window.SIDEBAR_ITEMS = {"fn":["create_worker_from_json","create_worker_inner","create_workers_routes","delete_worker_inner"],"struct":["CreateWorkerRequest"]};
