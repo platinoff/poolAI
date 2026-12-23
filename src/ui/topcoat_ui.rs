@@ -110,6 +110,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_security_advisories)
         .page(admin_grid_verification)
         .page(admin_grid_replication_pricing)
+        .page(admin_payout_batch)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -1450,6 +1451,32 @@ async fn admin_grid_replication_pricing(cx: &Cx) -> topcoat::Result<impl View + 
     })
 }
 
+/// Payout batch snapshot (TC-9b): the legacy read-only batch/history and
+/// settlement/trust metrics wires.
+#[cfg(feature = "enterprise")]
+#[page("/admin/payout-batch")]
+async fn admin_payout_batch(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Payout batch")</title></head>
+            <body>
+                <h1>("Payout batch")</h1>
+                <h2>("Latest batch")</h2>
+                <div id="data"></div>
+                <h2>("History (last 5)")</h2>
+                <div id="data2"></div>
+                <h2>("Settlement metrics")</h2>
+                <div id="data3"></div>
+                <h2>("Trust metrics")</h2>
+                <div id="data4"></div>
+                <script>(wires_script(&[("data", "/api/v1/grid/payout-batch"), ("data2", "/api/v1/grid/payout-batch/history?limit=5"), ("data3", "/api/v1/grid/settlement-metrics"), ("data4", "/api/v1/grid/trust-metrics")], 15000))</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -2197,6 +2224,30 @@ mod tests {
             .unwrap();
         assert!(body.contains("/api/v1/grid/replication-metrics"));
         assert!(body.contains("/api/v1/grid/pricing-metrics"));
+        assert!(body.contains("id=\"data\""));
+    }
+
+    /// TC-9b: the payout batch page keeps the four read-only wires.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_payout_batch_page_keeps_four_wires() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/payout-batch"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "/api/v1/grid/payout-batch/history?limit=5",
+            "/api/v1/grid/settlement-metrics",
+            "/api/v1/grid/trust-metrics",
+        ] {
+            assert!(body.contains(marker), "payout page lost {marker}");
+        }
         assert!(body.contains("id=\"data\""));
     }
 
