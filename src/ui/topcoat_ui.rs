@@ -104,6 +104,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
     #[cfg(feature = "enterprise")]
     let builder = builder
         .page(admin_tenants)
+        .page(admin_ai_ml)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete);
@@ -1142,6 +1143,80 @@ async fn admin_tenants(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Polling glue for the AI/ML page (TC-9b): only when the `ml` feature is
+/// compiled in; otherwise the page states the API is not mounted and calls
+/// nothing, exactly like the legacy page.
+#[cfg(feature = "enterprise")]
+fn ai_ml_script() -> String {
+    if !cfg!(feature = "ml") {
+        return String::new();
+    }
+    r#"
+const aiMlSections = [
+  ['Status', '/api/enterprise/ai-ml/status'],
+  ['Optimization', '/api/enterprise/ai-ml/optimization'],
+  ['AutoML', '/api/enterprise/ai-ml/automl'],
+  ['Federated', '/api/enterprise/ai-ml/federated'],
+  ['Pipelines', '/api/enterprise/ai-ml/pipeline'],
+];
+function aiMlRender() {
+  const root = document.getElementById('data');
+  if (!root) return;
+  root.innerHTML = '';
+  aiMlSections.forEach(([title, url]) => {
+    const heading = document.createElement('h2');
+    heading.textContent = title;
+    const block = document.createElement('div');
+    block.dataset.url = url;
+    root.appendChild(heading);
+    root.appendChild(block);
+  });
+  aiMlLoad();
+}
+async function aiMlLoad() {
+  const token = localStorage.getItem('poolai_token') || '';
+  const headers = token ? { authorization: 'Bearer ' + token } : {};
+  document.querySelectorAll('#data div[data-url]').forEach(async (block) => {
+    try {
+      const response = await fetch(block.dataset.url, { credentials: 'same-origin', headers });
+      const text = await response.text();
+      block.textContent = response.ok ? text : 'HTTP ' + response.status + ': ' + text;
+    } catch (error) {
+      block.textContent = 'fetch error: ' + error;
+    }
+  });
+}
+aiMlRender();
+setInterval(aiMlLoad, 15000);
+"#
+    .to_string()
+}
+
+/// AI/ML management (TC-9b): honest about the feature state, like the legacy
+/// page - the API is mounted only with `enterprise` + `ml`.
+#[cfg(feature = "enterprise")]
+#[page("/admin/ai-ml")]
+async fn admin_ai_ml(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    let hint = if cfg!(feature = "ml") {
+        "Live from /api/enterprise/ai-ml (enterprise + ml build)."
+    } else {
+        "This build does not include the ml feature, so the AI/ML API is not mounted. Nothing is shown as live."
+    };
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("AI / ML")</title></head>
+            <body>
+                <h1>("AI / ML")</h1>
+                <p>(hint)</p>
+                <div id="data"></div>
+                <script>(ai_ml_script())</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -1711,6 +1786,37 @@ mod tests {
             "tenant-edit-form",
         ] {
             assert!(body.contains(marker), "tenants page lost {marker}");
+        }
+    }
+
+    /// TC-9b: the AI/ML page is honest about the feature state - live wires
+    /// only with `ml`, otherwise the not-mounted note and no API calls.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_ai_ml_page_is_honest_about_feature_state() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/ai-ml"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        if cfg!(feature = "ml") {
+            for marker in [
+                "/api/enterprise/ai-ml/status",
+                "/api/enterprise/ai-ml/optimization",
+                "/api/enterprise/ai-ml/automl",
+                "/api/enterprise/ai-ml/federated",
+                "/api/enterprise/ai-ml/pipeline",
+            ] {
+                assert!(body.contains(marker), "ai-ml page lost {marker}");
+            }
+        } else {
+            assert!(body.contains("does not include the ml feature"));
+            assert!(!body.contains("/api/enterprise/ai-ml/"));
         }
     }
 
