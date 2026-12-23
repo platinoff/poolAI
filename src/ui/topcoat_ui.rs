@@ -78,6 +78,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(vm_page)
         .page(raid)
         .page(help)
+        .page(admin_workers)
         .route(memory_register)
         .route(reward_create)
         .route(job_create)
@@ -120,6 +121,7 @@ pub const MIGRATED_PAGES: &[&str] = &[
     "/ui/vm",
     "/ui/raid",
     "/ui/help",
+    "/admin/workers",
 ];
 
 fn page_doc<'a>(cx: &'a Cx, title: &'a str, script: String) -> impl View + 'a {
@@ -629,6 +631,93 @@ async fn help(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <li><a href="/ui/grid">"Grid"</a>" - read-only grid metrics"</li>
                 </ul>
                 <p>"Write operations require authentication with an appropriate role. See "<a href="/ui/auth">"Login"</a>" if actions are disabled."</p>
+            </body>
+        </html>
+    })
+}
+
+/// Polling + create/delete form glue for the admin workers page (TC-9b).
+fn admin_workers_script() -> String {
+    format!(
+        r#"{}
+document.getElementById('aw-create').addEventListener('submit', async (event) => {{
+  event.preventDefault();
+  const status = document.getElementById('aw-create-status');
+  const token = localStorage.getItem('poolai_token') || '';
+  const payload = {{
+    worker_id: document.getElementById('aw-worker-id').value.trim(),
+    max_concurrent_requests: parseInt(document.getElementById('aw-max-concurrent').value, 10) || 10,
+    request_timeout_ms: parseInt(document.getElementById('aw-timeout').value, 10) || 5000,
+  }};
+  try {{
+    const response = await fetch('/api/topcoat/workers/create', {{
+      method: 'POST',
+      headers: {{
+        'content-type': 'application/json',
+        'authorization': token ? 'Bearer ' + token : '',
+      }},
+      body: JSON.stringify([JSON.stringify(payload)]),
+    }});
+    status.textContent = response.ok ? 'Worker created.' : 'Create failed (' + response.status + ').';
+  }} catch (error) {{
+    status.textContent = 'fetch error: ' + error;
+  }}
+}});
+document.getElementById('aw-delete').addEventListener('submit', async (event) => {{
+  event.preventDefault();
+  const status = document.getElementById('aw-delete-status');
+  const token = localStorage.getItem('poolai_token') || '';
+  const id = document.getElementById('aw-delete-id').value.trim();
+  try {{
+    const response = await fetch('/api/topcoat/workers/delete', {{
+      method: 'POST',
+      headers: {{
+        'content-type': 'application/json',
+        'authorization': token ? 'Bearer ' + token : '',
+      }},
+      body: JSON.stringify([id]),
+    }});
+    status.textContent = response.ok ? 'Worker deleted.' : 'Delete failed (' + response.status + ').';
+  }} catch (error) {{
+    status.textContent = 'fetch error: ' + error;
+  }}
+}});
+"#,
+        poll_script(&[
+            ("data", "/api/v1/workers"),
+            ("data2", "/api/v1/discovery/virtual-nodes")
+        ])
+    )
+}
+
+#[page("/admin/workers")]
+async fn admin_workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Worker Management")</title></head>
+            <body>
+                <h1>("Worker Management")</h1>
+                <h2>("Workers")</h2>
+                <div id="data"></div>
+                <form id="aw-create">
+                    <h3>("Create worker")</h3>
+                    <input id="aw-worker-id" placeholder="worker_id (alphanumeric, - and _)" required="required">
+                    <input id="aw-max-concurrent" placeholder="max_concurrent_requests (default 10)">
+                    <input id="aw-timeout" placeholder="request_timeout_ms (default 5000)">
+                    <button type="submit">("Create")</button>
+                    <p id="aw-create-status" role="status"></p>
+                </form>
+                <form id="aw-delete">
+                    <h3>("Delete worker")</h3>
+                    <input id="aw-delete-id" placeholder="worker_id" required="required">
+                    <button type="submit">("Delete")</button>
+                    <p id="aw-delete-status" role="status"></p>
+                </form>
+                <h2>("Galaxy virtual nodes")</h2>
+                <div id="data2"></div>
+                <script>(admin_workers_script())</script>
             </body>
         </html>
     })
