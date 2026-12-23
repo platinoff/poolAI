@@ -61,7 +61,7 @@ fn poll_script(targets: &[(&str, &str)]) -> String {
 /// `state` registers [`ApiContext`] in the request context for the write
 /// procedures; the unit tests pass `None` unless they exercise a write.
 pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
-    let mut builder = Router::builder()
+    let builder = Router::builder()
         .page(status)
         .page(health)
         .page(metrics)
@@ -97,8 +97,18 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(vm_action)
         .route(worker_create)
         .route(worker_delete)
-        .route(library_install)
-        .route(TowerRoute::any("/{*rest}", app));
+        .route(library_install);
+    // Tenant management needs the enterprise API surface
+    // (`ApiContext::tenant_manager`), so it is registered only when that
+    // feature is compiled in - same as the legacy `/ui/admin/tenants` route.
+    #[cfg(feature = "enterprise")]
+    let builder = builder
+        .page(admin_tenants)
+        .route(tenant_create)
+        .route(tenant_update)
+        .route(tenant_delete);
+    let builder = builder.route(TowerRoute::any("/{*rest}", app));
+    let mut builder = builder;
     if let Some(state) = state {
         builder = builder.with(state);
     }
@@ -904,6 +914,234 @@ async fn admin_audit(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// List/CRUD glue for the tenant management page (TC-9b): the list and store
+/// badge are read-only wires, create/edit/delete go through the guarded
+/// procedures, and the usage/quota probes hit the same unauthenticated axum
+/// endpoints the legacy page used.
+#[cfg(feature = "enterprise")]
+fn admin_tenants_script() -> String {
+    r#"
+function tenantToken() { return localStorage.getItem('poolai_token') || ''; }
+function tenantHeaders(extra) {
+  const headers = extra || {};
+  const token = tenantToken();
+  if (token) headers.authorization = 'Bearer ' + token;
+  return headers;
+}
+function tenantShow(id, text) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = text;
+}
+async function tenantFetch(id, url, options) {
+  const opts = options || { credentials: 'same-origin', headers: tenantHeaders() };
+  try {
+    const response = await fetch(url, opts);
+    const text = await response.text();
+    if (id) tenantShow(id, response.ok ? text : 'HTTP ' + response.status + ': ' + text);
+    return { ok: response.ok, text };
+  } catch (error) {
+    if (id) tenantShow(id, 'fetch error: ' + error);
+    return { ok: false, text: String(error) };
+  }
+}
+async function loadTenantStore() {
+  await tenantFetch('tenant-store-badge', '/api/enterprise/tenants/store');
+}
+function tenantNumber(prefix, field) {
+  const raw = document.getElementById(prefix + field).value;
+  if (raw === '') return null;
+  const parsed = parseInt(raw, 10);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+function tenantConfigFrom(prefix) {
+  const config = {};
+  [['max-workers', 'max_workers'],
+   ['max-memory', 'max_memory_mb'],
+   ['max-cpu', 'max_cpu_cores'],
+   ['max-storage', 'max_storage_mb'],
+   ['max-vm', 'max_vm_instances']].forEach(([field, key]) => {
+    const value = tenantNumber(prefix, field);
+    if (value !== null) config[key] = value;
+  });
+  config.active = document.getElementById(prefix + 'active').checked;
+  return config;
+}
+function tenantCell(row, value) {
+  const cell = document.createElement('td');
+  cell.textContent = value == null ? '' : String(value);
+  row.appendChild(cell);
+}
+function renderTenants(tenants) {
+  const container = document.getElementById('data');
+  if (!container) return;
+  container.innerHTML = '';
+  if (!tenants.length) { container.textContent = 'No tenants found'; return; }
+  const table = document.createElement('table');
+  const head = document.createElement('tr');
+  ['Name', 'ID', 'Status', 'Resources', 'Actions'].forEach((label) => {
+    const th = document.createElement('th');
+    th.textContent = label;
+    head.appendChild(th);
+  });
+  table.appendChild(head);
+  tenants.forEach((tenant) => {
+    const config = tenant.config || {};
+    const usage = tenant.usage || {};
+    const row = document.createElement('tr');
+    tenantCell(row, tenant.name);
+    tenantCell(row, tenant.id);
+    tenantCell(row, config.active ? 'Active' : 'Inactive');
+    tenantCell(row, 'Workers: ' + (usage.workers || 0) + '/' + (config.max_workers || '∞') +
+      ', Memory: ' + (usage.memory_mb || 0) + 'MB/' + (config.max_memory_mb || '∞') + 'MB');
+    const actions = document.createElement('td');
+    [['edit', 'Edit'], ['usage', 'Usage'], ['quota', 'Quota'], ['delete', 'Delete']].forEach(([action, label]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.dataset.action = action;
+      button.dataset.id = tenant.id;
+      actions.appendChild(button);
+    });
+    row.appendChild(actions);
+    table.appendChild(row);
+  });
+  container.appendChild(table);
+}
+async function loadTenants() {
+  const container = document.getElementById('data');
+  if (!container) return;
+  try {
+    const response = await fetch('/api/enterprise/tenants', { credentials: 'same-origin', headers: tenantHeaders() });
+    const text = await response.text();
+    if (!response.ok) { container.textContent = 'HTTP ' + response.status + ': ' + text; return; }
+    const tenants = JSON.parse(text);
+    renderTenants(Array.isArray(tenants) ? tenants : []);
+  } catch (error) {
+    container.textContent = 'fetch error: ' + error;
+  }
+}
+async function loadTenant(id) {
+  const result = await tenantFetch('tenant-edit-status', '/api/enterprise/tenants/' + encodeURIComponent(id));
+  if (!result.ok) return;
+  try {
+    const tenant = JSON.parse(result.text);
+    const config = tenant.config || {};
+    document.getElementById('tenant-edit-id').value = tenant.id || '';
+    ['max-workers', 'max-memory', 'max-cpu', 'max-storage', 'max-vm'].forEach((field) => {
+      const key = { 'max-workers': 'max_workers', 'max-memory': 'max_memory_mb', 'max-cpu': 'max_cpu_cores', 'max-storage': 'max_storage_mb', 'max-vm': 'max_vm_instances' }[field];
+      document.getElementById('tenant-edit-' + field).value = config[key] == null ? '' : config[key];
+    });
+    document.getElementById('tenant-edit-active').checked = !!config.active;
+  } catch (error) {
+    tenantShow('tenant-edit-status', 'tenant JSON: ' + error);
+  }
+}
+async function probeTenantUsage(id) {
+  await tenantFetch('tenant-probe-status', '/api/enterprise/tenants/' + encodeURIComponent(id) + '/usage');
+}
+async function probeTenantQuota(id) {
+  await tenantFetch('tenant-probe-status', '/api/enterprise/tenants/' + encodeURIComponent(id) + '/quota', {
+    method: 'POST',
+    headers: tenantHeaders({ 'content-type': 'application/json' }),
+    body: JSON.stringify({ workers: 1, memory_mb: 1, cpu_cores: 1 }),
+  });
+}
+async function tenantProcedure(url, args, statusId) {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: tenantHeaders({ 'content-type': 'application/json' }),
+    body: JSON.stringify(args),
+  });
+  const text = await response.text();
+  tenantShow(statusId, response.ok ? 'ok: ' + text : 'HTTP ' + response.status + ': ' + text);
+  if (response.ok) loadTenants();
+}
+document.getElementById('data').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (!button) return;
+  const id = button.dataset.id;
+  const action = button.dataset.action;
+  if (action === 'edit') loadTenant(id);
+  else if (action === 'usage') probeTenantUsage(id);
+  else if (action === 'quota') probeTenantQuota(id);
+  else if (action === 'delete' && confirm('Delete tenant ' + id + '? This cannot be undone.')) {
+    tenantProcedure('/api/topcoat/tenants/delete', [id], 'tenant-probe-status');
+  }
+});
+document.getElementById('tenant-create-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const payload = {
+    name: document.getElementById('tenant-create-name').value.trim(),
+    config: tenantConfigFrom('tenant-create-'),
+  };
+  tenantProcedure('/api/topcoat/tenants/create', [JSON.stringify(payload)], 'tenant-create-status');
+});
+document.getElementById('tenant-edit-load').addEventListener('click', () => {
+  const id = document.getElementById('tenant-edit-id').value.trim();
+  if (id) loadTenant(id);
+});
+document.getElementById('tenant-edit-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const id = document.getElementById('tenant-edit-id').value.trim();
+  const payload = { config: tenantConfigFrom('tenant-edit-') };
+  tenantProcedure('/api/topcoat/tenants/update', [id, JSON.stringify(payload)], 'tenant-edit-status');
+});
+loadTenantStore();
+loadTenants();
+setInterval(loadTenants, 30000);
+"#
+    .to_string()
+}
+
+/// Tenant management (TC-9b): the legacy `/ui/admin/tenants` page's list,
+/// store badge, create/edit/delete forms and usage/quota probes.
+///
+/// Only compiled with the `enterprise` feature, like the legacy route.
+#[cfg(feature = "enterprise")]
+#[page("/admin/tenants")]
+async fn admin_tenants(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Tenant Management")</title></head>
+            <body>
+                <h1>("Tenant Management")</h1>
+                <h2>("Tenants")</h2>
+                <div id="tenant-store-badge"></div>
+                <div id="data"></div>
+                <h2>("Create tenant")</h2>
+                <form id="tenant-create-form">
+                    <input id="tenant-create-name" placeholder="tenant name" required="required">
+                    <input id="tenant-create-max-workers" type="number" min="0" placeholder="max workers">
+                    <input id="tenant-create-max-memory" type="number" min="0" placeholder="max memory (MB)">
+                    <input id="tenant-create-max-cpu" type="number" min="0" placeholder="max CPU cores">
+                    <input id="tenant-create-max-storage" type="number" min="0" placeholder="max storage (MB)">
+                    <input id="tenant-create-max-vm" type="number" min="0" placeholder="max VM instances">
+                    <label><input id="tenant-create-active" type="checkbox">("Active")</label>
+                    <button type="submit">("Create")</button>
+                    <p id="tenant-create-status" role="status"></p>
+                </form>
+                <h2>("Edit tenant")</h2>
+                <form id="tenant-edit-form">
+                    <input id="tenant-edit-id" placeholder="tenant id (UUID)" required="required">
+                    <button type="button" id="tenant-edit-load">("Load")</button>
+                    <input id="tenant-edit-max-workers" type="number" min="0" placeholder="max workers">
+                    <input id="tenant-edit-max-memory" type="number" min="0" placeholder="max memory (MB)">
+                    <input id="tenant-edit-max-cpu" type="number" min="0" placeholder="max CPU cores">
+                    <input id="tenant-edit-max-storage" type="number" min="0" placeholder="max storage (MB)">
+                    <input id="tenant-edit-max-vm" type="number" min="0" placeholder="max VM instances">
+                    <label><input id="tenant-edit-active" type="checkbox">("Active")</label>
+                    <button type="submit">("Update")</button>
+                    <p id="tenant-edit-status" role="status"></p>
+                </form>
+                <p id="tenant-probe-status" role="status"></p>
+                <script>(admin_tenants_script())</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -1262,6 +1500,89 @@ async fn user_create(
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
 
+/// Create a tenant through the guarded write path (TC-9b).
+///
+/// `POST /api/enterprise/tenants` is auth-only today (`auth_middleware`, no
+/// permission check), so the procedure keeps exactly that bar; the missing
+/// server-side checks are tracked in UIX-8.1/8.2.
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/tenants/create")]
+async fn tenant_create(cx: &Cx, payload_json: String) -> topcoat::Result<String> {
+    require_auth(cx)?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    #[derive(serde::Deserialize)]
+    struct Payload {
+        name: String,
+        config: crate::enterprise::multi_tenancy::TenantConfig,
+    }
+    let payload: Payload = serde_json::from_str(&payload_json)
+        .map_err(|error| topcoat::Error::msg(format!("invalid tenant payload: {error}")))?;
+    use crate::services::enterprise_service::TenantCreateError;
+    let tenant = crate::services::enterprise_service::EnterpriseService::create_tenant(
+        &state,
+        payload.name,
+        payload.config,
+    )
+    .await
+    .map_err(|error| match error {
+        TenantCreateError::Init(err) | TenantCreateError::Create(err) => {
+            topcoat::Error::msg(err.to_string())
+        }
+    })?;
+    serde_json::to_string(&tenant).map_err(|error| topcoat::Error::msg(error.to_string()))
+}
+
+/// Update a tenant through the guarded write path (TC-9b).
+///
+/// Same service call as `POST /api/enterprise/tenants/{id}`, whose handler
+/// checks `admin:all`, so the guard requires `admin:all` too.
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/tenants/update")]
+async fn tenant_update(cx: &Cx, id: String, payload_json: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    #[derive(serde::Deserialize)]
+    struct Payload {
+        config: Option<crate::enterprise::multi_tenancy::TenantConfig>,
+        active: Option<bool>,
+    }
+    let payload: Payload = serde_json::from_str(&payload_json)
+        .map_err(|error| topcoat::Error::msg(format!("invalid tenant payload: {error}")))?;
+    let tenant_id = uuid::Uuid::parse_str(&id)
+        .map_err(|_| topcoat::Error::msg(format!("invalid tenant id (UUID expected): {id}")))?;
+    let tenant = crate::services::enterprise_service::EnterpriseService::update_tenant(
+        &state,
+        tenant_id,
+        payload.config,
+        payload.active,
+    )
+    .await
+    .map_err(|error| topcoat::Error::msg(error.to_string()))?;
+    serde_json::to_string(&tenant).map_err(|error| topcoat::Error::msg(error.to_string()))
+}
+
+/// Delete a tenant through the guarded write path (TC-9b).
+///
+/// Same auth-only bar as `DELETE /api/enterprise/tenants/{id}`.
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/tenants/delete")]
+async fn tenant_delete(cx: &Cx, id: String) -> topcoat::Result<String> {
+    require_auth(cx)?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    let tenant_id = uuid::Uuid::parse_str(&id)
+        .map_err(|_| topcoat::Error::msg(format!("invalid tenant id (UUID expected): {id}")))?;
+    crate::services::enterprise_service::EnterpriseService::delete_tenant(&state, tenant_id)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.to_string()))?;
+    Ok(id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1362,6 +1683,131 @@ mod tests {
         ] {
             assert!(body.contains(marker), "audit page lost {marker}");
         }
+    }
+
+    /// TC-9b: the tenant page keeps the legacy list/store wires and reaches
+    /// the guarded action endpoints.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_tenants_page_keeps_legacy_wires() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/tenants"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "/api/enterprise/tenants/store",
+            "/api/enterprise/tenants",
+            "/api/topcoat/tenants/create",
+            "/api/topcoat/tenants/update",
+            "/api/topcoat/tenants/delete",
+            "tenant-store-badge",
+            "tenant-create-form",
+            "tenant-edit-form",
+        ] {
+            assert!(body.contains(marker), "tenants page lost {marker}");
+        }
+    }
+
+    /// TC-9b: tenant procedures keep the axum bars - create/delete are
+    /// auth-only, update requires `admin:all`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn tenant_procedures_keep_the_axum_bars() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state.clone())).await;
+        let client = reqwest::Client::new();
+        let name = format!("tc9b-tenant-{}", std::process::id());
+        let create_args = serde_json::json!([serde_json::json!({
+            "name": name.clone(),
+            "config": { "max_workers": 2, "active": true }
+        })
+        .to_string()])
+        .to_string();
+        let create_url = format!("{base}/api/topcoat/tenants/create");
+
+        // No Authorization header -> 401.
+        let response = client
+            .post(&create_url)
+            .header("content-type", "application/json")
+            .body(create_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // Auth-only bar: a viewer may create, exactly like the axum route.
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&create_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(create_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let tenants = state.tenant_manager.list_tenants().await.unwrap();
+        let id = tenants
+            .iter()
+            .find(|tenant| tenant.name == name)
+            .expect("created tenant listed")
+            .id
+            .to_string();
+
+        // Update keeps the handler's admin:all check -> viewer 403.
+        let update_url = format!("{base}/api/topcoat/tenants/update");
+        let update_args = serde_json::json!([
+            id.clone(),
+            serde_json::json!({ "active": false }).to_string()
+        ])
+        .to_string();
+        let response = client
+            .post(&update_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(update_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        let admin = generate_token("admin", UserRole::Admin).unwrap();
+        let response = client
+            .post(&update_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(update_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+
+        // Delete is auth-only: the admin token passes.
+        let response = client
+            .post(format!("{base}/api/topcoat/tenants/delete"))
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(serde_json::json!([id]).to_string())
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
     }
 
     /// TC-9b: the write procedure fails closed (401/403) and the allowed
