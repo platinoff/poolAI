@@ -79,6 +79,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(raid)
         .page(help)
         .page(admin_workers)
+        .page(admin_dashboard)
         .route(memory_register)
         .route(reward_create)
         .route(job_create)
@@ -121,6 +122,7 @@ pub const MIGRATED_PAGES: &[&str] = &[
     "/ui/vm",
     "/ui/raid",
     "/ui/help",
+    "/admin",
     "/admin/workers",
 ];
 
@@ -723,6 +725,101 @@ async fn admin_workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Polling glue for the admin dashboard (TC-9b): every card loads its JSON
+/// wire with the same Bearer token the legacy `fetchJson` sent, then refreshes.
+fn admin_dashboard_script() -> String {
+    r#"
+function dashLoad(id, url) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const token = localStorage.getItem('poolai_token') || '';
+  fetch(url, {
+    credentials: 'same-origin',
+    headers: token ? { authorization: 'Bearer ' + token } : {},
+  })
+    .then(async (response) => {
+      const text = await response.text();
+      let body = text;
+      try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
+      const pre = document.createElement('pre');
+      pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
+      el.innerHTML = '';
+      el.appendChild(pre);
+    })
+    .catch((error) => { el.textContent = 'fetch error: ' + error; });
+}
+function dashMetricsUrl() {
+  const end = new Date().toISOString();
+  const start = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  return '/api/enterprise/monitoring/metrics?start_time=' + encodeURIComponent(start) +
+    '&end_time=' + encodeURIComponent(end) + '&limit=60';
+}
+function dashRefreshAll() {
+  dashLoad('data', '/api/v1/admin/overview');
+  dashLoad('quick-stats', '/api/v1/admin/overview');
+  dashLoad('active-alerts', '/api/enterprise/monitoring/alerts?acknowledged=false&limit=5');
+  dashLoad('recent-activity', '/api/enterprise/audit/events?limit=10');
+  dashLoad('metrics-chart', dashMetricsUrl());
+  dashLoad('ratio96-store-badge', '/api/v1/ops/ratio96');
+  dashLoad('gpu-limits-store-badge', '/api/v1/gpu-limits');
+  dashLoad('gpu-limits-migration-badge', '/api/v1/debug/ui-migration');
+}
+dashRefreshAll();
+setInterval(dashRefreshAll, 30000);
+"#
+    .to_string()
+}
+
+/// Admin dashboard (TC-9b): the legacy `/ui/admin` landing page's read-only
+/// wires - overview, quick stats, alerts, recent activity, metrics, and the
+/// ratio96 / GPU-limits store badges.
+#[page("/admin")]
+async fn admin_dashboard(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Admin Dashboard")</title></head>
+            <body>
+                <h1>("Admin Dashboard")</h1>
+                <div>
+                    <h2>("System Overview")</h2>
+                    <div id="data"></div>
+                </div>
+                <div>
+                    <h2>("Quick Stats")</h2>
+                    <div id="quick-stats"></div>
+                </div>
+                <div>
+                    <h2>("Active Alerts")</h2>
+                    <div id="active-alerts"></div>
+                </div>
+                <div>
+                    <h2>("Recent Activity")</h2>
+                    <div id="recent-activity"></div>
+                </div>
+                <div>
+                    <h2>("Metrics Overview (Last Hour)")</h2>
+                    <div id="metrics-chart"></div>
+                </div>
+                <div>
+                    <h2>("Rust Ratio (Phase F)")</h2>
+                    <div id="ratio96-store-badge"></div>
+                </div>
+                <div>
+                    <h2>("GPU Limits (Phase H)")</h2>
+                    <div id="gpu-limits-store-badge"></div>
+                </div>
+                <div>
+                    <h2>("GPU Limits Migration (Phase H)")</h2>
+                    <div id="gpu-limits-migration-badge"></div>
+                </div>
+                <script>(admin_dashboard_script())</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -1127,6 +1224,34 @@ mod tests {
         let r = client.get(format!("{base}/marker")).send().await.unwrap();
         assert_eq!(r.status(), reqwest::StatusCode::OK);
         assert_eq!(r.text().await.unwrap(), "axum-marker");
+    }
+
+    /// TC-9b: the admin dashboard page polls every overview wire the legacy
+    /// dashboard loaded (read-only, token-aware).
+    #[tokio::test]
+    async fn admin_dashboard_polls_the_overview_wires() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "/api/v1/admin/overview",
+            "/api/enterprise/monitoring/alerts",
+            "/api/enterprise/audit/events",
+            "/api/enterprise/monitoring/metrics",
+            "/api/v1/ops/ratio96",
+            "/api/v1/gpu-limits",
+            "/api/v1/debug/ui-migration",
+            "ratio96-store-badge",
+        ] {
+            assert!(body.contains(marker), "dashboard lost {marker}");
+        }
     }
 
     /// TC-9b: the write procedure fails closed (401/403) and the allowed
