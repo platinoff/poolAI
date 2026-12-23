@@ -299,6 +299,41 @@ pub(crate) async fn create_artifact_from_args(
     }
 }
 
+/// Positional entrypoint for the Topcoat delete procedure (TC-9b).
+///
+/// Same validation, `RaidService::delete_artifact` call and status codes
+/// (400 invalid uuid, 404 not found, 503 manager, 500 operation) as the axum
+/// handler above; the procedure owns the auth guard (this API route is
+/// auth-only).
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn delete_artifact_from_args(
+    ctx: &ApiContext,
+    artifact_id: String,
+) -> Result<String, HttpAppError> {
+    validation::validate_uuid(&artifact_id)
+        .map_err(|e| HttpAppError::new(AppError::ValidationError(e.to_string())))?;
+    let id = Uuid::parse_str(&artifact_id).map_err(|_| {
+        HttpAppError::new(AppError::ValidationError(format!(
+            "invalid UUID format: {artifact_id}"
+        )))
+    })?;
+    match RaidService::delete_artifact(ctx, id).await {
+        Ok(()) => Ok(artifact_id),
+        Err(RaidServiceError::ManagerUnavailable) => Err(HttpAppError::new(
+            AppError::SubsystemUnavailable("RAID manager not available".to_string()),
+        )),
+        Err(RaidServiceError::ArtifactNotFound { id }) => Err(HttpAppError::new(
+            AppError::ApiNotFound(format!("Artifact {} not found", id)),
+        )),
+        Err(RaidServiceError::Operation(e)) => Err(HttpAppError::new(AppError::InternalError(
+            format!("Failed to delete artifact: {}", e),
+        ))),
+        Err(e) => Err(HttpAppError::new(AppError::InternalError(format!(
+            "RAID artifact delete failed: {e:?}"
+        )))),
+    }
+}
+
 async fn raid_artifact_delete_handler(
     State(ctx): State<ApiContext>,
     Path(artifact_id): Path<String>,

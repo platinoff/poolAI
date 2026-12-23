@@ -76,6 +76,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(workers)
         .page(libs)
         .page(vm_page)
+        .page(raid)
         .route(memory_register)
         .route(reward_create)
         .route(job_create)
@@ -86,6 +87,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(job_lease_renew)
         .route(job_patch)
         .route(raid_artifact_create)
+        .route(raid_artifact_delete)
         .route(instance_create)
         .route(vm_delete)
         .route(vm_action)
@@ -115,6 +117,7 @@ pub const MIGRATED_PAGES: &[&str] = &[
     "/ui/workers",
     "/ui/libs",
     "/ui/vm",
+    "/ui/raid",
 ];
 
 fn page_doc<'a>(cx: &'a Cx, title: &'a str, script: String) -> impl View + 'a {
@@ -521,6 +524,70 @@ async fn vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Polling + create/delete form glue for the RAID artifacts page (TC-9b).
+fn raid_script() -> String {
+    format!(
+        r#"{}
+function raidForm(id, url, okText, failText, args) {{
+  document.getElementById(id).addEventListener('submit', async (event) => {{
+    event.preventDefault();
+    const token = localStorage.getItem('poolai_token') || '';
+    const status = document.getElementById(id + '-status');
+    try {{
+      const response = await fetch(url, {{
+        method: 'POST',
+        headers: {{
+          'content-type': 'application/json',
+          'authorization': token ? 'Bearer ' + token : '',
+        }},
+        body: JSON.stringify(args()),
+      }});
+      status.textContent = response.ok ? okText : failText + ' (' + response.status + ').';
+    }} catch (error) {{
+      status.textContent = 'fetch error: ' + error;
+    }}
+  }});
+}}
+raidForm('raid-create', '/api/topcoat/raid/artifact/create', 'Artifact stored.', 'Create failed', () => [
+  document.getElementById('raid-name').value.trim(),
+  document.getElementById('raid-data').value.trim(),
+]);
+raidForm('raid-delete', '/api/topcoat/raid/artifact/delete', 'Artifact deleted.', 'Delete failed', () => [
+  document.getElementById('raid-delete-id').value.trim(),
+]);
+"#,
+        poll_script(&[("data", "/api/v1/raid/artifacts")])
+    )
+}
+
+#[page("/ui/raid")]
+async fn raid(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("RAID Artifacts")</title></head>
+            <body>
+                <div id="data"></div>
+                <form id="raid-create">
+                    <h2>("Store artifact")</h2>
+                    <input id="raid-name" placeholder="name" required="required">
+                    <textarea id="raid-data" placeholder="base64 data" required="required"></textarea>
+                    <button type="submit">("Store")</button>
+                    <p id="raid-create-status" role="status"></p>
+                </form>
+                <form id="raid-delete">
+                    <h2>("Delete artifact")</h2>
+                    <input id="raid-delete-id" placeholder="artifact id (uuid)" required="required">
+                    <button type="submit">("Delete")</button>
+                    <p id="raid-delete-status" role="status"></p>
+                </form>
+                <script>(raid_script())</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -741,6 +808,22 @@ async fn raid_artifact_create(cx: &Cx, name: String, data: String) -> topcoat::R
         .cloned()
         .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
     crate::network::api::raid::create_artifact_from_args(&state, name, data)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
+/// Delete a RAID artifact through the guarded write path (TC-9b).
+///
+/// The API route is auth-only today, so the procedure keeps exactly that
+/// bar (no invented permission); the missing server-side checks are tracked
+/// in UIX-8.1/8.2.
+#[procedure("/api/topcoat/raid/artifact/delete")]
+async fn raid_artifact_delete(cx: &Cx, id: String) -> topcoat::Result<String> {
+    require_auth(cx)?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    crate::network::api::raid::delete_artifact_from_args(&state, id)
         .await
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
@@ -1222,6 +1305,46 @@ mod tests {
             .header("content-type", "application/json")
             .header("authorization", format!("Bearer {viewer}"))
             .body("[\"fixture-lib\",\"latest\"]")
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        assert!(
+            code != reqwest::StatusCode::UNAUTHORIZED && code != reqwest::StatusCode::FORBIDDEN,
+            "auth-only bar must pass a Viewer token, got {code}"
+        );
+    }
+
+    /// TC-9b: the raid artifact delete procedure keeps the API's auth-only bar.
+    #[tokio::test]
+    async fn raid_artifact_delete_procedure_is_auth_only() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state)).await;
+        let client = reqwest::Client::new();
+        let url = format!("{base}/api/topcoat/raid/artifact/delete");
+        let args = "[\"00000000-0000-0000-0000-000000000000\"]";
+
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // Auth-only bar: the Viewer token passes the guard; the RAID service
+        // outcome (no manager in the bare test state) is never 401/403.
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(args)
             .send()
             .await
             .unwrap();
