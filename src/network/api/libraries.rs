@@ -94,24 +94,45 @@ async fn library_install_handler(
         .and_then(|v| v.as_str())
         .unwrap_or("latest");
 
-    match LibraryService::install_library(&ctx, &name, version, LibraryType::ModelLibrary).await {
+    match install_library_inner(&ctx, &name, version).await {
         Ok(lib) => AxumJson(lib).into_response(),
-        Err(LibraryMutationError::ManagerUnavailable) => {
-            library_manager_unavailable().into_response()
-        }
+        Err(e) => e.into_response(),
+    }
+}
+
+/// Shared install path for the axum handler and the Topcoat procedure.
+///
+/// Keeps the handler's service call and error mapping identical.
+pub async fn install_library_inner(
+    ctx: &ApiContext,
+    name: &str,
+    version: &str,
+) -> Result<LibraryInfo, HttpAppError> {
+    match LibraryService::install_library(ctx, name, version, LibraryType::ModelLibrary).await {
+        Ok(lib) => Ok(lib),
+        Err(LibraryMutationError::ManagerUnavailable) => Err(library_manager_unavailable()),
         Err(LibraryMutationError::Operation(e)) => {
-            HttpAppError::new(AppError::InternalError(format!(
+            Err(HttpAppError::new(AppError::InternalError(format!(
                 "Failed to install library from registry: {} (library='{}', version='{}')",
                 e, name, version
             )))
             .with_context(
                 ErrorContext::new("install_library")
-                    .with_resource("library", &name)
+                    .with_resource("library", name)
                     .with_hint("Verify name/version, connectivity, disk space, and manager state."),
-            )
-            .into_response()
+            ))
         }
     }
+}
+
+/// String-arg twin of [`install_library_inner`] for Topcoat procedures.
+pub async fn install_library_from_args(
+    ctx: &ApiContext,
+    name: &str,
+    version: &str,
+) -> Result<String, HttpAppError> {
+    let lib = install_library_inner(ctx, name, version).await?;
+    Ok(format!("{}@{}", lib.name, lib.version))
 }
 
 async fn library_uninstall_handler(

@@ -74,6 +74,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(topology)
         .page(grid)
         .page(workers)
+        .page(libs)
         .route(memory_register)
         .route(reward_create)
         .route(job_create)
@@ -89,6 +90,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(vm_action)
         .route(worker_create)
         .route(worker_delete)
+        .route(library_install)
         .route(TowerRoute::any("/{*rest}", app));
     if let Some(state) = state {
         builder = builder.with(state);
@@ -110,6 +112,7 @@ pub const MIGRATED_PAGES: &[&str] = &[
     "/ui/topology",
     "/ui/grid",
     "/ui/workers",
+    "/ui/libs",
 ];
 
 fn page_doc<'a>(cx: &'a Cx, title: &'a str, script: String) -> impl View + 'a {
@@ -375,6 +378,59 @@ async fn workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <p id="worker-delete-status" role="status"></p>
                 </form>
                 <script>(workers_script())</script>
+            </body>
+        </html>
+    })
+}
+
+/// Polling + install form glue for the libraries page (TC-9b).
+fn libs_script() -> String {
+    format!(
+        r#"{}
+document.getElementById('lib-install').addEventListener('submit', async (event) => {{
+  event.preventDefault();
+  const status = document.getElementById('lib-install-status');
+  const token = localStorage.getItem('poolai_token') || '';
+  const name = document.getElementById('lib-name').value.trim();
+  const version = document.getElementById('lib-version').value.trim() || 'latest';
+  try {{
+    const response = await fetch('/api/topcoat/libs/install', {{
+      method: 'POST',
+      headers: {{
+        'content-type': 'application/json',
+        'authorization': token ? 'Bearer ' + token : '',
+      }},
+      body: JSON.stringify([name, version]),
+    }});
+    status.textContent = response.ok
+      ? 'Library install requested.'
+      : 'Install failed (' + response.status + ').';
+  }} catch (error) {{
+    status.textContent = 'fetch error: ' + error;
+  }}
+}});
+"#,
+        poll_script(&[("data", "/api/v1/libraries")])
+    )
+}
+
+#[page("/ui/libs")]
+async fn libs(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Libraries")</title></head>
+            <body>
+                <div id="data"></div>
+                <form id="lib-install">
+                    <h2>("Install library")</h2>
+                    <input id="lib-name" placeholder="name" required="required">
+                    <input id="lib-version" placeholder="version (default latest)">
+                    <button type="submit">("Install")</button>
+                    <p id="lib-install-status" role="status"></p>
+                </form>
+                <script>(libs_script())</script>
             </body>
         </html>
     })
@@ -679,6 +735,27 @@ async fn worker_delete(cx: &Cx, id: String) -> topcoat::Result<String> {
         .await
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))?;
     Ok(id)
+}
+
+/// Install a library through the guarded write path (TC-9b).
+///
+/// `POST /api/v1/libraries/{name}/install` is auth-only today
+/// (`auth_middleware`, no permission check), so the procedure keeps exactly
+/// that bar; the missing server-side checks are tracked in UIX-8.1/8.2.
+#[procedure("/api/topcoat/libs/install")]
+async fn library_install(cx: &Cx, name: String, version: String) -> topcoat::Result<String> {
+    require_auth(cx)?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    let version = if version.trim().is_empty() {
+        "latest".to_string()
+    } else {
+        version
+    };
+    crate::network::api::libraries::install_library_from_args(&state, &name, &version)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
 
 /// Create a user through the guarded write path (TC-9b).
@@ -1020,6 +1097,46 @@ mod tests {
             .header("content-type", "application/json")
             .header("authorization", format!("Bearer {viewer}"))
             .body("[\"no-such-worker\"]")
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        assert!(
+            code != reqwest::StatusCode::UNAUTHORIZED && code != reqwest::StatusCode::FORBIDDEN,
+            "auth-only bar must pass a Viewer token, got {code}"
+        );
+    }
+
+    /// TC-9b: the libs install procedure keeps the API's auth-only bar.
+    #[tokio::test]
+    async fn library_install_procedure_is_auth_only() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state)).await;
+        let client = reqwest::Client::new();
+        let url = format!("{base}/api/topcoat/libs/install");
+
+        // No Authorization header -> 401.
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body("[\"fixture-lib\",\"latest\"]")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // Auth-only bar: a Viewer token passes the guard (no library manager
+        // in the bare test state, so the service fails - never 401/403).
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body("[\"fixture-lib\",\"latest\"]")
             .send()
             .await
             .unwrap();
