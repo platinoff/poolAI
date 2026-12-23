@@ -107,9 +107,11 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_ai_ml)
         .page(admin_telegram_seats)
         .page(admin_seed_inventory)
+        .page(admin_security_advisories)
         .route(tenant_create)
         .route(tenant_update)
-        .route(tenant_delete);
+        .route(tenant_delete)
+        .route(advisory_acknowledge);
     let builder = builder.route(TowerRoute::any("/{*rest}", app));
     let mut builder = builder;
     if let Some(state) = state {
@@ -1317,6 +1319,83 @@ async fn admin_seed_inventory(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// List + acknowledge glue for the security advisories page (TC-9b).
+#[cfg(feature = "enterprise")]
+fn admin_security_advisories_script() -> String {
+    r#"
+function advHeaders(extra) {
+  const headers = extra || {};
+  const token = localStorage.getItem('poolai_token') || '';
+  if (token) headers.authorization = 'Bearer ' + token;
+  return headers;
+}
+async function advLoad() {
+  const el = document.getElementById('data');
+  if (!el) return;
+  try {
+    const response = await fetch('/api/v1/admin/security-advisories', {
+      credentials: 'same-origin',
+      headers: advHeaders(),
+    });
+    const text = await response.text();
+    let body = text;
+    try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
+    const pre = document.createElement('pre');
+    pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
+    el.innerHTML = '';
+    el.appendChild(pre);
+  } catch (error) {
+    el.textContent = 'fetch error: ' + error;
+  }
+}
+document.getElementById('advisory-ack-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const status = document.getElementById('advisory-ack-status');
+  const id = document.getElementById('advisory-ack-id').value.trim();
+  try {
+    const response = await fetch('/api/topcoat/advisories/acknowledge', {
+      method: 'POST',
+      headers: advHeaders({ 'content-type': 'application/json' }),
+      body: JSON.stringify([id]),
+    });
+    const text = await response.text();
+    status.textContent = response.ok ? 'ok: ' + text : 'HTTP ' + response.status + ': ' + text;
+    if (response.ok) advLoad();
+  } catch (error) {
+    status.textContent = 'fetch error: ' + error;
+  }
+});
+advLoad();
+setInterval(advLoad, 15000);
+"#
+    .to_string()
+}
+
+/// Security advisories (TC-9b): the legacy stub list plus the acknowledge
+/// action the axum handler serves under `admin:all`.
+#[cfg(feature = "enterprise")]
+#[page("/admin/security-advisories")]
+async fn admin_security_advisories(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Security advisories")</title></head>
+            <body>
+                <h1>("Security advisories")</h1>
+                <p>("Galaxy §9.6 advisory stub list; acknowledge records audit metric (PH-S573).")</p>
+                <div id="data"></div>
+                <form id="advisory-ack-form">
+                    <input id="advisory-ack-id" placeholder="advisory id (e.g. CVE-2026-0001)" required="required">
+                    <button type="submit">("Acknowledge")</button>
+                    <p id="advisory-ack-status" role="status"></p>
+                </form>
+                <script>(admin_security_advisories_script())</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -1758,6 +1837,22 @@ async fn tenant_delete(cx: &Cx, id: String) -> topcoat::Result<String> {
     Ok(id)
 }
 
+/// Acknowledge a security advisory (TC-9b).
+///
+/// Same bar as `POST /api/v1/admin/security-advisories/{id}/acknowledge`:
+/// auth middleware plus the handler's `admin:all` check.
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/advisories/acknowledge")]
+async fn advisory_acknowledge(cx: &Cx, id: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all"])?;
+    let id = id.trim().to_string();
+    if id.is_empty() {
+        return Err(topcoat::Error::msg("advisory id must not be empty"));
+    }
+    let acknowledged = crate::grid::galaxy_security_advisory::acknowledge_security_advisory(&id);
+    Ok(format!("{id} acknowledged={acknowledged}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1954,6 +2049,63 @@ mod tests {
             .unwrap();
         assert!(body.contains("/api/v1/grid/seed-inventory"));
         assert!(body.contains("id=\"data\""));
+    }
+
+    /// TC-9b: the advisories page lists the stub wire and the acknowledge
+    /// procedure keeps the `admin:all` bar.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_security_advisories_page_and_ack_bar() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/security-advisories"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        assert!(body.contains("/api/v1/admin/security-advisories"));
+        assert!(body.contains("/api/topcoat/advisories/acknowledge"));
+        assert!(body.contains("id=\"data\""));
+
+        let url = format!("{base}/api/topcoat/advisories/acknowledge");
+        let args = serde_json::json!(["CVE-2026-0001"]).to_string();
+        // No Authorization header -> 401.
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+        // Viewer holds no admin:all -> 403.
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+        // Admin -> acknowledged.
+        let admin = generate_token("admin", UserRole::Admin).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
     }
 
     /// TC-9b: tenant procedures keep the axum bars - create/delete are
