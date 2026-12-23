@@ -27,7 +27,7 @@ use crate::services::worker_pool_service::{
 pub use crate::services::worker_pool_service::WorkerInfo;
 
 #[derive(Deserialize)]
-struct CreateWorkerRequest {
+pub struct CreateWorkerRequest {
     worker_id: String,
     max_concurrent_requests: Option<usize>,
     request_timeout_ms: Option<u64>,
@@ -73,16 +73,20 @@ async fn workers_handler(
     Ok(AxumJson(WorkerPoolService::list_workers(&ctx).await))
 }
 
-async fn worker_create_handler(
-    State(ctx): State<ApiContext>,
-    Json(payload): Json<CreateWorkerRequest>,
-) -> impl IntoResponse {
+/// Shared create path for the axum handler and the Topcoat procedure.
+///
+/// Keeps the handler's validation, defaults and error mapping identical and
+/// returns the created worker id.
+pub async fn create_worker_inner(
+    ctx: &ApiContext,
+    payload: CreateWorkerRequest,
+) -> Result<String, HttpAppError> {
     if let Err(e) = validation::validate_worker_id(&payload.worker_id) {
-        return HttpAppError::new(AppError::ValidationError(e.to_string()))
-            .with_context(
+        return Err(
+            HttpAppError::new(AppError::ValidationError(e.to_string())).with_context(
                 ErrorContext::new("create_worker").with_resource("worker_id", &payload.worker_id),
-            )
-            .into_response();
+            ),
+        );
     }
 
     let max_concurrent_requests = payload.max_concurrent_requests.unwrap_or(10);
@@ -100,11 +104,11 @@ async fn worker_create_handler(
         max_memory_mb,
         cpu_priority,
     ) {
-        return HttpAppError::new(AppError::ValidationError(e.to_string()))
-            .with_context(
+        return Err(
+            HttpAppError::new(AppError::ValidationError(e.to_string())).with_context(
                 ErrorContext::new("create_worker").with_resource("worker_id", &payload.worker_id),
-            )
-            .into_response();
+            ),
+        );
     }
 
     let input = CreateWorkerInput {
@@ -121,27 +125,69 @@ async fn worker_create_handler(
         resource_monitoring: payload.resource_monitoring.unwrap_or(true),
     };
 
-    match WorkerPoolService::add_worker(&ctx, input).await {
-        Ok(()) => {
+    match WorkerPoolService::add_worker(ctx, input).await {
+        Ok(()) => Ok(payload.worker_id),
+        Err(AddWorkerError::PoolNotReady) => {
+            Err(HttpAppError::new(AppError::SubsystemUnavailable(
+                "Pool not initialized; worker pool manager is not available".to_string(),
+            ))
+            .with_context(ErrorContext::new("create_worker").with_resource("pool", "default")))
+        }
+        Err(AddWorkerError::Operation(e)) => {
+            Err(HttpAppError::new(AppError::InternalError(format!(
+                "Failed to create worker: {} (worker_id='{}')",
+                e, payload.worker_id
+            )))
+            .with_context(
+                ErrorContext::new("create_worker").with_resource("worker_id", &payload.worker_id),
+            ))
+        }
+    }
+}
+
+/// Shared create path from a JSON payload (Topcoat procedure args are strings).
+pub async fn create_worker_from_json(
+    ctx: &ApiContext,
+    payload_json: &str,
+) -> Result<String, HttpAppError> {
+    let payload: CreateWorkerRequest = serde_json::from_str(payload_json).map_err(|e| {
+        HttpAppError::new(AppError::ValidationError(format!(
+            "invalid worker payload: {e}"
+        )))
+    })?;
+    create_worker_inner(ctx, payload).await
+}
+
+async fn worker_create_handler(
+    State(ctx): State<ApiContext>,
+    Json(payload): Json<CreateWorkerRequest>,
+) -> impl IntoResponse {
+    match create_worker_inner(&ctx, payload).await {
+        Ok(worker_id) => {
             let response = CreateWorkerResponse {
-                worker_id: payload.worker_id,
+                worker_id,
                 message: "Worker created successfully".to_string(),
             };
             (StatusCode::CREATED, AxumJson(response)).into_response()
         }
-        Err(AddWorkerError::PoolNotReady) => HttpAppError::new(AppError::SubsystemUnavailable(
-            "Pool not initialized; worker pool manager is not available".to_string(),
+        Err(e) => e.into_response(),
+    }
+}
+
+/// Shared delete path for the axum handler and the Topcoat procedure.
+pub async fn delete_worker_inner(ctx: &ApiContext, worker_id: &str) -> Result<(), HttpAppError> {
+    match WorkerPoolService::remove_worker(ctx, worker_id).await {
+        Ok(()) => Ok(()),
+        Err(RemoveWorkerError::PoolNotReady) => {
+            Err(HttpAppError::new(AppError::SubsystemUnavailable(
+                "Pool not initialized; worker pool manager is not available".to_string(),
+            ))
+            .with_context(ErrorContext::new("delete_worker").with_resource("pool", "default")))
+        }
+        Err(RemoveWorkerError::Operation(e)) => Err(HttpAppError::new(AppError::ApiNotFound(
+            format!("Failed to delete worker: {} (worker_id='{}')", e, worker_id),
         ))
-        .with_context(ErrorContext::new("create_worker").with_resource("pool", "default"))
-        .into_response(),
-        Err(AddWorkerError::Operation(e)) => HttpAppError::new(AppError::InternalError(format!(
-            "Failed to create worker: {} (worker_id='{}')",
-            e, payload.worker_id
-        )))
-        .with_context(
-            ErrorContext::new("create_worker").with_resource("worker_id", &payload.worker_id),
-        )
-        .into_response(),
+        .with_context(ErrorContext::new("delete_worker").with_resource("worker_id", worker_id))),
     }
 }
 
@@ -149,7 +195,7 @@ async fn worker_delete_handler(
     State(ctx): State<ApiContext>,
     Path(worker_id): Path<String>,
 ) -> impl IntoResponse {
-    match WorkerPoolService::remove_worker(&ctx, &worker_id).await {
+    match delete_worker_inner(&ctx, &worker_id).await {
         Ok(()) => {
             let response = DeleteWorkerResponse {
                 worker_id,
@@ -157,16 +203,6 @@ async fn worker_delete_handler(
             };
             AxumJson(response).into_response()
         }
-        Err(RemoveWorkerError::PoolNotReady) => HttpAppError::new(AppError::SubsystemUnavailable(
-            "Pool not initialized; worker pool manager is not available".to_string(),
-        ))
-        .with_context(ErrorContext::new("delete_worker").with_resource("pool", "default"))
-        .into_response(),
-        Err(RemoveWorkerError::Operation(e)) => HttpAppError::new(AppError::ApiNotFound(format!(
-            "Failed to delete worker: {} (worker_id='{}')",
-            e, worker_id
-        )))
-        .with_context(ErrorContext::new("delete_worker").with_resource("worker_id", &worker_id))
-        .into_response(),
+        Err(e) => e.into_response(),
     }
 }

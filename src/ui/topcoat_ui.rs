@@ -73,6 +73,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(instances)
         .page(topology)
         .page(grid)
+        .page(workers)
         .route(memory_register)
         .route(reward_create)
         .route(job_create)
@@ -86,6 +87,8 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(instance_create)
         .route(vm_delete)
         .route(vm_action)
+        .route(worker_create)
+        .route(worker_delete)
         .route(TowerRoute::any("/{*rest}", app));
     if let Some(state) = state {
         builder = builder.with(state);
@@ -106,6 +109,7 @@ pub const MIGRATED_PAGES: &[&str] = &[
     "/ui/instances",
     "/ui/topology",
     "/ui/grid",
+    "/ui/workers",
 ];
 
 fn page_doc<'a>(cx: &'a Cx, title: &'a str, script: String) -> impl View + 'a {
@@ -290,6 +294,90 @@ async fn grid(cx: &Cx) -> topcoat::Result<impl View + '_> {
             ("data3", "/api/v1/grid/governance-metrics"),
         ]),
     ))
+}
+
+/// Polling + create/delete form glue for the workers page (TC-9b).
+fn workers_script() -> String {
+    format!(
+        r#"{}
+document.getElementById('worker-create').addEventListener('submit', async (event) => {{
+  event.preventDefault();
+  const status = document.getElementById('worker-create-status');
+  const token = localStorage.getItem('poolai_token') || '';
+  const payload = {{
+    worker_id: document.getElementById('worker-id').value.trim(),
+    max_concurrent_requests: parseInt(document.getElementById('worker-max-concurrent').value, 10) || 10,
+    request_timeout_ms: parseInt(document.getElementById('worker-timeout').value, 10) || 5000,
+  }};
+  try {{
+    const response = await fetch('/api/topcoat/workers/create', {{
+      method: 'POST',
+      headers: {{
+        'content-type': 'application/json',
+        'authorization': token ? 'Bearer ' + token : '',
+      }},
+      body: JSON.stringify([JSON.stringify(payload)]),
+    }});
+    status.textContent = response.ok
+      ? 'Worker created.'
+      : 'Create failed (' + response.status + ').';
+  }} catch (error) {{
+    status.textContent = 'fetch error: ' + error;
+  }}
+}});
+document.getElementById('worker-delete').addEventListener('submit', async (event) => {{
+  event.preventDefault();
+  const status = document.getElementById('worker-delete-status');
+  const token = localStorage.getItem('poolai_token') || '';
+  const id = document.getElementById('worker-delete-id').value.trim();
+  try {{
+    const response = await fetch('/api/topcoat/workers/delete', {{
+      method: 'POST',
+      headers: {{
+        'content-type': 'application/json',
+        'authorization': token ? 'Bearer ' + token : '',
+      }},
+      body: JSON.stringify([id]),
+    }});
+    status.textContent = response.ok
+      ? 'Worker deleted.'
+      : 'Delete failed (' + response.status + ').';
+  }} catch (error) {{
+    status.textContent = 'fetch error: ' + error;
+  }}
+}});
+"#,
+        poll_script(&[("data", "/api/v1/workers")])
+    )
+}
+
+#[page("/ui/workers")]
+async fn workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Workers")</title></head>
+            <body>
+                <div id="data"></div>
+                <form id="worker-create">
+                    <h2>("Create worker")</h2>
+                    <input id="worker-id" placeholder="worker_id" required="required">
+                    <input id="worker-max-concurrent" placeholder="max_concurrent_requests (default 10)">
+                    <input id="worker-timeout" placeholder="request_timeout_ms (default 5000)">
+                    <button type="submit">("Create")</button>
+                    <p id="worker-create-status" role="status"></p>
+                </form>
+                <form id="worker-delete">
+                    <h2>("Delete worker")</h2>
+                    <input id="worker-delete-id" placeholder="worker_id" required="required">
+                    <button type="submit">("Delete")</button>
+                    <p id="worker-delete-status" role="status"></p>
+                </form>
+                <script>(workers_script())</script>
+            </body>
+        </html>
+    })
 }
 
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
@@ -559,6 +647,38 @@ async fn vm_action(cx: &Cx, id: String, action: String) -> topcoat::Result<Strin
     crate::network::api::vm::instance_action_from_args(&state, id, action)
         .await
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
+/// Register a worker through the guarded write path (TC-9b).
+///
+/// The API route is auth-only today (`auth_middleware`; the Admin/Operator
+/// check lives in page JS), so the procedure keeps exactly that bar - no
+/// invented permission. The missing server-side checks are tracked in
+/// UIX-8.1/8.2.
+#[procedure("/api/topcoat/workers/create")]
+async fn worker_create(cx: &Cx, payload_json: String) -> topcoat::Result<String> {
+    require_auth(cx)?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    crate::network::api::workers::create_worker_from_json(&state, &payload_json)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
+/// Remove a worker through the guarded write path (TC-9b).
+///
+/// Same auth-only bar as `DELETE /api/v1/workers/{id}`.
+#[procedure("/api/topcoat/workers/delete")]
+async fn worker_delete(cx: &Cx, id: String) -> topcoat::Result<String> {
+    require_auth(cx)?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    crate::network::api::workers::delete_worker_inner(&state, &id)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))?;
+    Ok(id)
 }
 
 /// Create a user through the guarded write path (TC-9b).
@@ -839,6 +959,75 @@ mod tests {
             .await
             .unwrap();
         assert!(stored.is_some());
+    }
+
+    /// TC-9b: the workers create/delete procedures keep the API's auth-only
+    /// bar (the Admin/Operator check is page JS, not server-side).
+    #[tokio::test]
+    async fn worker_procedures_keep_the_auth_only_bar() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state)).await;
+        let client = reqwest::Client::new();
+        let create_url = format!("{base}/api/topcoat/workers/create");
+        // Invalid id: validation runs before the pool is touched, so the
+        // status shows how far the request got.
+        let payload = serde_json::json!({ "worker_id": "bad id!" }).to_string();
+        let args = format!("[{}]", serde_json::Value::String(payload));
+
+        let response = client
+            .post(&create_url)
+            .header("content-type", "application/json")
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // Auth-only: a Viewer token passes the guard and reaches the shared
+        // validation (Topcoat maps procedure errors to 500, the codebase
+        // convention) - it must never be 401/403 (no invented role gate).
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&create_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        assert!(
+            code != reqwest::StatusCode::UNAUTHORIZED && code != reqwest::StatusCode::FORBIDDEN,
+            "auth-only bar must pass a Viewer token, got {code}"
+        );
+
+        // Delete keeps the same bar: no token 401, token never 401/403.
+        let delete_url = format!("{base}/api/topcoat/workers/delete");
+        let response = client
+            .post(&delete_url)
+            .header("content-type", "application/json")
+            .body("[\"no-such-worker\"]")
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+        let response = client
+            .post(&delete_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body("[\"no-such-worker\"]")
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        assert!(
+            code != reqwest::StatusCode::UNAUTHORIZED && code != reqwest::StatusCode::FORBIDDEN,
+            "auth-only bar must pass a Viewer token, got {code}"
+        );
     }
 
     /// TC-9b: the scheduler procedure keeps the jobs guard and runs a tick.
