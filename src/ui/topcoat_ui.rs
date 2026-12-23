@@ -111,6 +111,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_grid_verification)
         .page(admin_grid_replication_pricing)
         .page(admin_payout_batch)
+        .page(admin_network_profiles)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -1477,6 +1478,116 @@ async fn admin_payout_batch(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// List + upsert glue for the network profiles page (TC-9b).
+#[cfg(feature = "enterprise")]
+fn admin_network_profiles_script() -> String {
+    r#"
+function npHeaders(extra) {
+  const headers = extra || {};
+  const token = localStorage.getItem('poolai_token') || '';
+  if (token) headers.authorization = 'Bearer ' + token;
+  return headers;
+}
+async function npLoad() {
+  const el = document.getElementById('data');
+  if (!el) return;
+  try {
+    const listResponse = await fetch('/api/v1/grid/network-profiles', { credentials: 'same-origin', headers: npHeaders() });
+    const list = await listResponse.json();
+    const ids = (list && list.peer_ids) || [];
+    const profiles = {};
+    await Promise.all(ids.map(async (id) => {
+      try {
+        const response = await fetch('/api/v1/grid/network-profiles/' + encodeURIComponent(id), { credentials: 'same-origin', headers: npHeaders() });
+        profiles[id] = await response.json();
+      } catch (_) {
+        profiles[id] = {};
+      }
+    }));
+    const pre = document.createElement('pre');
+    pre.textContent = JSON.stringify({ peer_ids: ids, profiles }, null, 2);
+    el.innerHTML = '';
+    el.appendChild(pre);
+  } catch (error) {
+    el.textContent = 'fetch error: ' + error;
+  }
+}
+document.getElementById('network-profile-upsert-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const status = document.getElementById('network-profile-upsert-status');
+  const peerId = document.getElementById('network-profile-peer').value.trim();
+  const body = {
+    network_profile: {
+      region: document.getElementById('network-profile-region').value.trim(),
+      latency_ms_p50: Number(document.getElementById('network-profile-latency').value || '0'),
+      bandwidth_mbps: Number(document.getElementById('network-profile-bandwidth').value || '0'),
+      egress_policy: document.getElementById('network-profile-egress').value,
+    },
+  };
+  if (!peerId || !body.network_profile.region) {
+    status.textContent = 'Peer id and region required.';
+    return;
+  }
+  try {
+    const response = await fetch('/api/v1/grid/network-profiles/' + encodeURIComponent(peerId), {
+      method: 'PUT',
+      headers: npHeaders({ 'content-type': 'application/json' }),
+      body: JSON.stringify(body),
+    });
+    const text = await response.text();
+    status.textContent = response.ok ? 'Profile saved.' : 'Save failed (' + response.status + '): ' + text;
+    if (response.ok) npLoad();
+  } catch (error) {
+    status.textContent = 'Save failed: ' + error;
+  }
+});
+npLoad();
+setInterval(npLoad, 15000);
+"#
+    .to_string()
+}
+
+/// Network profiles (TC-9b): the legacy persisted peer profiles + upsert.
+///
+/// The axum PUT route is unauthenticated today, so the form keeps calling it
+/// directly - no new procedure and no invented permission (UIX-8.1/8.2).
+#[cfg(feature = "enterprise")]
+#[page("/admin/network-profiles")]
+async fn admin_network_profiles(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Network profiles")</title></head>
+            <body>
+                <h1>("Network profiles")</h1>
+                <p>("Persisted peer profiles (Galaxy §8.1). Upsert via PUT (PH-S596).")</p>
+                <form id="network-profile-upsert-form">
+                    <label for="network-profile-peer">("Peer")</label>
+                    <input id="network-profile-peer" type="text" required="required" autocomplete="off">
+                    <label for="network-profile-region">("Region")</label>
+                    <input id="network-profile-region" type="text" required="required" autocomplete="off">
+                    <label for="network-profile-latency">("Latency p50")</label>
+                    <input id="network-profile-latency" type="number" min="0">
+                    <label for="network-profile-bandwidth">("Bandwidth Mbps")</label>
+                    <input id="network-profile-bandwidth" type="number" min="0">
+                    <label for="network-profile-egress">("Egress")</label>
+                    <select id="network-profile-egress">
+                        <option value="direct">("direct")</option>
+                        <option value="lan_only">("lan_only")</option>
+                        <option value="vpn_proxy">("vpn_proxy")</option>
+                        <option value="white_ip">("white_ip")</option>
+                    </select>
+                    <button type="submit">("Save profile")</button>
+                    <span id="network-profile-upsert-status" role="status"></span>
+                </form>
+                <div id="data"></div>
+                <script>(admin_network_profiles_script())</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -2248,6 +2359,25 @@ mod tests {
         ] {
             assert!(body.contains(marker), "payout page lost {marker}");
         }
+        assert!(body.contains("id=\"data\""));
+    }
+
+    /// TC-9b: the network profiles page keeps the list and upsert wires.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_network_profiles_page_keeps_list_and_upsert() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/network-profiles"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        assert!(body.contains("/api/v1/grid/network-profiles"));
+        assert!(body.contains("network-profile-upsert-form"));
         assert!(body.contains("id=\"data\""));
     }
 
