@@ -1,1 +1,1 @@
-window.SIDEBAR_ITEMS = {"fn":["create_libraries_routes"]};
+window.SIDEBAR_ITEMS = {"fn":["create_libraries_routes","install_library_from_args","install_library_inner"]};
