@@ -1226,35 +1226,6 @@ async fn admin_ai_ml(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
-/// Polling glue for the Telegram seats page (TC-9b): read-only snapshot.
-#[cfg(feature = "enterprise")]
-fn admin_telegram_seats_script() -> String {
-    r#"
-function seatsLoad() {
-  const el = document.getElementById('data');
-  if (!el) return;
-  const token = localStorage.getItem('poolai_token') || '';
-  fetch('/api/v1/grid/telegram-seats', {
-    credentials: 'same-origin',
-    headers: token ? { authorization: 'Bearer ' + token } : {},
-  })
-    .then(async (response) => {
-      const text = await response.text();
-      let body = text;
-      try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
-      const pre = document.createElement('pre');
-      pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
-      el.innerHTML = '';
-      el.appendChild(pre);
-    })
-    .catch((error) => { el.textContent = 'fetch error: ' + error; });
-}
-seatsLoad();
-setInterval(seatsLoad, 10000);
-"#
-    .to_string()
-}
-
 /// Telegram seats snapshot (TC-9b): the legacy read-only coordinator wire.
 #[cfg(feature = "enterprise")]
 #[page("/admin/telegram-seats")]
@@ -1268,10 +1239,118 @@ async fn admin_telegram_seats(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <h1>("Telegram seats")</h1>
                 <p>("Read-only coordinator seat snapshot (Galaxy §3.1, PH-S505).")</p>
                 <div id="data"></div>
-                <script>(admin_telegram_seats_script())</script>
+                <script>(wires_script(&[("data", "/api/v1/grid/telegram-seats")], 10000))</script>
             </body>
         </html>
     })
+}
+
+/// Shared read-only wire renderer (TC-9b D1): Bearer headers, JSON fetch and
+/// a safe table renderer. Arrays of objects render as a `<table>` (columns =
+/// keys, cells via `textContent`), plain objects render as key/value rows,
+/// everything else falls back to `<pre>`. No stylesheet dependencies and no
+/// `innerHTML` from wire data.
+#[cfg(feature = "enterprise")]
+fn wire_renderer_script() -> &'static str {
+    r#"
+function wireHeaders(extra) {
+  const headers = extra || {};
+  const token = localStorage.getItem('poolai_token') || '';
+  if (token) headers.authorization = 'Bearer ' + token;
+  return headers;
+}
+function wireCell(tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  return el;
+}
+function wireValueText(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+}
+function wireRenderTable(el, data) {
+  el.innerHTML = '';
+  if (Array.isArray(data)) {
+    const rows = data.filter((item) => item && typeof item === 'object' && !Array.isArray(item));
+    if (!rows.length) {
+      if (!data.length) {
+        el.appendChild(wireCell('p', 'no rows'));
+        return;
+      }
+      const pre = document.createElement('pre');
+      pre.textContent = JSON.stringify(data, null, 2);
+      el.appendChild(pre);
+      return;
+    }
+    const columns = [];
+    rows.forEach((row) => {
+      Object.keys(row).forEach((key) => {
+        if (columns.indexOf(key) < 0) columns.push(key);
+      });
+    });
+    const table = document.createElement('table');
+    const head = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    columns.forEach((key) => headRow.appendChild(wireCell('th', key)));
+    head.appendChild(headRow);
+    table.appendChild(head);
+    const body = document.createElement('tbody');
+    rows.forEach((row) => {
+      const tr = document.createElement('tr');
+      columns.forEach((key) => tr.appendChild(wireCell('td', wireValueText(row[key]))));
+      body.appendChild(tr);
+    });
+    table.appendChild(body);
+    el.appendChild(table);
+    return;
+  }
+  if (data && typeof data === 'object') {
+    const table = document.createElement('table');
+    const body = document.createElement('tbody');
+    Object.keys(data).forEach((key) => {
+      const tr = document.createElement('tr');
+      tr.appendChild(wireCell('th', key));
+      tr.appendChild(wireCell('td', wireValueText(data[key])));
+      body.appendChild(tr);
+    });
+    table.appendChild(body);
+    el.appendChild(table);
+    return;
+  }
+  const pre = document.createElement('pre');
+  pre.textContent = JSON.stringify(data, null, 2);
+  el.appendChild(pre);
+}
+async function wireLoadInto(id, url) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  try {
+    const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+    const text = await response.text();
+    if (!response.ok) {
+      const pre = document.createElement('pre');
+      pre.textContent = 'HTTP ' + response.status + ': ' + text;
+      el.innerHTML = '';
+      el.appendChild(pre);
+      return;
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (_) {
+      const pre = document.createElement('pre');
+      pre.textContent = text;
+      el.innerHTML = '';
+      el.appendChild(pre);
+      return;
+    }
+    wireRenderTable(el, parsed);
+  } catch (error) {
+    el.textContent = 'fetch error: ' + error;
+  }
+}
+"#
 }
 
 /// Read-only wire glue (TC-9b): every `(div id, url)` target is polled on an
@@ -1282,35 +1361,19 @@ fn wires_script(targets: &[(&str, &str)], interval_ms: u32) -> String {
     for (id, url) in targets {
         calls.push_str(&format!("  wireLoadInto('{id}', '{url}');\n"));
     }
-    r#"
-function wireHeaders() {
-  const token = localStorage.getItem('poolai_token') || '';
-  return token ? { authorization: 'Bearer ' + token } : {};
-}
-async function wireLoadInto(id, url) {
-  const el = document.getElementById(id);
-  if (!el) return;
-  try {
-    const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
-    const text = await response.text();
-    let body = text;
-    try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
-    const pre = document.createElement('pre');
-    pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
-    el.innerHTML = '';
-    el.appendChild(pre);
-  } catch (error) {
-    el.textContent = 'fetch error: ' + error;
-  }
-}
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
 function wireRefresh() {
 __CALLS__
 }
 wireRefresh();
 setInterval(wireRefresh, __INTERVAL_MS__);
-"#
-    .replace("__CALLS__", &calls)
-    .replace("__INTERVAL_MS__", &interval_ms.to_string())
+"#,
+    );
+    script
+        .replace("__CALLS__", &calls)
+        .replace("__INTERVAL_MS__", &interval_ms.to_string())
 }
 
 /// Seed inventory snapshot (TC-9b): the legacy read-only coordinator stub.
@@ -1335,31 +1398,11 @@ async fn admin_seed_inventory(cx: &Cx) -> topcoat::Result<impl View + '_> {
 /// List + acknowledge glue for the security advisories page (TC-9b).
 #[cfg(feature = "enterprise")]
 fn admin_security_advisories_script() -> String {
-    r#"
-function advHeaders(extra) {
-  const headers = extra || {};
-  const token = localStorage.getItem('poolai_token') || '';
-  if (token) headers.authorization = 'Bearer ' + token;
-  return headers;
-}
-async function advLoad() {
-  const el = document.getElementById('data');
-  if (!el) return;
-  try {
-    const response = await fetch('/api/v1/admin/security-advisories', {
-      credentials: 'same-origin',
-      headers: advHeaders(),
-    });
-    const text = await response.text();
-    let body = text;
-    try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
-    const pre = document.createElement('pre');
-    pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
-    el.innerHTML = '';
-    el.appendChild(pre);
-  } catch (error) {
-    el.textContent = 'fetch error: ' + error;
-  }
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function advLoad() {
+  wireLoadInto('data', '/api/v1/admin/security-advisories');
 }
 document.getElementById('advisory-ack-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -1368,7 +1411,7 @@ document.getElementById('advisory-ack-form').addEventListener('submit', async (e
   try {
     const response = await fetch('/api/topcoat/advisories/acknowledge', {
       method: 'POST',
-      headers: advHeaders({ 'content-type': 'application/json' }),
+      headers: wireHeaders({ 'content-type': 'application/json' }),
       body: JSON.stringify([id]),
     });
     const text = await response.text();
@@ -1380,8 +1423,9 @@ document.getElementById('advisory-ack-form').addEventListener('submit', async (e
 });
 advLoad();
 setInterval(advLoad, 15000);
-"#
-    .to_string()
+"#,
+    );
+    script
 }
 
 /// Security advisories (TC-9b): the legacy stub list plus the acknowledge
@@ -2452,6 +2496,44 @@ mod tests {
             assert!(body.contains(marker), "admin vm page lost {marker}");
         }
         assert!(body.contains("id=\"data\""));
+    }
+
+    /// TC-9b D1: every read-only snapshot page renders wire data through the
+    /// shared table renderer instead of dumping raw JSON into a `<pre>`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn wires_script_renders_tables_not_raw_json() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        for path in [
+            "/admin/telegram-seats",
+            "/admin/seed-inventory",
+            "/admin/security-advisories",
+            "/admin/grid-verification",
+            "/admin/grid-replication-pricing",
+            "/admin/payout-batch",
+        ] {
+            let body = client
+                .get(format!("{base}{path}"))
+                .send()
+                .await
+                .unwrap()
+                .text()
+                .await
+                .unwrap();
+            assert!(
+                body.contains("wireRenderTable") && body.contains("createElement('table')"),
+                "{path} does not render wire data as a table"
+            );
+            assert!(
+                body.contains("wireCell('th'") && body.contains("wireCell('td'"),
+                "{path} lost the table head/body cells"
+            );
+            assert!(
+                !body.contains("JSON.stringify(JSON.parse(text), null, 2)"),
+                "{path} still dumps raw JSON"
+            );
+        }
     }
 
     /// TC-9b: tenant procedures keep the axum bars - create/delete are
