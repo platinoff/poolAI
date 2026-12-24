@@ -115,6 +115,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_payout_batch)
         .page(admin_network_profiles)
         .page(admin_vm_page)
+        .page(admin_security)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -1654,6 +1655,157 @@ setInterval(advLoad, 15000);
     script
 }
 
+/// Shell + read wires for the legacy security management page (TC-9b D6a):
+/// SSO/policy store badges and four tabs (OAuth2, SAML, policies, secret
+/// rotation). Write actions arrive in D6b..D6e.
+#[cfg(feature = "enterprise")]
+fn admin_security_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function securityRenderTable(rows, columns, emptyText) {
+  const el = document.getElementById('security-content');
+  if (!el) return;
+  el.innerHTML = '';
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.length) {
+    el.appendChild(wireCell('p', emptyText));
+    return;
+  }
+  const table = document.createElement('table');
+  const head = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  columns.forEach((col) => headRow.appendChild(wireCell('th', col.label)));
+  head.appendChild(headRow);
+  table.appendChild(head);
+  const body = document.createElement('tbody');
+  list.forEach((item) => {
+    const tr = document.createElement('tr');
+    columns.forEach((col) => {
+      const value = col.value(item);
+      tr.appendChild(wireCell('td', value === null || value === undefined ? '' : String(value)));
+    });
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  el.appendChild(table);
+}
+function securityOAuth2(rows) {
+  securityRenderTable(rows, [
+    { label: 'Name', value: (p) => p.name || 'unknown' },
+    { label: 'Client ID', value: (p) => (p.config || {}).client_id || 'N/A' },
+    { label: 'Authorization URL', value: (p) => (p.config || {}).authorization_url || 'N/A' },
+    { label: 'Status', value: (p) => p.enabled ? 'Enabled' : 'Disabled' },
+  ], 'No OAuth2 providers registered');
+}
+function securitySaml(rows) {
+  securityRenderTable(rows, [
+    { label: 'Name', value: (p) => p.name || 'unknown' },
+    { label: 'Entity ID', value: (p) => (p.config || {}).entity_id || 'N/A' },
+    { label: 'SSO URL', value: (p) => (p.config || {}).sso_url || 'N/A' },
+    { label: 'Status', value: (p) => p.enabled ? 'Enabled' : 'Disabled' },
+  ], 'No SAML providers registered');
+}
+function securityPolicies(rows) {
+  securityRenderTable(rows, [
+    { label: 'Name', value: (p) => p.name || 'unknown' },
+    { label: 'Description', value: (p) => p.description || '—' },
+    { label: 'MFA Required', value: (p) => p.require_mfa ? 'Yes' : 'No' },
+    { label: 'Session Timeout', value: (p) => (p.session_timeout || 0) + 's' },
+    { label: 'Max Failed Attempts', value: (p) => p.max_failed_attempts || 0 },
+  ], 'No security policies defined');
+}
+async function securityLoadJson(url, render) {
+  try {
+    const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+    const text = await response.text();
+    if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+    let parsed;
+    try { parsed = JSON.parse(text); } catch (_) { parsed = text; }
+    render(parsed);
+  } catch (error) {
+    const el = document.getElementById('security-content');
+    if (el) {
+      el.innerHTML = '';
+      const pre = document.createElement('pre');
+      pre.textContent = 'fetch error: ' + error;
+      el.appendChild(pre);
+    }
+  }
+}
+function securitySetActiveTab(tab) {
+  document.querySelectorAll('#admin-security-tabs [data-security-tab]').forEach((button) => {
+    const active = button.getAttribute('data-security-tab') === tab;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  const panel = document.getElementById('security-content');
+  if (panel) panel.setAttribute('aria-labelledby', 'security-tab-' + tab);
+}
+function securityLoadTab(tab) {
+  securitySetActiveTab(tab);
+  if (tab === 'saml') {
+    securityLoadJson('/api/enterprise/security/saml/providers', securitySaml);
+  } else if (tab === 'policies') {
+    securityLoadJson('/api/enterprise/security/policies', securityPolicies);
+  } else if (tab === 'rotation') {
+    wireLoadInto('security-content', '/api/v1/admin/secrets/rotation');
+  } else {
+    securityLoadJson('/api/enterprise/security/oauth2/providers', securityOAuth2);
+  }
+}
+document.getElementById('admin-security-tabs').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-security-tab]');
+  if (!button) return;
+  securityLoadTab(button.getAttribute('data-security-tab'));
+});
+wireLoadInto('sso-store-badge', '/api/enterprise/security/sso/store');
+wireLoadInto('policy-store-badge', '/api/enterprise/policy/store');
+securityLoadTab('oauth2');
+setInterval(() => {
+  wireLoadInto('sso-store-badge', '/api/enterprise/security/sso/store');
+  wireLoadInto('policy-store-badge', '/api/enterprise/policy/store');
+}, 30000);
+"#,
+    );
+    script
+}
+
+/// Security management (TC-9b D6a): the legacy `/ui/admin/security` shell -
+/// SSO/policy store badges and four tabs (OAuth2, SAML, policies, secret
+/// rotation) reading the same enterprise wires. Write actions come in
+/// D6b..D6e.
+#[cfg(feature = "enterprise")]
+#[page("/admin/security")]
+async fn admin_security(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Security Management")</title></head>
+            <body>
+                <h1>("Security Management")</h1>
+                <div>
+                    <span>("SSO store")</span>
+                    <div id="sso-store-badge"></div>
+                </div>
+                <div>
+                    <span>("Policy store")</span>
+                    <div id="policy-store-badge"></div>
+                </div>
+                <div id="admin-security-tabs" role="tablist" aria-label="Security management">
+                    <button type="button" class="tab active" id="security-tab-oauth2" role="tab" aria-selected="true" aria-controls="security-content" data-security-tab="oauth2">("OAuth2 Providers")</button>
+                    <button type="button" class="tab" id="security-tab-saml" role="tab" aria-selected="false" aria-controls="security-content" tabindex="-1" data-security-tab="saml">("SAML Providers")</button>
+                    <button type="button" class="tab" id="security-tab-policies" role="tab" aria-selected="false" aria-controls="security-content" tabindex="-1" data-security-tab="policies">("Security Policies")</button>
+                    <button type="button" class="tab" id="security-tab-rotation" role="tab" aria-selected="false" aria-controls="security-content" tabindex="-1" data-security-tab="rotation">("Secret rotation")</button>
+                </div>
+                <div id="security-content" role="tabpanel" aria-labelledby="security-tab-oauth2" tabindex="0"></div>
+                <script>(admin_security_script())</script>
+            </body>
+        </html>
+    })
+}
+
 /// Security advisories (TC-9b): the legacy stub list plus the acknowledge
 /// action the axum handler serves under `admin:all`.
 #[cfg(feature = "enterprise")]
@@ -2738,6 +2890,42 @@ mod tests {
             assert!(body.contains(marker), "admin vm page lost {marker}");
         }
         assert!(body.contains("id=\"data\""));
+    }
+
+    /// TC-9b D6a: the admin security page keeps the two store badges, four
+    /// tabs and every read-only wire from the legacy page.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_security_page_keeps_shell_and_read_wires() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/security"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "/api/enterprise/security/sso/store",
+            "/api/enterprise/policy/store",
+            "/api/enterprise/security/oauth2/providers",
+            "/api/enterprise/security/saml/providers",
+            "/api/enterprise/security/policies",
+            "/api/v1/admin/secrets/rotation",
+            "sso-store-badge",
+            "policy-store-badge",
+            "data-security-tab=\"oauth2\"",
+            "data-security-tab=\"saml\"",
+            "data-security-tab=\"policies\"",
+            "data-security-tab=\"rotation\"",
+            "security-content",
+        ] {
+            assert!(body.contains(marker), "admin security page lost {marker}");
+        }
+        assert!(body.contains("wireRenderTable"));
+        assert!(body.contains("wireLoadInto"));
     }
 
     /// TC-9b D2: the admin instances page renders a table with row actions
