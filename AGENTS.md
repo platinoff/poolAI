@@ -116,6 +116,7 @@ npx --yes skills add <owner/repo> --skill <name> -a cursor -a opencode -y
 - Існуючі Playwright API-smoke — legacy; не дублювати новими TS.
 - Rust стиль: `AppError` (`src/core/error.rs`), `?`, без `unwrap()`/`expect()` у продукті, `Arc<RwLock<T>>`, `tokio`, `tracing`. Модулі через `mod.rs` (як `src/raid/mod.rs`).
 - Перед важкими збірками: `bash scripts/check_target_disk.sh` (диск: `POOLAI_MIN_FREE_DISK_GB`=12, `POOLAI_MAX_TARGET_DIR_GB`=48; RAM: `POOLAI_MIN_FREE_RAM_GB`=3, інакше warning).
+- **TC-9b admin Topcoat bands — gate recipe (D4, 2026-12-23):** для enterprise-gated сторінок (тести `ui::topcoat_ui` під `topcoat-ui,enterprise`) локальний гейт: `cargo fmt --all` → `cargo check -p poolai --lib -j1` default і `--features topcoat-ui,enterprise` → `cargo clippy --all-targets --features topcoat-ui,enterprise -- -D warnings` → `cargo test -p poolai --lib ui::topcoat_ui --features topcoat-ui` і `cargo test -p poolai --lib ui::topcoat_ui --features topcoat-ui,enterprise,test-utils`. Це підмножина `test-ci`; після push записати run id CI у нотатку тікета, а наступна сесія на S0 перевіряє останній вердикт CI по poolAI (`cargo run --quiet --bin gsv-gh -- run list --repo platinoff/poolAI --limit 5` з GSV).
 
 ## Ітераційна розробка (один PH-S*)
 
