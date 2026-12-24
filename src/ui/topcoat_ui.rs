@@ -79,6 +79,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(raid)
         .page(help)
         .page(admin_workers)
+        .page(admin_instances)
         .page(admin_dashboard)
         .page(admin_audit)
         .route(memory_register)
@@ -93,6 +94,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(raid_artifact_create)
         .route(raid_artifact_delete)
         .route(instance_create)
+        .route(instance_delete)
         .route(vm_delete)
         .route(vm_action)
         .route(worker_create)
@@ -747,6 +749,231 @@ async fn admin_workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Model instances glue (TC-9b D2 reference): table with row actions
+/// (View/Delete), create form through the guarded procedure, and placement
+/// preview.
+fn admin_instances_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function instancesSetStatus(text) {
+  const status = document.getElementById('instances-status');
+  if (status) status.textContent = text;
+}
+function instancesRender(data) {
+  const el = document.getElementById('data');
+  if (!el) return;
+  el.innerHTML = '';
+  const list = (data && data.instances) || [];
+  if (!list.length) {
+    el.appendChild(wireCell('p', 'No instances found'));
+    return;
+  }
+  const table = document.createElement('table');
+  const head = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  ['Instance ID', 'Model ID', 'Status', 'Strategy', 'Nodes', 'Created', 'Actions'].forEach((label) => {
+    headRow.appendChild(wireCell('th', label));
+  });
+  head.appendChild(headRow);
+  table.appendChild(head);
+  const body = document.createElement('tbody');
+  list.forEach((item) => {
+    const tr = document.createElement('tr');
+    const placement = item.placement || {};
+    const cells = [
+      item.instance_id,
+      item.model_id,
+      item.status,
+      placement.strategy,
+      Array.isArray(placement.node_ids) ? placement.node_ids.join(', ') : '',
+      item.created_at,
+    ];
+    cells.forEach((value) => {
+      tr.appendChild(wireCell('td', value === null || value === undefined ? '' : String(value)));
+    });
+    const actions = document.createElement('td');
+    const view = document.createElement('button');
+    view.type = 'button';
+    view.textContent = 'View';
+    view.setAttribute('data-instance-view', item.instance_id || '');
+    actions.appendChild(view);
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = 'Delete';
+    del.setAttribute('data-instance-delete', item.instance_id || '');
+    actions.appendChild(del);
+    tr.appendChild(actions);
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  el.appendChild(table);
+}
+async function instancesLoad() {
+  try {
+    const response = await fetch('/api/v1/instance', { credentials: 'same-origin', headers: wireHeaders() });
+    const text = await response.text();
+    if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+    instancesRender(JSON.parse(text));
+  } catch (error) {
+    const el = document.getElementById('data');
+    if (el) {
+      el.innerHTML = '';
+      const pre = document.createElement('pre');
+      pre.textContent = 'fetch error: ' + error;
+      el.appendChild(pre);
+    }
+  }
+}
+async function instancesView(id) {
+  const details = document.getElementById('instance-details');
+  try {
+    const response = await fetch('/api/v1/instance/' + encodeURIComponent(id), { credentials: 'same-origin', headers: wireHeaders() });
+    const text = await response.text();
+    if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+    let parsed;
+    try { parsed = JSON.parse(text); } catch (_) { parsed = text; }
+    if (details) {
+      wireRenderTable(details, parsed);
+      details.setAttribute('data-instance-id', id);
+    }
+  } catch (error) {
+    if (details) details.textContent = 'view error: ' + error;
+  }
+}
+async function instancesDelete(id) {
+  if (!window.confirm('Delete instance ' + id + '?')) return;
+  const token = localStorage.getItem('poolai_token') || '';
+  try {
+    const response = await fetch('/api/topcoat/instances/delete', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'authorization': token ? 'Bearer ' + token : '' },
+      body: JSON.stringify([id]),
+    });
+    const text = await response.text();
+    instancesSetStatus(response.ok ? 'Instance deleted: ' + id : 'Delete failed (' + response.status + '): ' + text);
+    if (response.ok) instancesLoad();
+  } catch (error) {
+    instancesSetStatus('Delete failed: ' + error);
+  }
+}
+document.getElementById('data').addEventListener('click', (event) => {
+  const target = event.target;
+  if (!target || typeof target.getAttribute !== 'function') return;
+  const viewId = target.getAttribute('data-instance-view');
+  const deleteId = target.getAttribute('data-instance-delete');
+  if (viewId) instancesView(viewId);
+  if (deleteId) instancesDelete(deleteId);
+});
+document.getElementById('instance-create-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const status = document.getElementById('instance-create-status');
+  const modelId = document.getElementById('instance-model-id').value.trim();
+  const placementText = document.getElementById('instance-placement').value;
+  if (!modelId) {
+    status.textContent = 'Model ID required.';
+    return;
+  }
+  let placement;
+  try {
+    placement = JSON.parse(placementText);
+  } catch (error) {
+    status.textContent = 'Invalid placement JSON: ' + error;
+    return;
+  }
+  const instance = Object.assign({}, placement || {}, { model_id: modelId });
+  const token = localStorage.getItem('poolai_token') || '';
+  try {
+    const response = await fetch('/api/topcoat/instances/create', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'authorization': token ? 'Bearer ' + token : '' },
+      body: JSON.stringify([JSON.stringify({ instance: instance })]),
+    });
+    const text = await response.text();
+    status.textContent = response.ok ? 'Instance created: ' + text : 'Create failed (' + response.status + '): ' + text;
+    if (response.ok) instancesLoad();
+  } catch (error) {
+    status.textContent = 'Create failed: ' + error;
+  }
+});
+document.getElementById('instance-preview-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const el = document.getElementById('placement-previews');
+  const modelId = document.getElementById('preview-model-id').value.trim();
+  if (!modelId) {
+    el.textContent = 'Model ID required.';
+    return;
+  }
+  try {
+    const response = await fetch('/api/v1/instance/previews?model_id=' + encodeURIComponent(modelId), { credentials: 'same-origin', headers: wireHeaders() });
+    const text = await response.text();
+    if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+    const data = JSON.parse(text);
+    const previews = (data && data.previews) || [];
+    if (!previews.length) {
+      el.textContent = 'No placement options available';
+      return;
+    }
+    wireRenderTable(el, previews);
+  } catch (error) {
+    el.textContent = 'preview error: ' + error;
+  }
+});
+document.getElementById('instance-placement').value = '{"strategy": "Single", "node_ids": ["local"]}';
+instancesLoad();
+setInterval(instancesLoad, 15000);
+"#,
+    );
+    script
+}
+
+/// Admin model instances (TC-9b D2 reference): the legacy instance table
+/// with row actions, create form, placement preview and details pane.
+#[page("/admin/instances")]
+async fn admin_instances(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Model Instances")</title></head>
+            <body>
+                <h1>("Model Instances")</h1>
+                <p>("Manage AI model instances, placement, and lifecycle.")</p>
+                <section>
+                    <h2>("Instances")</h2>
+                    <div id="data"></div>
+                    <p id="instances-status" role="status"></p>
+                </section>
+                <section>
+                    <h2>("Instance details")</h2>
+                    <div id="instance-details"></div>
+                </section>
+                <section>
+                    <h2>("Create instance")</h2>
+                    <form id="instance-create-form">
+                        <label for="instance-model-id">("Model ID")</label>
+                        <input id="instance-model-id" type="text" required="required" autocomplete="off">
+                        <label for="instance-placement">("Placement (JSON)")</label>
+                        <textarea id="instance-placement" rows="5" required="required"></textarea>
+                        <button type="submit">("Create")</button>
+                        <p id="instance-create-status" role="status"></p>
+                    </form>
+                </section>
+                <section>
+                    <h2>("Placement preview")</h2>
+                    <form id="instance-preview-form">
+                        <label for="preview-model-id">("Model ID")</label>
+                        <input id="preview-model-id" type="text" autocomplete="off">
+                        <button type="submit">("Preview placement")</button>
+                    </form>
+                    <div id="placement-previews"></div>
+                </section>
+                <script>(admin_instances_script())</script>
+            </body>
+        </html>
+    })
+}
+
 /// Polling glue for the admin dashboard (TC-9b): every card loads its JSON
 /// wire with the same Bearer token the legacy `fetchJson` sent, then refreshes.
 fn admin_dashboard_script() -> String {
@@ -1250,7 +1477,6 @@ async fn admin_telegram_seats(cx: &Cx) -> topcoat::Result<impl View + '_> {
 /// keys, cells via `textContent`), plain objects render as key/value rows,
 /// everything else falls back to `<pre>`. No stylesheet dependencies and no
 /// `innerHTML` from wire data.
-#[cfg(feature = "enterprise")]
 fn wire_renderer_script() -> &'static str {
     r#"
 function wireHeaders(extra) {
@@ -1935,6 +2161,22 @@ async fn instance_create(cx: &Cx, payload_json: String) -> topcoat::Result<Strin
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
 }
 
+/// Delete a model instance through the guarded write path (TC-9b D2).
+///
+/// The API route is auth-only today (`auth_middleware`), so the procedure
+/// keeps exactly that bar; the missing server-side checks are tracked in
+/// UIX-8.1/8.2.
+#[procedure("/api/topcoat/instances/delete")]
+async fn instance_delete(cx: &Cx, id: String) -> topcoat::Result<String> {
+    require_auth(cx)?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    crate::network::api::instances::delete_instance_from_args(&state, id)
+        .await
+        .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
 /// Delete a VM instance through the guarded write path (TC-9b).
 ///
 /// Same service call as `DELETE /api/v1/vm/instances/{id}` (`delete:all` or
@@ -2496,6 +2738,50 @@ mod tests {
             assert!(body.contains(marker), "admin vm page lost {marker}");
         }
         assert!(body.contains("id=\"data\""));
+    }
+
+    /// TC-9b D2: the admin instances page renders a table with row actions
+    /// and wires create/preview/delete.
+    #[tokio::test]
+    async fn admin_instances_page_has_row_actions_and_wires() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/instances"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "/api/v1/instance",
+            "/api/v1/instance/previews?model_id=",
+            "/api/topcoat/instances/create",
+            "/api/topcoat/instances/delete",
+            "data-instance-view",
+            "data-instance-delete",
+            "instance-create-form",
+        ] {
+            assert!(body.contains(marker), "admin instances page lost {marker}");
+        }
+        assert!(body.contains("id=\"data\""));
+        assert!(body.contains("wireRenderTable"));
+    }
+
+    /// TC-9b D2: the instance delete procedure keeps the axum auth bar.
+    #[tokio::test]
+    async fn instance_delete_requires_auth() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let response = client
+            .post(format!("{base}/api/topcoat/instances/delete"))
+            .header("content-type", "application/json")
+            .body(serde_json::json!(["missing-instance"]).to_string())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
     }
 
     /// TC-9b D1: every read-only snapshot page renders wire data through the

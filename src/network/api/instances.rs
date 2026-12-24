@@ -145,6 +145,26 @@ pub(crate) async fn create_instance_from_args(
     }
 }
 
+/// JSON-string entrypoint for the Topcoat delete procedure (TC-9b D2).
+///
+/// Same service call as the axum delete handler above; the procedure owns the
+/// auth guard (this API route is auth-only).
+#[cfg(feature = "topcoat-ui")]
+pub(crate) async fn delete_instance_from_args(
+    ctx: &ApiContext,
+    id: String,
+) -> Result<String, HttpAppError> {
+    match InstanceService::delete_instance(ctx, &id).await {
+        Ok(()) => Ok(format!("Instance {id} deleted")),
+        Err(InstanceServiceError::ManagerUnavailable) => Err(HttpAppError::new(
+            AppError::SubsystemUnavailable("Instance manager not initialized".to_string()),
+        )),
+        Err(InstanceServiceError::Operation(e) | InstanceServiceError::Preview(e)) => {
+            Err(HttpAppError::new(AppError::InternalError(e.to_string())))
+        }
+    }
+}
+
 async fn instance_list_handler(
     State(ctx): State<ApiContext>,
 ) -> Result<Json<InstanceListResponse>, HttpAppError> {
