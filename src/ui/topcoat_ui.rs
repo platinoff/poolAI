@@ -26,6 +26,26 @@ use crate::network::auth::{has_any_permission, validate_token, Claims};
 use crate::rewards::{RewardLevel, RewardType};
 use crate::services::rewards_service::RewardsService;
 
+/// Trusted raw script node (TC-9b, from the monitoring band): Topcoat escapes
+/// dynamic text (`&` becomes `&amp;`), which corrupts inline JS (`&&`, `=>`,
+/// query strings) inside a raw-text `<script>` element. Repo-owned script
+/// text renders verbatim through this wrapper, like GSV's `RawHtml`. Never
+/// pass user input through it (XSS).
+///
+/// No-cfg variant, identical to the script-escape band
+/// (`band/tc9b-script-escape`): that band routes every ported page through
+/// this wrapper, so at merge time keep one definition and drop the
+/// `allow(dead_code)` below (this band's only user is the enterprise
+/// topology page, so the wrapper is unused in a default build until then).
+#[cfg_attr(not(feature = "enterprise"), allow(dead_code))]
+struct RawScript(String);
+
+impl topcoat::view::NodeViewParts for RawScript {
+    fn into_view_parts(self, _cx: &Cx, parts: &mut topcoat::view::PartsWriter<'_>) {
+        parts.push_str_unescaped(&self.0);
+    }
+}
+
 const POLL_TEMPLATE: &str = r#"
 async function poll(id, url) {
   const el = document.getElementById(id);
@@ -117,6 +137,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_network_profiles)
         .page(admin_vm_page)
         .page(admin_security)
+        .page(admin_topology)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -2456,6 +2477,402 @@ async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Topology glue (TC-9b): the legacy admin topology page's stats strip,
+/// cluster graph (the repo-owned `topology_graph.js` paint, verbatim),
+/// nodes overview and latency matrix tables, latency heatmap and the node
+/// resources detail, refreshed manually and live over the metrics
+/// WebSocket (`subscribe_topology`, 1s→30s reconnect backoff) exactly like
+/// legacy - there is no polling interval. Read-only like legacy: no
+/// writes, so no procedures and no invented permission bar; reads keep the
+/// Bearer-if-present fetch. Cells render via `textContent` (D1 style),
+/// never `innerHTML` with wire data; the one `innerHTML` left is the
+/// server-rendered `heatmap_html` from the graph layout, as in legacy.
+/// The wasm stats-strip renderer is gone (TC-6, the strip rendered empty),
+/// so the strip is a key/value table; the load/latency/timestamp
+/// formatters mirror `admin_ui_helpers.js` (the TC-6 JS fallback).
+#[cfg(feature = "enterprise")]
+fn admin_topology_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+let topologyNodesCache = {};
+let topologyLatencyCache = {};
+let topologyWs = null;
+let topologyWsRetryMs = 1000;
+const topologyWsMaxRetryMs = 30000;
+function topologySetStatus(text) {
+  const status = document.getElementById('topology-status');
+  if (status) status.textContent = text;
+}
+function formatLoadFraction(x) {
+  const n = Number(x);
+  if (!isFinite(n)) return '-';
+  return (n * 100).toFixed(1) + '%';
+}
+function formatLatencyMs(latency) {
+  const n = Number(latency);
+  if (!isFinite(n)) return latency + ' ms';
+  return n.toFixed(2) + ' ms';
+}
+function formatTopologyTimestamp(iso) {
+  const s = iso == null ? '' : String(iso).trim();
+  if (!s) return '-';
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return '-';
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate())
+    + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds())
+    + ' UTC';
+}
+async function topologyFetchJson(url) {
+  const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return JSON.parse(text);
+}
+function topologyRenderStatsStrip(summary) {
+  const el = document.getElementById('topology-stats-strip');
+  if (!el) return;
+  el.innerHTML = '';
+  const table = document.createElement('table');
+  table.setAttribute('aria-label', 'Topology stats');
+  const body = document.createElement('tbody');
+  [
+    ['Nodes', String(summary.node_count || 0)],
+    ['Latency measurements', String(summary.latency_measurements || 0)],
+    ['Last updated', formatTopologyTimestamp(summary.last_updated || '')],
+  ].forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.appendChild(wireCell('th', row[0]));
+    tr.appendChild(wireCell('td', row[1]));
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  el.appendChild(table);
+}
+function topologyRenderNodes() {
+  const tbody = document.getElementById('topology-nodes-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  const entries = Object.entries(topologyNodesCache);
+  if (!entries.length) {
+    const tr = document.createElement('tr');
+    const td = wireCell('td', 'No nodes found');
+    td.setAttribute('colspan', '5');
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  entries.forEach((entry) => {
+    const nodeId = entry[0];
+    const node = entry[1] || {};
+    const tr = document.createElement('tr');
+    tr.appendChild(wireCell('td', nodeId));
+    tr.appendChild(wireCell('td',
+      String(node.available_gpu_memory_mb ?? 0) + ' / ' + String(node.total_gpu_memory_mb ?? 0) + ' MB'));
+    tr.appendChild(wireCell('td',
+      String(node.available_cpu_cores ?? 0) + ' / ' + String(node.total_cpu_cores ?? 0)));
+    tr.appendChild(wireCell('td', formatLoadFraction(node.current_load)));
+    const actions = document.createElement('td');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'View Details';
+    btn.setAttribute('data-topology-node', nodeId);
+    btn.setAttribute('aria-label', 'View Details ' + nodeId);
+    actions.appendChild(btn);
+    tr.appendChild(actions);
+    tbody.appendChild(tr);
+  });
+}
+function topologyRenderLatency() {
+  const tbody = document.getElementById('topology-latency-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  const entries = Object.entries(topologyLatencyCache);
+  if (!entries.length) {
+    const tr = document.createElement('tr');
+    const td = wireCell('td', 'No latency measurements available');
+    td.setAttribute('colspan', '3');
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  entries.forEach((entry) => {
+    const parts = entry[0].split(':');
+    const tr = document.createElement('tr');
+    tr.appendChild(wireCell('td', parts[0] || ''));
+    tr.appendChild(wireCell('td', parts[1] || ''));
+    tr.appendChild(wireCell('td', formatLatencyMs(entry[1])));
+    tbody.appendChild(tr);
+  });
+}
+function applyTopologyLiveUpdate(data) {
+  if (!data) return;
+  topologyRenderStatsStrip({
+    node_count: data.node_count || 0,
+    latency_measurements: data.latency_measurements || 0,
+    last_updated: data.last_updated || '',
+  });
+  topologyNodesCache = data.nodes || {};
+  topologyLatencyCache = data.latency_matrix || {};
+  topologyRenderNodes();
+  topologyRenderLatency();
+  renderTopologyVisualizations();
+}
+function topologyWsUrl() {
+  const token = localStorage.getItem('poolai_token');
+  if (!token) return null;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return proto + '//' + location.host + '/api/v1/ws/metrics?token=' + encodeURIComponent(token);
+}
+function connectTopologyWebSocket() {
+  const url = topologyWsUrl();
+  if (!url) return;
+  if (topologyWs && (topologyWs.readyState === WebSocket.OPEN
+      || topologyWs.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  try {
+    topologyWs = new WebSocket(url);
+  } catch (err) {
+    console.warn('Topology WebSocket connect failed:', err);
+    scheduleTopologyWsReconnect();
+    return;
+  }
+  topologyWs.onopen = function () {
+    topologyWsRetryMs = 1000;
+    topologyWs.send(JSON.stringify({
+      message_type: 'subscribe_topology',
+      data: {},
+      timestamp: Math.floor(Date.now() / 1000),
+    }));
+  };
+  topologyWs.onmessage = function (event) {
+    try {
+      const msg = JSON.parse(event.data);
+      if (msg && msg.message_type === 'topology_update') {
+        applyTopologyLiveUpdate(msg.data);
+      }
+    } catch (err) {
+      console.warn('Topology WebSocket message parse error:', err);
+    }
+  };
+  topologyWs.onclose = function () {
+    topologyWs = null;
+    scheduleTopologyWsReconnect();
+  };
+  topologyWs.onerror = function () {
+    if (topologyWs) topologyWs.close();
+  };
+}
+function scheduleTopologyWsReconnect() {
+  setTimeout(function () {
+    connectTopologyWebSocket();
+  }, topologyWsRetryMs);
+  topologyWsRetryMs = Math.min(topologyWsMaxRetryMs, topologyWsRetryMs * 2);
+}
+async function loadTopology() {
+  try {
+    const data = await topologyFetchJson('/api/v1/topology');
+    topologyRenderStatsStrip({
+      node_count: data.node_count || 0,
+      latency_measurements: data.latency_measurements || 0,
+      last_updated: data.last_updated || '',
+    });
+    await loadTopologyNodes();
+    await loadLatencyMatrix();
+    renderTopologyVisualizations();
+  } catch (error) {
+    console.error('Error loading topology:', error);
+    topologySetStatus('Error loading topology: ' + error.message);
+  }
+}
+async function loadTopologyNodes() {
+  try {
+    const data = await topologyFetchJson('/api/v1/topology/nodes');
+    topologyNodesCache = data.nodes || {};
+    topologyRenderNodes();
+  } catch (error) {
+    console.error('Error loading nodes:', error);
+    const tbody = document.getElementById('topology-nodes-tbody');
+    if (tbody) {
+      tbody.innerHTML = '';
+      const tr = document.createElement('tr');
+      const td = wireCell('td', 'Error loading nodes');
+      td.setAttribute('colspan', '5');
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+  }
+}
+async function loadLatencyMatrix() {
+  try {
+    const data = await topologyFetchJson('/api/v1/topology/latency');
+    topologyLatencyCache = data.latency_matrix || {};
+    topologyRenderLatency();
+  } catch (error) {
+    console.error('Error loading latency matrix:', error);
+    const tbody = document.getElementById('topology-latency-tbody');
+    if (tbody) {
+      tbody.innerHTML = '';
+      const tr = document.createElement('tr');
+      const td = wireCell('td', 'Error loading latency matrix');
+      td.setAttribute('colspan', '3');
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+  }
+}
+async function fetchTopologyGraphLayout() {
+  const wrap = document.getElementById('topology-graph-wrap');
+  const width = wrap ? Math.max(320, wrap.clientWidth - 32) : 640;
+  return topologyFetchJson(
+    '/api/v1/topology/graph?width=' + encodeURIComponent(width) + '&height=360');
+}
+async function renderTopologyVisualizations() {
+  if (typeof PoolAiTopologyGraph === 'undefined') return;
+  const svg = document.getElementById('topology-graph-svg');
+  const heatmap = document.getElementById('topology-latency-heatmap');
+  try {
+    const layout = await fetchTopologyGraphLayout();
+    PoolAiTopologyGraph.renderLayout(svg, layout, {
+      graphTitle: 'Cluster topology graph',
+      emptyLabel: 'No nodes found',
+      onNodeClick: function (nodeId) { viewNodeResources(nodeId); },
+    });
+    if (layout.heatmap_html) {
+      // Server-rendered Rust HTML from the graph layout, as in legacy.
+      heatmap.innerHTML = layout.heatmap_html;
+    } else if (!Object.keys(topologyNodesCache).length) {
+      heatmap.innerHTML = '';
+      heatmap.appendChild(wireCell('p', 'No nodes found'));
+    } else {
+      heatmap.innerHTML = '';
+    }
+  } catch (error) {
+    console.error('Error rendering topology graph:', error);
+  }
+}
+async function viewNodeResources(nodeId) {
+  try {
+    const node = await topologyFetchJson(
+      '/api/v1/topology/nodes/' + encodeURIComponent(nodeId));
+    const el = document.getElementById('topology-node-detail');
+    if (!el) return;
+    el.innerHTML = '';
+    el.appendChild(wireCell('h3', 'Node Resources: ' + nodeId));
+    const table = document.createElement('table');
+    table.setAttribute('aria-label', 'Node resources');
+    const body = document.createElement('tbody');
+    [
+      ['GPU Memory:', String(node.available_gpu_memory_mb ?? 0)
+        + ' / ' + String(node.total_gpu_memory_mb ?? 0) + ' MB'],
+      ['CPU Cores:', String(node.available_cpu_cores ?? 0)
+        + ' / ' + String(node.total_cpu_cores ?? 0)],
+      ['System Memory:', String(node.available_memory_mb ?? 0)
+        + ' / ' + String(node.total_memory_mb ?? 0) + ' MB'],
+      ['Current Load:', formatLoadFraction(node.current_load)],
+    ].forEach((row) => {
+      const tr = document.createElement('tr');
+      tr.appendChild(wireCell('th', row[0]));
+      tr.appendChild(wireCell('td', row[1]));
+      body.appendChild(tr);
+    });
+    table.appendChild(body);
+    el.appendChild(table);
+  } catch (error) {
+    topologySetStatus('Error loading node resources: ' + error.message);
+  }
+}
+document.getElementById('topology-refresh').addEventListener('click', () => {
+  loadTopology();
+  topologySetStatus('Topology refresh initiated');
+});
+document.getElementById('topology-nodes-tbody').addEventListener('click', (event) => {
+  const target = event.target;
+  if (!target || typeof target.getAttribute !== 'function') return;
+  const nodeId = target.getAttribute('data-topology-node');
+  if (nodeId) viewNodeResources(nodeId);
+});
+"#,
+    );
+    // The repo-owned SVG paint, verbatim like the legacy page embedded it.
+    script.push_str(include_str!("topology_graph.js"));
+    script.push_str("\nloadTopology();\nconnectTopologyWebSocket();\n");
+    script
+}
+
+/// Admin topology (TC-9b): the legacy `/ui/admin/topology` page - network
+/// topology stats, cluster graph, nodes overview, latency heatmap and
+/// matrix, node resources detail and live WebSocket updates. Enterprise-
+/// gated like the legacy admin route; read-only, no permission bar, the
+/// reads keep the Bearer-if-present fetch exactly as axum.
+#[cfg(feature = "enterprise")]
+#[page("/admin/topology")]
+async fn admin_topology(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Topology")</title></head>
+            <body>
+                <h1>("Network Topology")</h1>
+                <p>("View network topology, latency matrix, and node resources.")</p>
+                <div id="topology-stats-strip" aria-live="polite"></div>
+                <h2>("Cluster Graph")</h2>
+                <button type="button" id="topology-refresh">("Refresh")</button>
+                <div id="topology-graph-wrap">
+                    <svg id="topology-graph-svg" role="img" aria-labelledby="topology-graph-title" xmlns="http://www.w3.org/2000/svg">
+                        <title id="topology-graph-title">("Cluster topology graph")</title>
+                    </svg>
+                    <div id="topology-graph-legend">
+                        ("Edge color: lower latency (greener) → higher (warmer). Node size: load.")
+                    </div>
+                </div>
+                <h2>("Topology Overview")</h2>
+                <div id="topology-nodes-list">
+                    <table aria-label="Topology overview">
+                        <thead>
+                            <tr>
+                                <th>("Node ID")</th>
+                                <th>("Available GPU Memory")</th>
+                                <th>("Available CPU Cores")</th>
+                                <th>("Current Load")</th>
+                                <th>("Actions")</th>
+                            </tr>
+                        </thead>
+                        <tbody id="topology-nodes-tbody">
+                            <tr><td colspan="5">("Loading…")</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div id="topology-node-detail"></div>
+                <h2>("Latency Heatmap")</h2>
+                <div id="topology-latency-heatmap">
+                    <p>("Loading…")</p>
+                </div>
+                <h2>("Latency Matrix")</h2>
+                <div id="topology-latency-matrix">
+                    <table aria-label="Latency matrix">
+                        <thead>
+                            <tr>
+                                <th>("From Node")</th>
+                                <th>("To Node")</th>
+                                <th>("Latency (ms)")</th>
+                            </tr>
+                        </thead>
+                        <tbody id="topology-latency-tbody">
+                            <tr><td colspan="3">("Loading…")</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p id="topology-status" role="status"></p>
+                <script>(RawScript(admin_topology_script()))</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -3279,6 +3696,100 @@ mod tests {
         let r = client.get(format!("{base}/marker")).send().await.unwrap();
         assert_eq!(r.status(), reqwest::StatusCode::OK);
         assert_eq!(r.text().await.unwrap(), "axum-marker");
+    }
+
+    /// TC-9b: the admin topology page keeps the legacy stats strip, cluster
+    /// graph, nodes overview, latency heatmap/matrix, node detail and live
+    /// WebSocket wires, stays read-only (no write methods, no invented
+    /// permission bar), and renders its script unescaped through
+    /// `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_topology_page_keeps_legacy_blocks_and_wires() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/topology"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "Network Topology",
+            "View network topology, latency matrix, and node resources.",
+            "topology-stats-strip",
+            "Cluster Graph",
+            "topology-refresh",
+            "topology-graph-wrap",
+            "topology-graph-svg",
+            "topology-graph-title",
+            "Cluster topology graph",
+            "Edge color: lower latency (greener)",
+            "Topology Overview",
+            "topology-nodes-list",
+            "topology-nodes-tbody",
+            "Node ID",
+            "Available GPU Memory",
+            "Available CPU Cores",
+            "Current Load",
+            "data-topology-node",
+            "View Details",
+            "topology-node-detail",
+            "Node Resources",
+            "Latency Heatmap",
+            "topology-latency-heatmap",
+            "Latency Matrix",
+            "topology-latency-matrix",
+            "topology-latency-tbody",
+            "From Node",
+            "To Node",
+            "Latency (ms)",
+            "No nodes found",
+            "No latency measurements available",
+            "topology-status",
+            "/api/v1/topology'",
+            "/api/v1/topology/nodes'",
+            "/api/v1/topology/latency",
+            "/api/v1/topology/graph?width=",
+            "/api/v1/topology/nodes/' + encodeURIComponent(nodeId)",
+            "/api/v1/ws/metrics?token=",
+            "subscribe_topology",
+            "topology_update",
+            "connectTopologyWebSocket",
+            "PoolAiTopologyGraph",
+            "renderTopologyVisualizations",
+            "fetchTopologyGraphLayout",
+            "heatmap_html",
+            "node_count",
+            "latency_measurements",
+            "last_updated",
+            "available_gpu_memory_mb",
+            "available_memory_mb",
+            "current_load",
+            "formatLoadFraction",
+            "formatLatencyMs",
+            "formatTopologyTimestamp",
+            "loadTopology();",
+        ] {
+            assert!(body.contains(marker), "admin topology page lost {marker}");
+        }
+        // Read-only like legacy: no writes and no wasm glue.
+        assert!(!body.contains("method: 'POST'"));
+        assert!(!body.contains("method: 'PUT'"));
+        assert!(!body.contains("method: 'PATCH'"));
+        assert!(!body.contains("method: 'DELETE'"));
+        assert!(!body.contains("poolaiUiWasm"));
+        assert!(!body.contains("poolaiRenderTopologyStatsStrip"));
+        // RawScript: inline JS renders verbatim, never HTML-escaped.
+        assert!(body.contains("=>"), "topology script lost unescaped =>");
+        assert!(body.contains("&&"), "topology script lost unescaped &&");
+        assert!(!body.contains("=&gt;"), "topology script is HTML-escaped");
+        assert!(
+            !body.contains("&amp;&amp;"),
+            "topology script is HTML-escaped"
+        );
     }
 
     /// TC-9b: the admin dashboard page polls every overview wire the legacy
