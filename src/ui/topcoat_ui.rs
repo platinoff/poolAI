@@ -26,6 +26,24 @@ use crate::network::auth::{has_any_permission, validate_token, Claims};
 use crate::rewards::{RewardLevel, RewardType};
 use crate::services::rewards_service::RewardsService;
 
+/// Trusted raw script node (TC-9b, from the monitoring band): Topcoat escapes
+/// dynamic text (`&` becomes `&amp;`), which corrupts inline JS (`&&`, `=>`,
+/// query strings) inside a raw-text `<script>` element. Repo-owned script
+/// text renders verbatim through this wrapper, like GSV's `RawHtml`. Never
+/// pass user input through it (XSS).
+///
+/// No-cfg variant, identical to the script-escape band
+/// (`band/tc9b-script-escape`): that band routes every ported page through
+/// this wrapper, so at merge time keep one definition. The home/login pages
+/// below use it in every build, so no `allow(dead_code)` is needed here.
+struct RawScript(String);
+
+impl topcoat::view::NodeViewParts for RawScript {
+    fn into_view_parts(self, _cx: &Cx, parts: &mut topcoat::view::PartsWriter<'_>) {
+        parts.push_str_unescaped(&self.0);
+    }
+}
+
 const POLL_TEMPLATE: &str = r#"
 async function poll(id, url) {
   const el = document.getElementById(id);
@@ -62,6 +80,9 @@ fn poll_script(targets: &[(&str, &str)]) -> String {
 /// procedures; the unit tests pass `None` unless they exercise a write.
 pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
     let builder = Router::builder()
+        .page(home)
+        .page(login)
+        .page(login_alias)
         .page(status)
         .page(health)
         .page(metrics)
@@ -140,6 +161,9 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
 
 /// The read-only pages served by Topcoat (also the parity-test list).
 pub const MIGRATED_PAGES: &[&str] = &[
+    "/ui",
+    "/ui/auth",
+    "/ui/login",
     "/ui/status",
     "/ui/health",
     "/ui/metrics",
@@ -671,6 +695,437 @@ async fn help(cx: &Cx) -> topcoat::Result<impl View + '_> {
             </body>
         </html>
     })
+}
+
+/// Home glue (TC-9b, last legacy pages): the legacy `/ui` home kept its
+/// client auth gate (`requireAuth`: no stored user, or an expired token the
+/// refresh cannot renew, redirects to `/ui/auth`) and the PoolAI power
+/// shortcut (`POST /api/v1/ops/power`, dev-stand guard, no host reboot).
+/// The power endpoint has no auth middleware in axum and the legacy fetch
+/// sent no Bearer token, so this port keeps exactly that bar and invents
+/// no procedure; the token refresh keeps the legacy Bearer call to
+/// `POST /api/v1/refresh`. The Admin quick link exists only in enterprise
+/// builds, like legacy. Status text goes through `textContent`, never
+/// `innerHTML` with wire data.
+fn home_script() -> String {
+    let enterprise = if cfg!(feature = "enterprise") {
+        "true"
+    } else {
+        "false"
+    };
+    format!(
+        r#"
+const homeEnterprise = {enterprise};
+function homeGetUser() {{
+  const user = localStorage.getItem('poolai_user');
+  const role = localStorage.getItem('poolai_role');
+  return user ? {{ username: user, role: role || 'Viewer' }} : null;
+}}
+function homeRemoveToken() {{
+  localStorage.removeItem('poolai_token');
+  localStorage.removeItem('poolai_user');
+  localStorage.removeItem('poolai_role');
+  localStorage.removeItem('poolai_token_exp');
+}}
+async function homeRefreshToken() {{
+  try {{
+    const token = localStorage.getItem('poolai_token');
+    if (!token) return false;
+    const res = await fetch('/api/v1/refresh', {{
+      method: 'POST',
+      headers: {{ 'accept': 'application/json', 'content-type': 'application/json', 'authorization': 'Bearer ' + token }},
+    }});
+    if (res.ok) {{
+      const data = await res.json();
+      localStorage.setItem('poolai_token', data.token);
+      if (data.role) {{
+        const user = homeGetUser();
+        if (user) {{
+          localStorage.setItem('poolai_user', user.username);
+          localStorage.setItem('poolai_role', data.role);
+        }}
+      }}
+      return true;
+    }}
+    return false;
+  }} catch (e) {{
+    return false;
+  }}
+}}
+async function homeValidateToken() {{
+  const token = localStorage.getItem('poolai_token');
+  if (!token) return false;
+  try {{
+    const parts = token.split('.');
+    if (parts.length === 3) {{
+      const payload = JSON.parse(atob(parts[1]));
+      const now = Math.floor(Date.now() / 1000);
+      if (payload.exp && payload.exp < now) {{
+        return await homeRefreshToken();
+      }}
+      return true;
+    }} else if (token.startsWith('dev_token_')) {{
+      const tokenData = localStorage.getItem('poolai_token_exp');
+      if (tokenData) {{
+        const exp = parseInt(tokenData, 10);
+        const now = Math.floor(Date.now() / 1000);
+        if (exp && exp < now) {{
+          return await homeRefreshToken();
+        }}
+      }}
+      return true;
+    }}
+    return false;
+  }} catch (e) {{
+    return false;
+  }}
+}}
+async function homeRequireAuth() {{
+  const user = homeGetUser();
+  if (!user) {{
+    window.location.href = '/ui/auth';
+    return false;
+  }}
+  const isValid = await homeValidateToken();
+  if (!isValid) {{
+    homeRemoveToken();
+    window.location.href = '/ui/auth';
+    return false;
+  }}
+  return true;
+}}
+function homePowerAnnounce(message) {{
+  const status = document.getElementById('home-power-status');
+  if (status) status.textContent = message;
+}}
+async function homePowerAction(action) {{
+  try {{
+    localStorage.setItem('poolai.home.lastLaunch', JSON.stringify({{
+      port: window.location.port || '8080',
+      path: window.location.pathname,
+      saved_at: Date.now(),
+    }}));
+    localStorage.setItem('poolai.home.lastPower', JSON.stringify({{ action: action, saved_at: Date.now() }}));
+  }} catch (e) {{ /* ignore */ }}
+  const response = await fetch('/api/v1/ops/power', {{
+    method: 'POST',
+    headers: {{ 'Content-Type': 'application/json' }},
+    body: JSON.stringify({{ action: action }}),
+  }});
+  return response.json();
+}}
+function homeBindPower(id, action) {{
+  const button = document.getElementById(id);
+  if (!button) return;
+  button.addEventListener('click', () => {{
+    homePowerAction(action).then((body) => {{
+      homePowerAnnounce('Power ' + action + ': ' + (body.note || 'accepted'));
+    }}).catch(() => {{
+      homePowerAnnounce('Power action failed');
+    }});
+  }});
+}}
+if (homeEnterprise) {{
+  const slot = document.getElementById('home-admin-quick');
+  if (slot) {{
+    slot.appendChild(document.createTextNode(' · '));
+    const link = document.createElement('a');
+    link.href = '/ui/admin';
+    link.textContent = 'Admin';
+    slot.appendChild(link);
+  }}
+}}
+homeBindPower('home-power-shutdown', 'shutdown');
+homeBindPower('home-power-reboot', 'reboot');
+homeRequireAuth();
+"#
+    )
+}
+
+/// Home page (TC-9b): the legacy `/ui` blocks verbatim (API, UI, PoolAI
+/// power, quick links, notes) behind the same client auth gate.
+#[page("/ui")]
+async fn home(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Home - PoolAI")</title></head>
+            <body>
+                <h1>("Home")</h1>
+                <div class="grid">
+                    <div class="item">
+                        <div><b>("API")</b></div>
+                        <div class="muted">"Base: "<code>"/api/v1"</code></div>
+                        <div><a href="/api/v1/status">"/api/v1/status"</a></div>
+                    </div>
+                    <div class="item">
+                        <div><b>("UI")</b></div>
+                        <div class="muted">"Pages under "<code>"/ui"</code></div>
+                        <div><a href="/ui/status">("Open read-only dashboard")</a></div>
+                    </div>
+                </div>
+                <div class="grid">
+                    <div class="item">
+                        <div><b>("PoolAI power")</b></div>
+                        <div class="muted">("Dev-stand shutdown/reboot (no host reboot).")</div>
+                        <div>
+                            <button type="button" class="btn" id="home-power-shutdown">("Shutdown")</button>
+                            <button type="button" class="btn btn-secondary" id="home-power-reboot">("Reboot")</button>
+                        </div>
+                        <p id="home-power-status" role="status"></p>
+                    </div>
+                    <div class="item">
+                        <b>("Quick links")</b>
+                        <div>
+                            <a href="/ui/metrics">("Metrics")</a>" · "
+                            <a href="/ui/workers">("Workers")</a>" · "
+                            <a href="/ui/libs">("Libs")</a>" · "
+                            <a href="/ui/vm">("VM")</a>" · "
+                            <a href="/ui/raid">("RAID")</a><span id="home-admin-quick"></span>
+                        </div>
+                    </div>
+                    <div class="item">
+                        <div><b>("Notes")</b></div>
+                        <div class="muted">("Write operations are available for authenticated users with appropriate permissions.")</div>
+                    </div>
+                </div>
+                <script>(RawScript(home_script()))</script>
+            </body>
+        </html>
+    })
+}
+
+/// Login glue (TC-9b, last legacy pages): the legacy `/ui/auth` + `/ui/login`
+/// form posts credentials to the existing public axum `POST /api/v1/login`
+/// (no new procedure, no invented permission bar), stores the same
+/// localStorage keys (`poolai_token`, `poolai_user`, `poolai_role`,
+/// `poolai_token_exp`, `poolai_bootstrap_admin_show`) and redirects to
+/// `/ui`. An already signed-in user is redirected to `/ui` on load, the
+/// OAuth2 callback query (`token`/`error`) is handled like legacy, and the
+/// provider buttons come from `GET /api/enterprise/security/oauth2/providers`
+/// (enterprise surface; a failed or empty read hides the block, like
+/// legacy) and redirect to `/api/enterprise/auth/{provider}`. Provider
+/// buttons are built with DOM properties and `textContent`, never
+/// `innerHTML` with wire data.
+fn login_script() -> String {
+    r#"
+function loginShowAlert(message, type) {
+  const alert = document.getElementById('alert');
+  if (!alert) return;
+  alert.className = 'alert alert-' + (type || 'error');
+  alert.textContent = message;
+  alert.style.display = 'block';
+}
+function loginHideAlert() {
+  const alert = document.getElementById('alert');
+  if (alert) alert.style.display = 'none';
+}
+function loginApiError(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const e = payload.error;
+  if (typeof e === 'string') return e;
+  if (e && typeof e === 'object' && typeof e.message === 'string') return e.message;
+  if (typeof payload.message === 'string') return payload.message;
+  return null;
+}
+function loginSetUser(username, role) {
+  localStorage.setItem('poolai_user', username);
+  localStorage.setItem('poolai_role', role);
+}
+async function handleLogin(event) {
+  event.preventDefault();
+  loginHideAlert();
+  const username = document.getElementById('username').value;
+  const password = document.getElementById('password').value;
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  btn.textContent = 'Logging in…';
+  try {
+    const res = await fetch('/api/v1/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(loginApiError(data) || 'Login failed');
+    }
+    const data = await res.json();
+    localStorage.setItem('poolai_token', data.token);
+    loginSetUser(username, data.role);
+    try {
+      if (data.bootstrap_default_admin === true) {
+        localStorage.setItem('poolai_bootstrap_admin_show', '1');
+      } else {
+        localStorage.removeItem('poolai_bootstrap_admin_show');
+      }
+    } catch (e) { /* ignore */ }
+    if (data.expires_in) {
+      const exp = Math.floor(Date.now() / 1000) + data.expires_in;
+      localStorage.setItem('poolai_token_exp', exp.toString());
+    }
+    window.location.href = '/ui';
+  } catch (e) {
+    loginShowAlert(e.message || 'Login failed', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Login';
+  }
+}
+function handleOAuth2Login(provider) {
+  loginHideAlert();
+  try {
+    window.location.href = '/api/enterprise/auth/' + provider;
+  } catch (e) {
+    loginShowAlert('Failed to start OAuth2 login: ' + e.message, 'error');
+  }
+}
+async function checkOAuth2Callback() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const token = urlParams.get('token');
+  const error = urlParams.get('error');
+  if (error) {
+    loginShowAlert('OAuth2 authentication failed: ' + error, 'error');
+    window.history.replaceState({}, document.title, '/ui/auth');
+    return;
+  }
+  if (token) {
+    try {
+      localStorage.setItem('poolai_token', token);
+      const username = urlParams.get('username') || 'oauth2_user';
+      const role = urlParams.get('role') || 'Viewer';
+      loginSetUser(username, role);
+      const expiresIn = urlParams.get('expires_in');
+      if (expiresIn) {
+        const exp = Math.floor(Date.now() / 1000) + parseInt(expiresIn, 10);
+        localStorage.setItem('poolai_token_exp', exp.toString());
+      } else {
+        const exp = Math.floor(Date.now() / 1000) + 3600;
+        localStorage.setItem('poolai_token_exp', exp.toString());
+      }
+      window.history.replaceState({}, document.title, '/ui');
+      window.location.href = '/ui';
+    } catch (e) {
+      loginShowAlert('Failed to process OAuth2 token: ' + e.message, 'error');
+    }
+  }
+}
+async function loadOAuth2Providers() {
+  const container = document.getElementById('oauth2-providers');
+  if (!container) return;
+  try {
+    const res = await fetch('/api/enterprise/security/oauth2/providers');
+    if (!res.ok) return;
+    const providers = await res.json();
+    const availableProviders = Array.isArray(providers)
+      ? providers.filter((p) => p.enabled && (p.name === 'github' || p.name === 'google' || p.name === 'telegram'))
+      : [];
+    if (availableProviders.length === 0) {
+      container.style.display = 'none';
+      return;
+    }
+    container.textContent = '';
+    const heading = document.createElement('div');
+    heading.textContent = 'Or sign in with:';
+    container.appendChild(heading);
+    const row = document.createElement('div');
+    availableProviders.forEach((provider) => {
+      const providerName = provider.name.toLowerCase();
+      let icon = '';
+      let label = providerName.charAt(0).toUpperCase() + providerName.slice(1);
+      if (providerName === 'github') {
+        icon = '🔷';
+      } else if (providerName === 'google') {
+        icon = '🔴';
+      } else if (providerName === 'telegram') {
+        icon = '✈️';
+        label = 'Telegram';
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn oauth2-btn';
+      button.style.minWidth = '120px';
+      button.setAttribute('aria-label', 'Sign in with ' + label);
+      button.textContent = icon + ' ' + label;
+      button.addEventListener('click', () => handleOAuth2Login(providerName));
+      row.appendChild(button);
+    });
+    container.appendChild(row);
+    container.style.display = 'block';
+  } catch (e) {
+    container.style.display = 'none';
+  }
+}
+if (localStorage.getItem('poolai_user')) {
+  window.location.href = '/ui';
+} else {
+  checkOAuth2Callback();
+  loadOAuth2Providers();
+  const loginForm = document.getElementById('loginForm');
+  if (loginForm) loginForm.addEventListener('submit', handleLogin);
+}
+"#
+    .to_string()
+}
+
+/// Login page body shared by `/ui/auth` and `/ui/login` (TC-9b): the legacy
+/// form, alert, OAuth2 provider slot and test accounts verbatim.
+fn login_view(cx: &Cx) -> impl View + '_ {
+    let _ = cx;
+    view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Login - PoolAI")</title></head>
+            <body>
+                <a href="#auth_main" class="skip_link">("Skip to main content")</a>
+                <div class="wrap">
+                    <div class="topbar">
+                        <div class="brand"><h1>("PoolAI")</h1></div>
+                    </div>
+                    <div class="content" id="auth_main" role="main">
+                        <div class="card">
+                            <h2>("Login")</h2>
+                            <div id="alert" role="alert" aria-live="assertive"></div>
+                            <form id="loginForm">
+                                <div class="form-group">
+                                    <label for="username">("Username")</label>
+                                    <input type="text" id="username" name="username" required="required" autocomplete="username">
+                                </div>
+                                <div class="form-group">
+                                    <label for="password">("Password")</label>
+                                    <input type="password" id="password" name="password" required="required" autocomplete="current-password">
+                                </div>
+                                <button type="submit" class="btn" id="loginBtn">("Login")</button>
+                            </form>
+                            <div id="oauth2-providers" style="display: none;"></div>
+                            <div>
+                                <div><strong>("Test accounts:")</strong></div>
+                                <div>("Admin: admin / admin123")</div>
+                                <div>("Operator: operator / op123")</div>
+                                <div>("Viewer: viewer / view123")</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <script>(RawScript(login_script()))</script>
+            </body>
+        </html>
+    }
+}
+
+/// Login page (TC-9b): legacy `/ui/auth`.
+#[page("/ui/auth")]
+async fn login(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(login_view(cx))
+}
+
+/// Login page alias (TC-9b): legacy `/ui/login` served the same page.
+#[page("/ui/login")]
+async fn login_alias(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(login_view(cx))
 }
 
 /// Polling + create/delete form glue for the admin workers page (TC-9b).
@@ -3270,8 +3725,8 @@ mod tests {
             assert_eq!(r.status(), reqwest::StatusCode::OK, "{path}");
             let body = r.text().await.unwrap();
             // The poll pages render into a `data` div; the static help page
-            // has no wire to poll.
-            if *path != "/ui/help" {
+            // and the home/login pages have no wire to poll.
+            if !matches!(*path, "/ui/help" | "/ui" | "/ui/auth" | "/ui/login") {
                 assert!(body.contains("id=\"data\""), "{path} lost its data div");
             }
         }
@@ -3279,6 +3734,128 @@ mod tests {
         let r = client.get(format!("{base}/marker")).send().await.unwrap();
         assert_eq!(r.status(), reqwest::StatusCode::OK);
         assert_eq!(r.text().await.unwrap(), "axum-marker");
+    }
+
+    /// TC-9b: the home and login pages (the last legacy pages) keep their
+    /// legacy blocks, client auth gate, power/login/OAuth2 wires and
+    /// localStorage keys, invent no Topcoat procedure, and render their
+    /// scripts unescaped through `RawScript`.
+    #[tokio::test]
+    async fn home_and_login_pages_keep_legacy_blocks_wires_and_auth_gate() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let home_body = client
+            .get(format!("{base}/ui"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "Home - PoolAI",
+            "Base:",
+            "/api/v1/status",
+            "Pages under",
+            "Open read-only dashboard",
+            "PoolAI power",
+            "Dev-stand shutdown/reboot (no host reboot).",
+            "home-power-shutdown",
+            "home-power-reboot",
+            "home-power-status",
+            "Quick links",
+            "/ui/metrics",
+            "/ui/workers",
+            "/ui/libs",
+            "/ui/vm",
+            "/ui/raid",
+            "home-admin-quick",
+            "Notes",
+            "Write operations are available for authenticated users with appropriate permissions.",
+            "homeRequireAuth",
+            "window.location.href = '/ui/auth'",
+            "fetch('/api/v1/refresh'",
+            "'authorization': 'Bearer ' + token",
+            "fetch('/api/v1/ops/power'",
+            "poolai.home.lastPower",
+            "poolai.home.lastLaunch",
+            "Power action failed",
+        ] {
+            assert!(home_body.contains(marker), "home page lost {marker}");
+        }
+        // The Admin quick link is enterprise-only, like legacy.
+        if cfg!(feature = "enterprise") {
+            assert!(home_body.contains("const homeEnterprise = true"));
+            assert!(home_body.contains("link.href = '/ui/admin'"));
+        } else {
+            assert!(home_body.contains("const homeEnterprise = false"));
+        }
+        assert!(!home_body.contains("/api/topcoat/"));
+        assert!(!home_body.contains("poolaiUiWasm"));
+        assert!(home_body.contains("=>"), "home script lost unescaped =>");
+        assert!(home_body.contains("&&"), "home script lost unescaped &&");
+        assert!(!home_body.contains("=&gt;"), "home script is HTML-escaped");
+        assert!(
+            !home_body.contains("&amp;&amp;"),
+            "home script is HTML-escaped"
+        );
+
+        // Both legacy login routes serve the same page.
+        for path in ["/ui/auth", "/ui/login"] {
+            let body = client
+                .get(format!("{base}{path}"))
+                .send()
+                .await
+                .unwrap()
+                .text()
+                .await
+                .unwrap();
+            for marker in [
+                "Login - PoolAI",
+                "Skip to main content",
+                "auth_main",
+                "loginForm",
+                "username",
+                "password",
+                "loginBtn",
+                "autocomplete=\"username\"",
+                "autocomplete=\"current-password\"",
+                "oauth2-providers",
+                "Test accounts:",
+                "Admin: admin / admin123",
+                "Operator: operator / op123",
+                "Viewer: viewer / view123",
+                "fetch('/api/v1/login'",
+                "poolai_token",
+                "poolai_user",
+                "poolai_role",
+                "poolai_token_exp",
+                "poolai_bootstrap_admin_show",
+                "bootstrap_default_admin",
+                "expires_in",
+                "Logging in…",
+                "Login failed",
+                "checkOAuth2Callback",
+                "OAuth2 authentication failed: ",
+                "Failed to process OAuth2 token: ",
+                "fetch('/api/enterprise/security/oauth2/providers')",
+                "'/api/enterprise/auth/' + provider",
+                "Or sign in with:",
+                "Sign in with ' + label",
+                "window.location.href = '/ui'",
+            ] {
+                assert!(body.contains(marker), "{path} lost {marker}");
+            }
+            assert!(!body.contains("/api/topcoat/"));
+            assert!(!body.contains("poolaiUiWasm"));
+            assert!(body.contains("=>"), "{path} script lost unescaped =>");
+            assert!(body.contains("&&"), "{path} script lost unescaped &&");
+            assert!(!body.contains("=&gt;"), "{path} script is HTML-escaped");
+            assert!(
+                !body.contains("&amp;&amp;"),
+                "{path} script is HTML-escaped"
+            );
+        }
     }
 
     /// TC-9b: the admin dashboard page polls every overview wire the legacy
