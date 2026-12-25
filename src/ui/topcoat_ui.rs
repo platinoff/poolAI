@@ -26,6 +26,19 @@ use crate::network::auth::{has_any_permission, validate_token, Claims};
 use crate::rewards::{RewardLevel, RewardType};
 use crate::services::rewards_service::RewardsService;
 
+/// Trusted raw script node (TC-9b, from the monitoring band): Topcoat escapes
+/// dynamic text (`&` becomes `&amp;`), which corrupts inline JS (`&&`, `=>`,
+/// query strings) inside a raw-text `<script>` element. Repo-owned script
+/// text renders verbatim through this wrapper, like GSV's `RawHtml`. Never
+/// pass user input through it (XSS).
+struct RawScript(String);
+
+impl topcoat::view::NodeViewParts for RawScript {
+    fn into_view_parts(self, _cx: &Cx, parts: &mut topcoat::view::PartsWriter<'_>) {
+        parts.push_str_unescaped(&self.0);
+    }
+}
+
 const POLL_TEMPLATE: &str = r#"
 async function poll(id, url) {
   const el = document.getElementById(id);
@@ -171,7 +184,7 @@ fn page_doc<'a>(cx: &'a Cx, title: &'a str, script: String) -> impl View + 'a {
                 <div id="data"></div>
                 <div id="data2"></div>
                 <div id="data3"></div>
-                <script>(script)</script>
+                <script>(RawScript(script))</script>
             </body>
         </html>
     }
@@ -272,7 +285,7 @@ async fn memory(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Register")</button>
                     <p id="memory-register-status" role="status"></p>
                 </form>
-                <script>(memory_script())</script>
+                <script>(RawScript(memory_script()))</script>
             </body>
         </html>
     })
@@ -423,7 +436,7 @@ async fn workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Delete")</button>
                     <p id="worker-delete-status" role="status"></p>
                 </form>
-                <script>(workers_script())</script>
+                <script>(RawScript(workers_script()))</script>
             </body>
         </html>
     })
@@ -476,7 +489,7 @@ async fn libs(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Install")</button>
                     <p id="lib-install-status" role="status"></p>
                 </form>
-                <script>(libs_script())</script>
+                <script>(RawScript(libs_script()))</script>
             </body>
         </html>
     })
@@ -559,7 +572,7 @@ async fn vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Run")</button>
                     <p id="vm-action-status" role="status"></p>
                 </form>
-                <script>(vm_script())</script>
+                <script>(RawScript(vm_script()))</script>
             </body>
         </html>
     })
@@ -623,7 +636,7 @@ async fn raid(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Delete")</button>
                     <p id="raid-delete-status" role="status"></p>
                 </form>
-                <script>(raid_script())</script>
+                <script>(RawScript(raid_script()))</script>
             </body>
         </html>
     })
@@ -754,7 +767,7 @@ async fn admin_workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 </form>
                 <h2>("Galaxy virtual nodes")</h2>
                 <div id="data2"></div>
-                <script>(admin_workers_script())</script>
+                <script>(RawScript(admin_workers_script()))</script>
             </body>
         </html>
     })
@@ -979,7 +992,7 @@ async fn admin_instances(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     </form>
                     <div id="placement-previews"></div>
                 </section>
-                <script>(admin_instances_script())</script>
+                <script>(RawScript(admin_instances_script()))</script>
             </body>
         </html>
     })
@@ -1074,7 +1087,7 @@ async fn admin_dashboard(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <h2>("GPU Limits Migration (Phase H)")</h2>
                     <div id="gpu-limits-migration-badge"></div>
                 </div>
-                <script>(admin_dashboard_script())</script>
+                <script>(RawScript(admin_dashboard_script()))</script>
             </body>
         </html>
     })
@@ -1156,7 +1169,7 @@ async fn admin_audit(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="button" id="audit-refresh">("Refresh")</button>
                 </div>
                 <div id="data"></div>
-                <script>(admin_audit_script())</script>
+                <script>(RawScript(admin_audit_script()))</script>
             </body>
         </html>
     })
@@ -1384,7 +1397,7 @@ async fn admin_tenants(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <p id="tenant-edit-status" role="status"></p>
                 </form>
                 <p id="tenant-probe-status" role="status"></p>
-                <script>(admin_tenants_script())</script>
+                <script>(RawScript(admin_tenants_script()))</script>
             </body>
         </html>
     })
@@ -1458,7 +1471,7 @@ async fn admin_ai_ml(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <h1>("AI / ML")</h1>
                 <p>(hint)</p>
                 <div id="data"></div>
-                <script>(ai_ml_script())</script>
+                <script>(RawScript(ai_ml_script()))</script>
             </body>
         </html>
     })
@@ -1477,7 +1490,7 @@ async fn admin_telegram_seats(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <h1>("Telegram seats")</h1>
                 <p>("Read-only coordinator seat snapshot (Galaxy §3.1, PH-S505).")</p>
                 <div id="data"></div>
-                <script>(wires_script(&[("data", "/api/v1/grid/telegram-seats")], 10000))</script>
+                <script>(RawScript(wires_script(&[("data", "/api/v1/grid/telegram-seats")], 10000)))</script>
             </body>
         </html>
     })
@@ -1626,7 +1639,7 @@ async fn admin_seed_inventory(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <h1>("Seed inventory")</h1>
                 <p>("Read-only coordinator seed inventory stub (Galaxy §5.5, PH-S195).")</p>
                 <div id="data"></div>
-                <script>(wires_script(&[("data", "/api/v1/grid/seed-inventory")], 15000))</script>
+                <script>(RawScript(wires_script(&[("data", "/api/v1/grid/seed-inventory")], 15000)))</script>
             </body>
         </html>
     })
@@ -2198,7 +2211,7 @@ async fn admin_security(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="button" id="policy-cancel">("Cancel")</button>
                     <p id="security-policy-status" role="status"></p>
                 </form>
-                <script>(admin_security_script())</script>
+                <script>(RawScript(admin_security_script()))</script>
             </body>
         </html>
     })
@@ -2223,7 +2236,7 @@ async fn admin_security_advisories(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Acknowledge")</button>
                     <p id="advisory-ack-status" role="status"></p>
                 </form>
-                <script>(admin_security_advisories_script())</script>
+                <script>(RawScript(admin_security_advisories_script()))</script>
             </body>
         </html>
     })
@@ -2245,7 +2258,7 @@ async fn admin_grid_verification(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <div id="data"></div>
                 <h2>("Verification metrics")</h2>
                 <div id="data2"></div>
-                <script>(wires_script(&[("data", "/api/v1/grid/verification-checker/tasks"), ("data2", "/api/v1/grid/verification-metrics")], 10000))</script>
+                <script>(RawScript(wires_script(&[("data", "/api/v1/grid/verification-checker/tasks"), ("data2", "/api/v1/grid/verification-metrics")], 10000)))</script>
             </body>
         </html>
     })
@@ -2267,7 +2280,7 @@ async fn admin_grid_replication_pricing(cx: &Cx) -> topcoat::Result<impl View + 
                 <div id="data"></div>
                 <h2>("Pricing metrics")</h2>
                 <div id="data2"></div>
-                <script>(wires_script(&[("data", "/api/v1/grid/replication-metrics"), ("data2", "/api/v1/grid/pricing-metrics")], 15000))</script>
+                <script>(RawScript(wires_script(&[("data", "/api/v1/grid/replication-metrics"), ("data2", "/api/v1/grid/pricing-metrics")], 15000)))</script>
             </body>
         </html>
     })
@@ -2293,7 +2306,7 @@ async fn admin_payout_batch(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <div id="data3"></div>
                 <h2>("Trust metrics")</h2>
                 <div id="data4"></div>
-                <script>(wires_script(&[("data", "/api/v1/grid/payout-batch"), ("data2", "/api/v1/grid/payout-batch/history?limit=5"), ("data3", "/api/v1/grid/settlement-metrics"), ("data4", "/api/v1/grid/trust-metrics")], 15000))</script>
+                <script>(RawScript(wires_script(&[("data", "/api/v1/grid/payout-batch"), ("data2", "/api/v1/grid/payout-batch/history?limit=5"), ("data3", "/api/v1/grid/settlement-metrics"), ("data4", "/api/v1/grid/trust-metrics")], 15000)))</script>
             </body>
         </html>
     })
@@ -2403,7 +2416,7 @@ async fn admin_network_profiles(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <span id="network-profile-upsert-status" role="status"></span>
                 </form>
                 <div id="data"></div>
-                <script>(admin_network_profiles_script())</script>
+                <script>(RawScript(admin_network_profiles_script()))</script>
             </body>
         </html>
     })
@@ -2450,7 +2463,7 @@ async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Run")</button>
                     <p id="vm-action-status" role="status"></p>
                 </form>
-                <script>(vm_script())</script>
+                <script>(RawScript(vm_script()))</script>
             </body>
         </html>
     })
@@ -3279,6 +3292,101 @@ mod tests {
         let r = client.get(format!("{base}/marker")).send().await.unwrap();
         assert_eq!(r.status(), reqwest::StatusCode::OK);
         assert_eq!(r.text().await.unwrap(), "axum-marker");
+    }
+
+    /// TC-9b script-escape repair: every ported page renders its inline
+    /// script verbatim through `RawScript`. Topcoat escapes dynamic text,
+    /// which corrupts JS inside a raw-text `<script>` element (`&&` becomes
+    /// `&amp;&amp;`, `=>` becomes `=&gt;`), so the rendered body must carry
+    /// the unescaped markers and none of the escaped forms.
+    #[tokio::test]
+    async fn ported_pages_render_scripts_unescaped() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        #[cfg_attr(not(feature = "enterprise"), allow(unused_mut))]
+        let mut paths: Vec<&str> = vec![
+            "/ui/status",
+            "/ui/health",
+            "/ui/metrics",
+            "/ui/jobs",
+            "/ui/memory",
+            "/ui/discovery",
+            "/ui/rewards",
+            "/ui/ops",
+            "/ui/instances",
+            "/ui/topology",
+            "/ui/grid",
+            "/ui/workers",
+            "/ui/libs",
+            "/ui/vm",
+            "/ui/raid",
+            "/admin/workers",
+            "/admin/instances",
+            "/admin",
+            "/admin/audit",
+        ];
+        #[cfg(feature = "enterprise")]
+        paths.extend([
+            "/admin/tenants",
+            "/admin/telegram-seats",
+            "/admin/seed-inventory",
+            "/admin/security",
+            "/admin/security-advisories",
+            "/admin/grid-verification",
+            "/admin/grid-replication-pricing",
+            "/admin/payout-batch",
+            "/admin/network-profiles",
+            "/admin/vm",
+        ]);
+        // The ai-ml script is empty without the `ml` feature (honest
+        // unavailable page), so it carries arrow markers only with `ml`.
+        #[cfg(all(feature = "enterprise", feature = "ml"))]
+        paths.push("/admin/ai-ml");
+        for path in paths {
+            let body = client
+                .get(format!("{base}{path}"))
+                .send()
+                .await
+                .unwrap_or_else(|e| panic!("{path}: {e}"))
+                .text()
+                .await
+                .unwrap();
+            assert!(
+                body.contains("=>"),
+                "{path} lost its unescaped arrow functions"
+            );
+            assert!(
+                !body.contains("=&gt;"),
+                "{path} renders escaped script text (=&gt;)"
+            );
+            assert!(
+                !body.contains("&amp;&amp;"),
+                "{path} renders escaped script text (&amp;&amp;)"
+            );
+        }
+        // Pages whose glue uses `&&` (wire renderer / security / tenants /
+        // instances / network profiles) must keep it verbatim, not only
+        // avoid the escaped form.
+        #[cfg_attr(not(feature = "enterprise"), allow(unused_mut))]
+        let mut and_paths: Vec<&str> = vec!["/admin/instances"];
+        #[cfg(feature = "enterprise")]
+        and_paths.extend([
+            "/admin/tenants",
+            "/admin/security",
+            "/admin/telegram-seats",
+            "/admin/network-profiles",
+        ]);
+        for path in and_paths {
+            let body = client
+                .get(format!("{base}{path}"))
+                .send()
+                .await
+                .unwrap_or_else(|e| panic!("{path}: {e}"))
+                .text()
+                .await
+                .unwrap();
+            assert!(body.contains("&&"), "{path} lost its unescaped &&");
+        }
     }
 
     /// TC-9b: the admin dashboard page polls every overview wire the legacy
