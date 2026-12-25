@@ -26,6 +26,26 @@ use crate::network::auth::{has_any_permission, validate_token, Claims};
 use crate::rewards::{RewardLevel, RewardType};
 use crate::services::rewards_service::RewardsService;
 
+/// Trusted raw script node (TC-9b, from the monitoring band): Topcoat escapes
+/// dynamic text (`&` becomes `&amp;`), which corrupts inline JS (`&&`, `=>`,
+/// query strings) inside a raw-text `<script>` element. Repo-owned script
+/// text renders verbatim through this wrapper, like GSV's `RawHtml`. Never
+/// pass user input through it (XSS).
+///
+/// No-cfg variant, identical to the script-escape band
+/// (`band/tc9b-script-escape`): that band routes every ported page through
+/// this wrapper, so at merge time keep one definition and drop the
+/// `allow(dead_code)` below (this band's only user is the enterprise
+/// config page, so the wrapper is unused in a default build until then).
+#[cfg_attr(not(feature = "enterprise"), allow(dead_code))]
+struct RawScript(String);
+
+impl topcoat::view::NodeViewParts for RawScript {
+    fn into_view_parts(self, _cx: &Cx, parts: &mut topcoat::view::PartsWriter<'_>) {
+        parts.push_str_unescaped(&self.0);
+    }
+}
+
 const POLL_TEMPLATE: &str = r#"
 async function poll(id, url) {
   const el = document.getElementById(id);
@@ -117,6 +137,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_network_profiles)
         .page(admin_vm_page)
         .page(admin_security)
+        .page(admin_config)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -2456,6 +2477,368 @@ async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Config glue (TC-9b): the legacy admin config page's six tabs (General /
+/// Performance / GPU / Security / Monitoring / Health), each loading
+/// `GET /api/v1/config` and rendering its form with the legacy field ids,
+/// names, defaults and ranges; there is no polling interval, like legacy.
+/// Save re-fetches the current config, merges the tab's fields into it
+/// exactly like legacy (including the `system.version` fallback and
+/// `cert_path`/`key_path` nulls) and writes the whole document back. There
+/// is no Topcoat config procedure and none is invented here, so the write
+/// keeps calling the existing guarded axum endpoint
+/// (`PUT /api/v1/config`, auth middleware + `admin:all` in the handler,
+/// exactly the legacy bar) with the Bearer <redacted> The read is open in
+/// axum, so it keeps the legacy Bearer-if-present fetch. The page mirrors
+/// the legacy admin gate role-aware (`poolai_role`), so a non-admin never
+/// sees active writes; the server bar stays in the axum handler. Form
+/// values are set as DOM properties and labels via `textContent` (D1
+/// style), never `innerHTML` with wire data.
+#[cfg(feature = "enterprise")]
+fn admin_config_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function configSetStatus(text) {
+  const status = document.getElementById('config-status');
+  if (status) status.textContent = text;
+}
+function configIsAdmin() {
+  const role = String(localStorage.getItem('poolai_role') || '').toLowerCase();
+  return role === 'admin';
+}
+function configWriteGuard() {
+  if (configIsAdmin()) return true;
+  configSetStatus('Insufficient permissions. Admin role required.');
+  return false;
+}
+function applyConfigRoleAwareness() {
+  const allowed = configIsAdmin();
+  document.querySelectorAll('[data-config-write]').forEach((el) => {
+    el.disabled = !allowed;
+  });
+  const hint = document.getElementById('config-write-hint');
+  if (hint) {
+    hint.textContent = allowed
+      ? 'Signed in as admin: configuration writes allowed (admin:all).'
+      : 'Read-only: sign in as admin to save configuration.';
+  }
+}
+async function configFetchJson(url, options) {
+  const opts = options || {};
+  opts.credentials = 'same-origin';
+  opts.headers = wireHeaders(opts.headers || {});
+  const response = await fetch(url, opts);
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return text ? JSON.parse(text) : null;
+}
+function configField(form, spec) {
+  const group = document.createElement('div');
+  group.className = 'form-group';
+  const label = document.createElement('label');
+  label.htmlFor = spec.id;
+  const input = document.createElement(spec.type === 'select' ? 'select' : 'input');
+  input.id = spec.id;
+  input.name = spec.name;
+  if (spec.type === 'select') {
+    spec.options.forEach((option) => {
+      const el = document.createElement('option');
+      el.value = option.value;
+      el.textContent = option.label;
+      if (option.value === spec.value) el.selected = true;
+      input.appendChild(el);
+    });
+  } else {
+    input.type = spec.type;
+    if (spec.type === 'checkbox') {
+      input.checked = !!spec.value;
+    } else {
+      input.value = spec.value;
+    }
+    if (spec.min !== undefined) input.min = spec.min;
+    if (spec.max !== undefined) input.max = spec.max;
+    if (spec.step !== undefined) input.step = spec.step;
+  }
+  if (spec.required) {
+    input.required = true;
+    input.setAttribute('aria-required', 'true');
+  }
+  if (spec.type === 'checkbox') {
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(' ' + spec.label));
+    group.appendChild(label);
+  } else {
+    label.textContent = spec.label;
+    group.appendChild(label);
+    group.appendChild(input);
+  }
+  if (spec.hint) {
+    const hint = document.createElement('small');
+    hint.className = 'form-hint';
+    hint.textContent = spec.hint;
+    group.appendChild(hint);
+  }
+  form.appendChild(group);
+}
+function configForm(tabName, formId, fields) {
+  const el = document.getElementById('config-content');
+  if (!el) return;
+  el.innerHTML = '';
+  const form = document.createElement('form');
+  form.id = formId;
+  form.addEventListener('submit', (event) => handleSaveConfig(event, tabName));
+  fields.forEach((spec) => configField(form, spec));
+  const button = document.createElement('button');
+  button.type = 'submit';
+  button.className = 'btn btn-primary';
+  button.setAttribute('data-config-write', 'data-config-write');
+  button.textContent = 'Save Configuration';
+  form.appendChild(button);
+  el.appendChild(form);
+  applyConfigRoleAwareness();
+}
+function renderGeneralConfig(config) {
+  configForm('general', 'generalConfigForm', [
+    { id: 'configName', name: 'name', label: 'System Name', type: 'text',
+      value: (config.system && config.system.name) || '', required: true },
+    { id: 'configLogLevel', name: 'log_level', label: 'Log Level', type: 'select',
+      value: (config.system && config.system.log_level) || 'info', required: true,
+      options: [
+        { value: 'trace', label: 'Trace' },
+        { value: 'debug', label: 'Debug' },
+        { value: 'info', label: 'Info' },
+        { value: 'warn', label: 'Warn' },
+        { value: 'error', label: 'Error' },
+      ] },
+    { id: 'configMaxWorkers', name: 'max_workers', label: 'Max Workers', type: 'number',
+      value: (config.system && config.system.max_workers) || 16, min: 1, max: 1024, required: true },
+    { id: 'configQueueSize', name: 'queue_size', label: 'Queue Size', type: 'number',
+      value: (config.system && config.system.queue_size) || 2000, min: 1, max: 100000, required: true },
+    { id: 'configMetricsInterval', name: 'metrics_interval', label: 'Metrics Interval (seconds)',
+      type: 'number', value: (config.system && config.system.metrics_interval) || 10,
+      min: 1, max: 3600, required: true },
+  ]);
+}
+function renderPerformanceConfig(config) {
+  configForm('performance', 'performanceConfigForm', [
+    { id: 'configPoolMaxWorkers', name: 'max_workers', label: 'Pool Max Workers', type: 'number',
+      value: (config.pool && config.pool.max_workers) || 16, min: 1, max: 1024, required: true },
+    { id: 'configPoolQueueSize', name: 'queue_size', label: 'Pool Queue Size', type: 'number',
+      value: (config.pool && config.pool.queue_size) || 2000, min: 1, max: 100000, required: true },
+    { id: 'configPoolAutoScaling', name: 'auto_scaling', label: 'Auto Scaling', type: 'checkbox',
+      value: !!(config.pool && config.pool.auto_scaling) },
+    { id: 'configPoolScalingThreshold', name: 'scaling_threshold', label: 'Scaling Threshold (0.0-1.0)',
+      type: 'number', value: (config.pool && config.pool.scaling_threshold) || 0.8,
+      min: 0, max: 1, step: 0.1, required: true },
+    { id: 'configPoolRequestTimeout', name: 'request_timeout', label: 'Request Timeout (seconds)',
+      type: 'number', value: (config.pool && config.pool.request_timeout) || 30,
+      min: 1, max: 3600, required: true },
+  ]);
+}
+function renderSecurityConfig(config) {
+  configForm('security', 'securityConfigForm', [
+    { id: 'configHttpsEnabled', name: 'enabled', label: 'Enable HTTPS', type: 'checkbox',
+      value: !!(config.https && config.https.enabled) },
+    { id: 'configHttpsCertPath', name: 'cert_path', label: 'Certificate Path', type: 'text',
+      value: (config.https && config.https.cert_path) || '' },
+    { id: 'configHttpsKeyPath', name: 'key_path', label: 'Key Path', type: 'text',
+      value: (config.https && config.https.key_path) || '' },
+  ]);
+}
+function renderMonitoringConfig(config) {
+  configForm('monitoring', 'monitoringConfigForm', [
+    { id: 'configMetricsIntervalMon', name: 'metrics_interval', label: 'Metrics Interval (seconds)',
+      type: 'number', value: (config.monitoring && config.monitoring.metrics_interval) || 10,
+      min: 1, max: 3600, required: true },
+    { id: 'configAlertThreshold', name: 'alert_threshold', label: 'Alert Threshold (0.0-1.0)',
+      type: 'number', value: (config.monitoring && config.monitoring.alert_threshold) || 0.8,
+      min: 0, max: 1, step: 0.1, required: true },
+    { id: 'configRetentionDays', name: 'retention_days', label: 'Retention Days', type: 'number',
+      value: (config.monitoring && config.monitoring.retention_days) || 30,
+      min: 1, max: 365, required: true },
+    { id: 'configDetailedLogging', name: 'detailed_logging', label: 'Detailed Logging',
+      type: 'checkbox', value: !!(config.monitoring && config.monitoring.detailed_logging) },
+  ]);
+}
+function renderGpuConfig(config) {
+  configForm('gpu', 'gpuConfigForm', [
+    { id: 'configGpuEnabled', name: 'enabled', label: 'Enable GPU', type: 'checkbox',
+      value: !!(config.gpu && config.gpu.enabled) },
+    { id: 'configGpuMemoryLimit', name: 'memory_limit', label: 'GPU Memory Limit (MB)',
+      type: 'number', value: (config.gpu && config.gpu.memory_limit) || 8192,
+      min: 256, max: 131072, required: true },
+    { id: 'configGpuTemperatureLimit', name: 'temperature_limit', label: 'Temperature Limit (°C)',
+      type: 'number', value: (config.gpu && config.gpu.temperature_limit) || 85,
+      min: 50, max: 120, required: true },
+    { id: 'configGpuPowerLimit', name: 'power_limit', label: 'Power Limit (Watts)',
+      type: 'number', value: (config.gpu && config.gpu.power_limit) || 200,
+      min: 50, max: 1000, required: true },
+    { id: 'configGpuCount', name: 'gpu_count', label: 'GPU Count', type: 'number',
+      value: (config.gpu && config.gpu.gpu_count) || 1, min: 1, max: 16, required: true },
+  ]);
+}
+function renderHealthConfig(config) {
+  configForm('health', 'healthConfigForm', [
+    { id: 'configExpectedWorkers', name: 'expected_workers', label: 'Expected Workers',
+      type: 'number', value: (config.health && config.health.expected_workers) || 8,
+      min: 1, max: 1024, required: true,
+      hint: 'Number of workers expected for health checks' },
+  ]);
+}
+function renderConfigTab(tabName, config) {
+  const el = document.getElementById('config-content');
+  if (!el) return;
+  switch (tabName) {
+    case 'general': renderGeneralConfig(config); break;
+    case 'performance': renderPerformanceConfig(config); break;
+    case 'security': renderSecurityConfig(config); break;
+    case 'monitoring': renderMonitoringConfig(config); break;
+    case 'gpu': renderGpuConfig(config); break;
+    case 'health': renderHealthConfig(config); break;
+    default:
+      el.innerHTML = '';
+      const muted = document.createElement('div');
+      muted.className = 'muted';
+      muted.textContent = 'Unknown tab: ' + tabName;
+      el.appendChild(muted);
+  }
+}
+async function loadConfigTab(tabName) {
+  const el = document.getElementById('config-content');
+  if (!el) return;
+  try {
+    el.textContent = 'Loading configuration…';
+    const config = await configFetchJson('/api/v1/config');
+    renderConfigTab(tabName, config);
+  } catch (error) {
+    el.textContent = 'Error loading configuration: ' + error.message;
+  }
+}
+function showTab(tabName) {
+  document.querySelectorAll('.tab').forEach((tab) => {
+    const active = tab.dataset.tab === tabName;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    tab.tabIndex = active ? 0 : -1;
+  });
+  const panel = document.getElementById('config-content');
+  if (panel) panel.setAttribute('aria-labelledby', 'config-tab-' + tabName);
+  loadConfigTab(tabName);
+}
+async function handleSaveConfig(event, tabName) {
+  event.preventDefault();
+  if (!configWriteGuard()) return;
+  const form = event.target;
+  const btn = form.querySelector('button[type="submit"]');
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  try {
+    const currentConfig = await configFetchJson('/api/v1/config');
+    const updatedConfig = Object.assign({}, currentConfig);
+    if (tabName === 'general') {
+      updatedConfig.system = Object.assign({}, updatedConfig.system, {
+        name: document.getElementById('configName').value,
+        log_level: document.getElementById('configLogLevel').value,
+        max_workers: parseInt(document.getElementById('configMaxWorkers').value, 10),
+        queue_size: parseInt(document.getElementById('configQueueSize').value, 10),
+        metrics_interval: parseInt(document.getElementById('configMetricsInterval').value, 10),
+        version: (updatedConfig.system && updatedConfig.system.version) || '0.1.0',
+      });
+    } else if (tabName === 'performance') {
+      updatedConfig.pool = Object.assign({}, updatedConfig.pool, {
+        max_workers: parseInt(document.getElementById('configPoolMaxWorkers').value, 10),
+        queue_size: parseInt(document.getElementById('configPoolQueueSize').value, 10),
+        auto_scaling: document.getElementById('configPoolAutoScaling').checked,
+        scaling_threshold: parseFloat(document.getElementById('configPoolScalingThreshold').value),
+        request_timeout: parseInt(document.getElementById('configPoolRequestTimeout').value, 10),
+      });
+    } else if (tabName === 'security') {
+      updatedConfig.https = Object.assign({}, updatedConfig.https, {
+        enabled: document.getElementById('configHttpsEnabled').checked,
+        cert_path: document.getElementById('configHttpsCertPath').value || null,
+        key_path: document.getElementById('configHttpsKeyPath').value || null,
+      });
+    } else if (tabName === 'monitoring') {
+      updatedConfig.monitoring = Object.assign({}, updatedConfig.monitoring, {
+        metrics_interval: parseInt(document.getElementById('configMetricsIntervalMon').value, 10),
+        alert_threshold: parseFloat(document.getElementById('configAlertThreshold').value),
+        retention_days: parseInt(document.getElementById('configRetentionDays').value, 10),
+        detailed_logging: document.getElementById('configDetailedLogging').checked,
+      });
+    } else if (tabName === 'gpu') {
+      updatedConfig.gpu = Object.assign({}, updatedConfig.gpu, {
+        enabled: document.getElementById('configGpuEnabled').checked,
+        memory_limit: parseInt(document.getElementById('configGpuMemoryLimit').value, 10),
+        temperature_limit: parseInt(document.getElementById('configGpuTemperatureLimit').value, 10),
+        power_limit: parseInt(document.getElementById('configGpuPowerLimit').value, 10),
+        gpu_count: parseInt(document.getElementById('configGpuCount').value, 10),
+      });
+    } else if (tabName === 'health') {
+      updatedConfig.health = Object.assign({}, updatedConfig.health, {
+        expected_workers: parseInt(document.getElementById('configExpectedWorkers').value, 10),
+      });
+    }
+    await configFetchJson('/api/v1/config', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(updatedConfig),
+    });
+    configSetStatus('Configuration saved successfully');
+    loadConfigTab(tabName);
+  } catch (error) {
+    configSetStatus('Error saving configuration: ' + error.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+    applyConfigRoleAwareness();
+  }
+}
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => showTab(tab.dataset.tab));
+});
+applyConfigRoleAwareness();
+loadConfigTab('general');
+"#,
+    );
+    script
+}
+
+/// Admin config (TC-9b): the legacy `/ui/admin/config` page - six tabs
+/// (General / Performance / GPU / Security / Monitoring / Health) over
+/// `GET /api/v1/config`, each tab's form saved by merging into the freshly
+/// fetched document and writing it back through the guarded axum
+/// `PUT /api/v1/config` (no new procedure invented). Enterprise-gated like
+/// the legacy admin route.
+#[cfg(feature = "enterprise")]
+#[page("/admin/config")]
+async fn admin_config(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("System Configuration")</title></head>
+            <body>
+                <h1>("System Configuration")</h1>
+                <p id="config-write-hint" role="status"></p>
+                <div class="admin-section">
+                    <div class="admin-tabs" role="tablist" aria-label="System configuration">
+                        <button type="button" class="tab active" id="config-tab-general" role="tab" aria-selected="true" aria-controls="config-content" data-tab="general">("General")</button>
+                        <button type="button" class="tab" id="config-tab-performance" role="tab" aria-selected="false" aria-controls="config-content" tabindex="-1" data-tab="performance">("Performance")</button>
+                        <button type="button" class="tab" id="config-tab-gpu" role="tab" aria-selected="false" aria-controls="config-content" tabindex="-1" data-tab="gpu">("GPU")</button>
+                        <button type="button" class="tab" id="config-tab-security" role="tab" aria-selected="false" aria-controls="config-content" tabindex="-1" data-tab="security">("Security")</button>
+                        <button type="button" class="tab" id="config-tab-monitoring" role="tab" aria-selected="false" aria-controls="config-content" tabindex="-1" data-tab="monitoring">("Monitoring")</button>
+                        <button type="button" class="tab" id="config-tab-health" role="tab" aria-selected="false" aria-controls="config-content" tabindex="-1" data-tab="health">("Health")</button>
+                    </div>
+                    <div id="config-content" role="tabpanel" aria-labelledby="config-tab-general" tabindex="0">("Loading configuration…")</div>
+                </div>
+                <p id="config-status" role="status"></p>
+                <script>(RawScript(admin_config_script()))</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -3279,6 +3662,127 @@ mod tests {
         let r = client.get(format!("{base}/marker")).send().await.unwrap();
         assert_eq!(r.status(), reqwest::StatusCode::OK);
         assert_eq!(r.text().await.unwrap(), "axum-marker");
+    }
+
+    /// TC-9b: the admin config page keeps the legacy six tabs and forms,
+    /// reads `GET /api/v1/config`, saves by merging into the freshly
+    /// fetched document through the guarded axum `PUT /api/v1/config`
+    /// (no new procedure), mirrors the legacy admin role gate, and
+    /// renders its script unescaped through `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_config_page_keeps_legacy_tabs_wires_and_write_gate() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/config"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "System Configuration",
+            "config-write-hint",
+            "config-content",
+            "config-status",
+            "config-tab-general",
+            "config-tab-performance",
+            "config-tab-gpu",
+            "config-tab-security",
+            "config-tab-monitoring",
+            "config-tab-health",
+            "data-tab=\"general\"",
+            "data-tab=\"performance\"",
+            "data-tab=\"gpu\"",
+            "data-tab=\"security\"",
+            "data-tab=\"monitoring\"",
+            "data-tab=\"health\"",
+            "General",
+            "Performance",
+            "GPU",
+            "Security",
+            "Monitoring",
+            "Health",
+            "Loading configuration",
+            "generalConfigForm",
+            "performanceConfigForm",
+            "securityConfigForm",
+            "monitoringConfigForm",
+            "gpuConfigForm",
+            "healthConfigForm",
+            "configName",
+            "System Name",
+            "configLogLevel",
+            "Log Level",
+            "configMaxWorkers",
+            "Max Workers",
+            "configQueueSize",
+            "Queue Size",
+            "configMetricsInterval",
+            "configPoolMaxWorkers",
+            "Pool Max Workers",
+            "configPoolQueueSize",
+            "Pool Queue Size",
+            "configPoolAutoScaling",
+            "Auto Scaling",
+            "configPoolScalingThreshold",
+            "Scaling Threshold (0.0-1.0)",
+            "configPoolRequestTimeout",
+            "Request Timeout (seconds)",
+            "configHttpsEnabled",
+            "Enable HTTPS",
+            "configHttpsCertPath",
+            "Certificate Path",
+            "configHttpsKeyPath",
+            "Key Path",
+            "configMetricsIntervalMon",
+            "configAlertThreshold",
+            "Alert Threshold (0.0-1.0)",
+            "configRetentionDays",
+            "Retention Days",
+            "configDetailedLogging",
+            "Detailed Logging",
+            "configGpuEnabled",
+            "Enable GPU",
+            "configGpuMemoryLimit",
+            "GPU Memory Limit (MB)",
+            "configGpuTemperatureLimit",
+            "configGpuPowerLimit",
+            "Power Limit (Watts)",
+            "configGpuCount",
+            "GPU Count",
+            "configExpectedWorkers",
+            "Expected Workers",
+            "Number of workers expected for health checks",
+            "Save Configuration",
+            "data-config-write",
+            "poolai_role",
+            "Insufficient permissions. Admin role required.",
+            "Read-only: sign in as admin to save configuration.",
+            "Signed in as admin: configuration writes allowed (admin:all).",
+            "configFetchJson('/api/v1/config')",
+            "method: 'PUT'",
+            "Configuration saved successfully",
+            "Error saving configuration: ",
+            "Error loading configuration: ",
+            "Unknown tab: ",
+            "loadConfigTab('general');",
+        ] {
+            assert!(body.contains(marker), "admin config page lost {marker}");
+        }
+        // No invented Topcoat procedure and no wasm glue survives.
+        assert!(!body.contains("/api/topcoat/config"));
+        assert!(!body.contains("poolaiUiWasm"));
+        // RawScript: inline JS renders verbatim, never HTML-escaped.
+        assert!(body.contains("=>"), "config script lost unescaped =>");
+        assert!(body.contains("&&"), "config script lost unescaped &&");
+        assert!(!body.contains("=&gt;"), "config script is HTML-escaped");
+        assert!(
+            !body.contains("&amp;&amp;"),
+            "config script is HTML-escaped"
+        );
     }
 
     /// TC-9b: the admin dashboard page polls every overview wire the legacy
