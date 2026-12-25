@@ -26,6 +26,27 @@ use crate::network::auth::{has_any_permission, validate_token, Claims};
 use crate::rewards::{RewardLevel, RewardType};
 use crate::services::rewards_service::RewardsService;
 
+/// Trusted raw script node (TC-9b, from the monitoring band): Topcoat escapes
+/// dynamic text (`&` becomes `&amp;`), which corrupts inline JS (`&&`, `=>`,
+/// query strings) inside a raw-text `<script>` element. Repo-owned script
+/// text renders verbatim through this wrapper, like GSV's `RawHtml`. Never
+/// pass user input through it (XSS).
+///
+/// No-cfg variant, identical to the script-escape band
+/// (`band/tc9b-script-escape`): that band routes every ported page through
+/// this wrapper, so at merge time keep one definition and drop the
+/// `allow(dead_code)` below (this band's only user is the enterprise
+/// updates-compat page, so the wrapper is unused in a default build until
+/// then).
+#[cfg_attr(not(feature = "enterprise"), allow(dead_code))]
+struct RawScript(String);
+
+impl topcoat::view::NodeViewParts for RawScript {
+    fn into_view_parts(self, _cx: &Cx, parts: &mut topcoat::view::PartsWriter<'_>) {
+        parts.push_str_unescaped(&self.0);
+    }
+}
+
 const POLL_TEMPLATE: &str = r#"
 async function poll(id, url) {
   const el = document.getElementById(id);
@@ -117,6 +138,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_network_profiles)
         .page(admin_vm_page)
         .page(admin_security)
+        .page(admin_updates_compat)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -2456,6 +2478,309 @@ async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Updates & compatibility glue (TC-9b): the legacy admin updates-compat
+/// page's four read-only metrics strips (edge verification PH-S1122…S1124,
+/// prefetch PH-S750…S752, locality PH-S760…S762, governance PH-S790…S792),
+/// each reconciled with its `/metrics` gauge like legacy. Read-only like
+/// the legacy page: no writes, no procedure, reads keep the legacy
+/// Bearer-if-present fetch. The legacy wasm strip renderers are gone
+/// (TC-6; the page fell back to raw JSON text), so the metrics render as
+/// key/value tables via `textContent` (D1 style), never `innerHTML` with
+/// wire data, and the reconciled Prometheus gauge is appended as a row.
+#[cfg(feature = "enterprise")]
+fn admin_updates_compat_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+async function updatesCompatFetchJson(url) {
+  const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return JSON.parse(text);
+}
+async function updatesCompatPromGauge(name) {
+  try {
+    const response = await fetch('/metrics', { credentials: 'same-origin', headers: wireHeaders() });
+    const promText = await response.text();
+    const match = promText.match(new RegExp(name + '\\s+(\\d+)'));
+    if (match) return parseInt(match[1], 10) || 0;
+  } catch (_) {}
+  return 0;
+}
+function updatesCompatStripTable(el, rows) {
+  const table = document.createElement('table');
+  const body = document.createElement('tbody');
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.appendChild(wireCell('th', row[0]));
+    tr.appendChild(wireCell('td', row[1] === null || row[1] === undefined || row[1] === '' ? '—' : String(row[1])));
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  el.innerHTML = '';
+  el.appendChild(table);
+}
+async function loadUpdatesCompatStrip(id, url, gaugeName, extraUrl, extraKey) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  try {
+    const data = await updatesCompatFetchJson(url).catch(() => ({}));
+    const metrics = (data && data.metrics) || {};
+    const rows = Object.keys(metrics).map((key) => [key, metrics[key]]);
+    if (data && data.horizon_depth !== undefined) rows.push(['horizon_depth', data.horizon_depth]);
+    if (extraUrl && extraKey) {
+      const extra = await updatesCompatFetchJson(extraUrl).catch(() => ({}));
+      const extraObj = (extra && extra[extraKey]) || {};
+      Object.keys(extraObj).forEach((key) => rows.push([extraKey + '.' + key, extraObj[key]]));
+    }
+    if (gaugeName) {
+      const gauge = await updatesCompatPromGauge(gaugeName);
+      rows.push(['/metrics ' + gaugeName, gauge]);
+    }
+    if (!rows.length) {
+      el.textContent = 'no metrics';
+      return;
+    }
+    updatesCompatStripTable(el, rows);
+  } catch (error) {
+    el.textContent = 'Error loading metrics: ' + error;
+  }
+}
+function loadUpdatesCompatEdgeVerificationStrip() {
+  return loadUpdatesCompatStrip('updates-compat-edge-verification-strip', '/api/v1/grid/edge-verification-metrics', 'galaxy_fraud_proof_pending_total');
+}
+function loadUpdatesCompatPrefetchStrip() {
+  return loadUpdatesCompatStrip('updates-compat-prefetch-strip', '/api/v1/grid/prefetch-metrics', 'galaxy_prefetch_pull_bytes_total');
+}
+function loadUpdatesCompatLocalityStrip() {
+  return loadUpdatesCompatStrip('updates-compat-locality-strip', '/api/v1/grid/locality-metrics', 'galaxy_hot_promote_total');
+}
+function loadUpdatesCompatGovernanceStrip() {
+  return loadUpdatesCompatStrip('updates-compat-governance-strip', '/api/v1/grid/governance-metrics', 'poolai_advisory_acknowledged_total', '/api/v1/grid/update-policy', 'policy');
+}
+loadUpdatesCompatEdgeVerificationStrip();
+loadUpdatesCompatPrefetchStrip();
+loadUpdatesCompatLocalityStrip();
+loadUpdatesCompatGovernanceStrip();
+"#,
+    );
+    script
+}
+
+/// Admin updates & compatibility (TC-9b): the legacy
+/// `/ui/admin/updates-compat` page (PH-S93) - read-only Galaxy governance
+/// pointers: protocol version, update policy env readout, signed
+/// capability documents, the four metrics strips, verify-signed-release
+/// quickstart and the protocol compatibility matrix link.
+/// Enterprise-gated like the legacy admin route; reads stay open exactly
+/// as axum, there are no writes to guard. Server values render escaped
+/// (the legacy page interpolated the env manifest URL raw).
+#[cfg(feature = "enterprise")]
+#[page("/admin/updates-compat")]
+async fn admin_updates_compat(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    use crate::grid::galaxy_capability_doc::{
+        DEV_CAPABILITY_VERIFY_PK_HEX, ENV_CAPABILITY_VERIFY_PK_HEX,
+    };
+    use crate::grid::galaxy_update_policy::{
+        release_manifest_url_from_env, update_policy_from_env, UpdatePolicyMode,
+        ENV_RELEASE_MANIFEST_URL, ENV_UPDATE_POLICY,
+    };
+    use crate::grid::protocol_compat::{
+        negotiate, CompatStatus, DEFAULT_COORDINATOR_PROTOCOL, MIN_COORDINATOR_VERSION_DOCS_URL,
+    };
+    let negotiation = negotiate(None);
+    let coordinator_protocol = negotiation.coordinator_protocol_version;
+    let (negotiation_status, negotiation_label) = match negotiation.status {
+        CompatStatus::Accepted => ("accepted", "Accepted"),
+        CompatStatus::UpgradeRequired => ("upgrade_required", "Upgrade required"),
+        CompatStatus::Unsupported => ("unsupported", "Unsupported"),
+    };
+    let build_id = env!("CARGO_PKG_VERSION");
+    let update_policy = match update_policy_from_env() {
+        UpdatePolicyMode::Notify => "notify",
+        UpdatePolicyMode::Auto => "auto",
+        UpdatePolicyMode::Never => "never",
+    };
+    let manifest_url = release_manifest_url_from_env().unwrap_or_else(|| "—".to_string());
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Updates & compatibility")</title></head>
+            <body>
+                <div id="updates-compat-panel">
+                    <h1>("Updates & compatibility")</h1>
+                    <p>("Read-only Galaxy governance pointers. Policy prose lives in docs — not duplicated here.")</p>
+                    <h2>("Protocol version")</h2>
+                    <p>
+                        ("Coordinator wire baseline (PH-S65 ")
+                        <code>("protocol_compat")</code>
+                        ("). Workers send ")
+                        <code>("protocol_version")</code>
+                        (" on ")
+                        <code>("POST /api/v1/discovery/register-remote")</code>
+                        (".")
+                    </p>
+                    <table>
+                        <tbody>
+                            <tr>
+                                <th>("Coordinator protocol")</th>
+                                <td><code id="updates-compat-coordinator-protocol">(coordinator_protocol.as_str())</code></td>
+                            </tr>
+                            <tr>
+                                <th>("Coordinator build")</th>
+                                <td><code>(build_id)</code></td>
+                            </tr>
+                            <tr>
+                                <th>("Env override")</th>
+                                <td>
+                                    <code>("POOLAI_COORDINATOR_PROTOCOL_VERSION")</code>
+                                    (" (default ")
+                                    (DEFAULT_COORDINATOR_PROTOCOL)
+                                    (")")
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>("Default negotiation (no worker version)")</th>
+                                <td><span id="updates-compat-negotiation-status" data-status=(negotiation_status)>(negotiation_label)</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p>
+                        ("Registration may return ")
+                        <code>("compat_status")</code>
+                        (" with HTTP 403/426 when the worker is outside the matrix window.")
+                    </p>
+                    <h2>("Update policy")</h2>
+                    <p>("Runtime env readout for Galaxy §9.5 opt-in update policy (PH-S549). Policy prose lives in docs.")</p>
+                    <table>
+                        <tbody>
+                            <tr>
+                                <th>("Update policy")</th>
+                                <td>
+                                    <code id="updates-compat-policy-mode">(update_policy)</code>
+                                    (" (")
+                                    <code>(ENV_UPDATE_POLICY)</code>
+                                    (")")
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>("Release manifest URL")</th>
+                                <td>
+                                    <code id="updates-compat-manifest-url">(manifest_url.as_str())</code>
+                                    (" (")
+                                    <code>(ENV_RELEASE_MANIFEST_URL)</code>
+                                    (")")
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <h2>("Signed capability documents")</h2>
+                    <p>
+                        ("Galaxy §6.6 — ")
+                        <code>("telegram_edge")</code>
+                        (" workers must send a signed ")
+                        <code>("capability_document")</code>
+                        (" on ")
+                        <code>("POST /api/v1/discovery/register-remote")</code>
+                        (" (PH-S740). Unsigned requests return HTTP 403 and increment ")
+                        <code>("galaxy_capability_unsigned_rejected_total")</code>
+                        (".")
+                    </p>
+                    <table>
+                        <tbody>
+                            <tr>
+                                <th>("Dev verify public key")</th>
+                                <td><code id="updates-compat-capability-pk">(DEV_CAPABILITY_VERIFY_PK_HEX)</code></td>
+                            </tr>
+                            <tr>
+                                <th>("Env override")</th>
+                                <td>
+                                    <code>(ENV_CAPABILITY_VERIFY_PK_HEX)</code>
+                                    (" (")
+                                    <code>("POOLAI_CAPABILITY_VERIFY_KEY")</code>
+                                    (" production alias)")
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <ul>
+                        <li><a href="https://github.com/platinoff/poolAI/blob/main/docs/concept/POOLAI_GALAXY_GRID.md#66-untrusted-telegram_edge" target="_blank" rel="noopener noreferrer">("Galaxy §6.6 untrusted telegram_edge")</a></li>
+                        <li><a href="https://github.com/platinoff/poolAI/blob/main/tests/fixtures/capability/dev_pubkey.hex" target="_blank" rel="noopener noreferrer">("Dev capability verify key fixture")</a></li>
+                    </ul>
+                    <h2>("Edge verification metrics")</h2>
+                    <p>
+                        ("Galaxy §6.6 — read-only strip from ")
+                        <code>("GET /api/v1/grid/edge-verification-metrics")</code>
+                        (" reconciled with ")
+                        <code>("/metrics")</code>
+                        (" (PH-S1122…S1124).")
+                    </p>
+                    <div id="updates-compat-edge-verification-strip">("Loading edge verification metrics…")</div>
+                    <p><a href="https://github.com/platinoff/poolAI/blob/main/docs/concept/POOLAI_GALAXY_GRID.md#66-untrusted-telegram_edge" target="_blank" rel="noopener noreferrer">("Galaxy §6.6 edge verification")</a></p>
+                    <h2>("Prefetch live pull metrics")</h2>
+                    <p>
+                        ("Galaxy §5.5 — read-only strip from ")
+                        <code>("GET /api/v1/grid/prefetch-metrics")</code>
+                        (" reconciled with ")
+                        <code>("/metrics")</code>
+                        (" (PH-S750…S752).")
+                    </p>
+                    <div id="updates-compat-prefetch-strip">("Loading prefetch metrics…")</div>
+                    <p><a href="https://github.com/platinoff/poolAI/blob/main/docs/concept/POOLAI_GALAXY_GRID.md#55-task-driven-prefetch-ph-s61" target="_blank" rel="noopener noreferrer">("Galaxy §5.5 task-driven prefetch")</a></p>
+                    <h2>("Locality / hot-tier metrics")</h2>
+                    <p>
+                        ("Galaxy §5.2–5.4 — read-only strip from ")
+                        <code>("GET /api/v1/grid/locality-metrics")</code>
+                        (" reconciled with ")
+                        <code>("/metrics")</code>
+                        (" (PH-S760…S762).")
+                    </p>
+                    <div id="updates-compat-locality-strip">("Loading locality metrics…")</div>
+                    <p><a href="https://github.com/platinoff/poolAI/blob/main/docs/concept/POOLAI_GALAXY_GRID.md#52-locality-placement-ph-s61-canonical" target="_blank" rel="noopener noreferrer">("Galaxy §5.2 locality placement")</a></p>
+                    <h2>("Governance ops metrics")</h2>
+                    <p>
+                        ("Galaxy §9.5–9.6 — read-only strip from ")
+                        <code>("GET /api/v1/grid/governance-metrics")</code>
+                        (" and ")
+                        <code>("GET /api/v1/grid/update-policy")</code>
+                        (" reconciled with ")
+                        <code>("/metrics")</code>
+                        (" (PH-S790…S792).")
+                    </p>
+                    <div id="updates-compat-governance-strip">("Loading governance metrics…")</div>
+                    <p>
+                        <a href="https://github.com/platinoff/poolAI/blob/main/docs/concept/POOLAI_GALAXY_GRID.md#95-opt-in-auto-update-policies" target="_blank" rel="noopener noreferrer">("Galaxy §9.5 update policy")</a>
+                        (" · ")
+                        <a href="https://github.com/platinoff/poolAI/blob/main/docs/concept/POOLAI_GALAXY_GRID.md#96-security-advisories-та-key-rotation" target="_blank" rel="noopener noreferrer">("Galaxy §9.6 advisories")</a>
+                    </p>
+                    <h2>("Verify signed release")</h2>
+                    <p>
+                        ("Operator quickstart — ")
+                        <code>("poolai-verify-release")</code>
+                        (" (PH-S66/S85). See SECURITY_HARDENING for the full checklist.")
+                    </p>
+                    <ul>
+                        <li><a href="https://github.com/platinoff/poolAI/blob/main/docs/security/SECURITY_HARDENING.md" target="_blank" rel="noopener noreferrer">("SECURITY_HARDENING.md")</a></li>
+                        <li><a href="https://github.com/platinoff/poolAI/blob/main/docs/security/SECURITY_HARDENING.md#operator-quickstart-verify-signed-release-ph-s71" target="_blank" rel="noopener noreferrer">("Verify-release quickstart (§ PH-S71)")</a></li>
+                        <li><a href="https://github.com/platinoff/poolAI/blob/main/docs/development/RELEASE_MANIFEST_SAMPLE.md" target="_blank" rel="noopener noreferrer">("RELEASE_MANIFEST_SAMPLE.md")</a></li>
+                        <li><a href="https://github.com/platinoff/poolAI/blob/main/tests/fixtures/release/dev/README.md" target="_blank" rel="noopener noreferrer">("Dev fixtures README")</a></li>
+                    </ul>
+                    <pre id="updates-compat-verify-cmd"><code>("cargo run --bin poolai-verify-release -- \\\n  --manifest tests/fixtures/release/dev/release-manifest.json \\\n  --signature tests/fixtures/release/dev/release-manifest.json.sig \\\n  --trust-root tests/fixtures/release/dev/maintainer_keys.json")</code></pre>
+                    <h2>("Protocol compatibility matrix")</h2>
+                    <p>
+                        ("Canonical compat matrix and negotiation rules — Galaxy §9.3. Implementation: ")
+                        <code>("src/grid/protocol_compat.rs")</code>
+                        (".")
+                    </p>
+                    <p><a href=(MIN_COORDINATOR_VERSION_DOCS_URL) target="_blank" rel="noopener noreferrer">("Galaxy §9.3 compat matrix (docs)")</a></p>
+                </div>
+                <script>(RawScript(admin_updates_compat_script()))</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -3524,6 +3849,87 @@ mod tests {
         assert!(body.contains("/api/v1/grid/replication-metrics"));
         assert!(body.contains("/api/v1/grid/pricing-metrics"));
         assert!(body.contains("id=\"data\""));
+    }
+
+    /// TC-9b: the updates-compat page keeps the legacy server-rendered
+    /// protocol/policy/capability blocks, the four metrics strips
+    /// reconciled with `/metrics`, the verify-release quickstart and the
+    /// matrix link, no wasm glue, and renders its script unescaped
+    /// through `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_updates_compat_page_keeps_legacy_blocks_and_strips() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/updates-compat"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "updates-compat-panel",
+            "updates-compat-coordinator-protocol",
+            "updates-compat-negotiation-status",
+            "updates-compat-policy-mode",
+            "updates-compat-manifest-url",
+            "updates-compat-capability-pk",
+            "updates-compat-edge-verification-strip",
+            "updates-compat-prefetch-strip",
+            "updates-compat-locality-strip",
+            "updates-compat-governance-strip",
+            "updates-compat-verify-cmd",
+            "POOLAI_COORDINATOR_PROTOCOL_VERSION",
+            "POOLAI_UPDATE_POLICY",
+            "POOLAI_RELEASE_MANIFEST_URL",
+            "POOLAI_GALAXY_CAPABILITY_VERIFY_PK_HEX",
+            "POOLAI_CAPABILITY_VERIFY_KEY",
+            "galaxy_capability_unsigned_rejected_total",
+            "poolai-verify-release",
+            "SECURITY_HARDENING.md",
+            "RELEASE_MANIFEST_SAMPLE.md",
+            "/api/v1/grid/edge-verification-metrics",
+            "/api/v1/grid/prefetch-metrics",
+            "/api/v1/grid/locality-metrics",
+            "/api/v1/grid/governance-metrics",
+            "/api/v1/grid/update-policy",
+            "galaxy_fraud_proof_pending_total",
+            "galaxy_prefetch_pull_bytes_total",
+            "galaxy_hot_promote_total",
+            "poolai_advisory_acknowledged_total",
+            "loadUpdatesCompatEdgeVerificationStrip",
+            "loadUpdatesCompatPrefetchStrip",
+            "loadUpdatesCompatLocalityStrip",
+            "loadUpdatesCompatGovernanceStrip",
+        ] {
+            assert!(body.contains(marker), "updates-compat page lost {marker}");
+        }
+        // The wasm strip renderers are gone (TC-6); no legacy write surface.
+        assert!(!body.contains("poolaiUiWasm"));
+        assert!(!body.contains("/ui/wasm/"));
+        assert!(!body.contains("method: 'POST'"));
+        assert!(!body.contains("method: 'PUT'"));
+        assert!(!body.contains("method: 'PATCH'"));
+        assert!(!body.contains("method: 'DELETE'"));
+        // RawScript: inline JS renders verbatim, never HTML-escaped.
+        assert!(
+            body.contains("=>"),
+            "updates-compat script lost unescaped =>"
+        );
+        assert!(
+            body.contains("&&"),
+            "updates-compat script lost unescaped &&"
+        );
+        assert!(
+            !body.contains("=&gt;"),
+            "updates-compat script is HTML-escaped"
+        );
+        assert!(
+            !body.contains("&amp;&amp;"),
+            "updates-compat script is HTML-escaped"
+        );
     }
 
     /// TC-9b: the payout batch page keeps the four read-only wires.
