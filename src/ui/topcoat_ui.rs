@@ -26,6 +26,26 @@ use crate::network::auth::{has_any_permission, validate_token, Claims};
 use crate::rewards::{RewardLevel, RewardType};
 use crate::services::rewards_service::RewardsService;
 
+/// Trusted raw script node (TC-9b, from the monitoring band): Topcoat escapes
+/// dynamic text (`&` becomes `&amp;`), which corrupts inline JS (`&&`, `=>`,
+/// query strings) inside a raw-text `<script>` element. Repo-owned script
+/// text renders verbatim through this wrapper, like GSV's `RawHtml`. Never
+/// pass user input through it (XSS).
+///
+/// No-cfg variant, identical to the script-escape band
+/// (`band/tc9b-script-escape`): that band routes every ported page through
+/// this wrapper, so at merge time keep one definition and drop the
+/// `allow(dead_code)` below (this band's only user is the enterprise jobs
+/// page, so the wrapper is unused in a default build until then).
+#[cfg_attr(not(feature = "enterprise"), allow(dead_code))]
+struct RawScript(String);
+
+impl topcoat::view::NodeViewParts for RawScript {
+    fn into_view_parts(self, _cx: &Cx, parts: &mut topcoat::view::PartsWriter<'_>) {
+        parts.push_str_unescaped(&self.0);
+    }
+}
+
 const POLL_TEMPLATE: &str = r#"
 async function poll(id, url) {
   const el = document.getElementById(id);
@@ -117,6 +137,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_network_profiles)
         .page(admin_vm_page)
         .page(admin_security)
+        .page(admin_jobs)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -2456,6 +2477,353 @@ async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Jobs glue (TC-9b): the legacy admin jobs page's store badge, job table
+/// with Galaxy lease columns and Lease/Renew/Patch row actions, the create
+/// form and scheduler tick, polling every 10s like the legacy
+/// `setInterval(loadJobs, 10000)`. Writes go through the already-guarded
+/// jobs procedures (`write:jobs` / `write:all`, the axum bar); the page
+/// mirrors that bar role-aware like the legacy UIX-8.2b glue, so a Viewer
+/// never sees active writes. Cells render via `textContent` (D1 style),
+/// never `innerHTML` with wire data.
+#[cfg(feature = "enterprise")]
+fn admin_jobs_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function jobsSetStatus(text) {
+  const status = document.getElementById('jobs-status');
+  if (status) status.textContent = text;
+}
+function canWriteJobs() {
+  const role = String(localStorage.getItem('poolai_role') || '').toLowerCase();
+  return role === 'admin' || role === 'operator';
+}
+function writeGuard() {
+  if (canWriteJobs()) return true;
+  jobsSetStatus('Requires write:jobs (operator or admin).');
+  return false;
+}
+function applyJobsRoleAwareness() {
+  const allowed = canWriteJobs();
+  document.querySelectorAll('[data-jobs-write]').forEach((el) => {
+    el.disabled = !allowed;
+  });
+  const hint = document.getElementById('jobs-write-hint');
+  if (hint) {
+    hint.textContent = allowed
+      ? 'Signed in: jobs write allowed (write:jobs / write:all).'
+      : 'Read-only: sign in as operator or admin to write jobs.';
+  }
+}
+async function jobsFetchJson(url) {
+  const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return JSON.parse(text);
+}
+function jobsRenderStoreBadge(backend) {
+  const el = document.getElementById('jobs-store-badge');
+  if (!el) return;
+  el.textContent = 'Store: ' + String(backend || 'json').toLowerCase();
+  el.setAttribute('title', 'Job persistence backend');
+}
+function jobsLeaseState(expiresAt) {
+  if (!expiresAt) return 'none';
+  const expires = Date.parse(expiresAt);
+  if (Number.isNaN(expires)) return 'none';
+  return expires > Date.now() ? 'active' : 'expired';
+}
+function jobsCell(text, title) {
+  const cell = wireCell('td', text === null || text === undefined || text === '' ? '—' : String(text));
+  if (title) cell.setAttribute('title', title);
+  return cell;
+}
+function jobsRender(jobs) {
+  const el = document.getElementById('jobs-list');
+  if (!el) return;
+  el.innerHTML = '';
+  if (!jobs.length) {
+    el.appendChild(wireCell('p', 'No jobs yet'));
+    return;
+  }
+  const table = document.createElement('table');
+  table.setAttribute('aria-label', 'Jobs');
+  const head = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  const columns = [
+    ['ID', ''],
+    ['Kind', ''],
+    ['Status', ''],
+    ['Created', ''],
+    ['Worker', ''],
+    ['VM', ''],
+    ['Lease owner', 'Galaxy §4.3.1: worker or peer id holding the active lease (acquire/renew CAS owner).'],
+    ['Lease epoch', 'Monotonic CAS generation; PATCH, renew, and grid result must match this epoch.'],
+    ['Lease state', 'Active while lease_expires_at is in the future.'],
+    ['Lease expires', 'Lease expiry timestamp (Galaxy §4.3.1).'],
+    ['Actions', ''],
+  ];
+  columns.forEach((column) => {
+    const th = wireCell('th', column[0]);
+    if (column[1]) th.setAttribute('title', column[1]);
+    headRow.appendChild(th);
+  });
+  head.appendChild(headRow);
+  table.appendChild(head);
+  const body = document.createElement('tbody');
+  jobs.forEach((job) => {
+    const tr = document.createElement('tr');
+    tr.appendChild(jobsCell(job.id));
+    tr.appendChild(jobsCell(job.kind));
+    const migrating = String(job.status || '').toLowerCase() === 'migrating';
+    const statusCell = jobsCell(
+      migrating ? 'Migrating' : job.status,
+      migrating ? 'Galaxy re-migrate: worker handoff in progress (PH-S104).' : ''
+    );
+    if (migrating) statusCell.setAttribute('data-job-status', 'migrating');
+    tr.appendChild(statusCell);
+    tr.appendChild(jobsCell(job.created_at));
+    tr.appendChild(jobsCell(job.worker_id));
+    tr.appendChild(jobsCell(job.vm_id));
+    tr.appendChild(jobsCell(
+      job.lease_owner,
+      'Galaxy §4.3.1: worker or peer id holding the active lease (acquire/renew CAS owner).'
+    ));
+    const epoch = job.lease_epoch;
+    tr.appendChild(jobsCell(
+      epoch === null || epoch === undefined ? '' : '#' + String(epoch),
+      'Monotonic CAS generation; PATCH, renew, and grid result must match this epoch.'
+    ));
+    const leaseState = jobsLeaseState(job.lease_expires_at);
+    tr.appendChild(jobsCell(
+      leaseState === 'none' ? '' : leaseState === 'active' ? 'Active' : 'Expired'
+    ));
+    tr.appendChild(jobsCell(job.lease_expires_at));
+    const actions = document.createElement('td');
+    if (canWriteJobs()) {
+      [['data-job-lease', 'Lease'], ['data-job-renew', 'Renew'], ['data-job-patch', 'Patch']]
+        .forEach((action) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = action[1];
+          btn.setAttribute(action[0], job.id || '');
+          btn.setAttribute('data-epoch', epoch === null || epoch === undefined ? '' : String(epoch));
+          btn.setAttribute('aria-label', action[1] + ' ' + String(job.id || ''));
+          actions.appendChild(btn);
+        });
+    } else {
+      actions.textContent = '—';
+    }
+    tr.appendChild(actions);
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  el.appendChild(table);
+}
+async function loadJobs() {
+  try {
+    const data = await jobsFetchJson('/api/v1/jobs');
+    jobsRenderStoreBadge(data && data.store_backend);
+    jobsRender((data && data.jobs) || []);
+  } catch (error) {
+    const el = document.getElementById('jobs-list');
+    if (el) el.textContent = 'Error loading jobs: ' + error;
+    jobsSetStatus('Error loading jobs: ' + error);
+  }
+}
+async function jobsProcedure(url, args) {
+  const token = localStorage.getItem('poolai_token') || '';
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'authorization': token ? 'Bearer ' + token : '' },
+    body: JSON.stringify(args),
+  });
+  const text = await response.text();
+  if (!response.ok) {
+    jobsSetStatus('Failed (' + response.status + '): ' + text);
+  }
+  return { ok: response.ok, text: text };
+}
+document.getElementById('jobs-refresh').addEventListener('click', loadJobs);
+document.getElementById('job-create-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!writeGuard()) return;
+  const raw = document.getElementById('job-create-artifacts').value.trim();
+  const payload = {
+    kind: document.getElementById('job-create-kind').value,
+    priority: Number(document.getElementById('job-create-priority').value || 0),
+  };
+  if (raw) {
+    payload.input_artifact_ids = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  try {
+    const out = await jobsProcedure('/api/topcoat/jobs/create', [JSON.stringify(payload)]);
+    if (out.ok) {
+      jobsSetStatus('Job created: ' + out.text);
+      loadJobs();
+    }
+  } catch (error) {
+    jobsSetStatus('Error creating job: ' + error);
+  }
+});
+document.getElementById('job-schedule-btn').addEventListener('click', async () => {
+  if (!writeGuard()) return;
+  try {
+    const out = await jobsProcedure('/api/topcoat/jobs/schedule', []);
+    if (out.ok) {
+      jobsSetStatus('Scheduler tick: ' + out.text);
+      loadJobs();
+    }
+  } catch (error) {
+    jobsSetStatus('Error running scheduler: ' + error);
+  }
+});
+document.getElementById('jobs-list').addEventListener('click', async (event) => {
+  const target = event.target;
+  if (!target || typeof target.getAttribute !== 'function') return;
+  const leaseId = target.getAttribute('data-job-lease');
+  const renewId = target.getAttribute('data-job-renew');
+  const patchId = target.getAttribute('data-job-patch');
+  if (!leaseId && !renewId && !patchId) return;
+  if (!writeGuard()) return;
+  try {
+    if (leaseId) {
+      const owner = document.getElementById('job-lease-owner').value.trim();
+      const out = await jobsProcedure('/api/topcoat/jobs/lease', [leaseId, owner]);
+      if (out.ok) {
+        jobsSetStatus('Lease acquired: ' + leaseId);
+        loadJobs();
+      }
+    } else if (renewId) {
+      const epoch = target.getAttribute('data-epoch') || '';
+      if (!epoch) {
+        jobsSetStatus('Renew needs a lease epoch.');
+        return;
+      }
+      const out = await jobsProcedure('/api/topcoat/jobs/lease/renew', [renewId, epoch]);
+      if (out.ok) {
+        jobsSetStatus('Lease renewed: ' + renewId);
+        loadJobs();
+      }
+    } else if (patchId) {
+      document.getElementById('job-patch-id').value = patchId;
+      document.getElementById('job-patch-epoch').value = target.getAttribute('data-epoch') || '';
+      document.getElementById('job-patch-status').focus();
+      jobsSetStatus('Update job status: ' + patchId);
+    }
+  } catch (error) {
+    jobsSetStatus('Error: ' + error);
+  }
+});
+document.getElementById('job-patch-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!writeGuard()) return;
+  const id = document.getElementById('job-patch-id').value.trim();
+  if (!id) {
+    jobsSetStatus('Patch needs a job id.');
+    return;
+  }
+  try {
+    const out = await jobsProcedure('/api/topcoat/jobs/patch', [
+      id,
+      document.getElementById('job-patch-status').value,
+      document.getElementById('job-patch-epoch').value.trim(),
+    ]);
+    if (out.ok) {
+      jobsSetStatus('Job updated: ' + id);
+      loadJobs();
+    }
+  } catch (error) {
+    jobsSetStatus('Error updating job: ' + error);
+  }
+});
+applyJobsRoleAwareness();
+loadJobs();
+setInterval(loadJobs, 10000);
+"#,
+    );
+    script
+}
+
+/// Admin jobs (TC-9b): the legacy `/ui/admin/jobs` page - job queue from
+/// the coordinator store with the store-backend badge, Galaxy lease
+/// columns, role-aware write actions (create / schedule tick / lease /
+/// renew / patch through the guarded jobs procedures) and 10s polling.
+/// Enterprise-gated like the legacy admin route; reads stay open and
+/// writes keep the `write:jobs` / `write:all` bar, exactly as axum.
+#[cfg(feature = "enterprise")]
+#[page("/admin/jobs")]
+async fn admin_jobs(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Jobs")</title></head>
+            <body>
+                <h1>("Jobs")</h1>
+                <span id="jobs-store-badge">("Loading store…")</span>
+                <button type="button" id="jobs-refresh">("Refresh")</button>
+                <p>
+                    ("Job queue from the coordinator store. Backend is set at startup via ")
+                    <code>("POOLAI_JOB_STORE")</code>
+                    (". Lease columns show Galaxy §4.3.1 CAS state; hover owner/epoch for hints (PH-S119). Write actions call the guarded jobs procedures and require ")
+                    <code>("write:jobs")</code>
+                    (" / ")
+                    <code>("write:all")</code>
+                    (" (UIX-8.2a).")
+                </p>
+                <details id="jobs-write" open="open">
+                    <summary>("Write actions")</summary>
+                    <p id="jobs-write-hint" role="status"></p>
+                    <form id="job-create-form">
+                        <label for="job-create-kind">("Kind")</label>
+                        <select id="job-create-kind">
+                            <option value="inference">("inference")</option>
+                            <option value="training">("training")</option>
+                            <option value="fine_tune">("fine_tune")</option>
+                            <option value="indexing">("indexing")</option>
+                            <option value="embeddings">("embeddings")</option>
+                            <option value="memory">("memory")</option>
+                            <option value="system">("system")</option>
+                        </select>
+                        <label for="job-create-priority">("Priority")</label>
+                        <input id="job-create-priority" type="number" min="0" max="255" value="0">
+                        <label for="job-create-artifacts">("Input artifact ids (comma separated)")</label>
+                        <input id="job-create-artifacts" type="text">
+                        <label for="job-lease-owner">("Lease owner (optional)")</label>
+                        <input id="job-lease-owner" type="text">
+                        <button type="submit" data-jobs-write="data-jobs-write">("Create job")</button>
+                        <button type="button" id="job-schedule-btn" data-jobs-write="data-jobs-write">("Schedule tick")</button>
+                    </form>
+                    <form id="job-patch-form">
+                        <h2>("Update job status")</h2>
+                        <label for="job-patch-id">("Job ID")</label>
+                        <input id="job-patch-id" type="text">
+                        <label for="job-patch-status">("Status")</label>
+                        <select id="job-patch-status">
+                            <option value="submitted">("submitted")</option>
+                            <option value="scheduled">("scheduled")</option>
+                            <option value="leased">("leased")</option>
+                            <option value="migrating">("migrating")</option>
+                            <option value="executing">("executing")</option>
+                            <option value="verifying">("verifying")</option>
+                            <option value="rewarded">("rewarded")</option>
+                            <option value="completed">("completed")</option>
+                            <option value="failed">("failed")</option>
+                        </select>
+                        <label for="job-patch-epoch">("Lease epoch")</label>
+                        <input id="job-patch-epoch" type="number" min="0">
+                        <button type="submit" data-jobs-write="data-jobs-write">("Save")</button>
+                    </form>
+                </details>
+                <p id="jobs-status" role="status"></p>
+                <div id="jobs-list"></div>
+                <script>(RawScript(admin_jobs_script()))</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -3592,6 +3960,64 @@ mod tests {
             assert!(body.contains(marker), "admin vm page lost {marker}");
         }
         assert!(body.contains("id=\"data\""));
+    }
+
+    /// TC-9b: the admin jobs page keeps the legacy store badge, lease
+    /// columns, role-aware write gate and row actions, writes through the
+    /// guarded jobs procedures (never the legacy write APIs), and renders
+    /// its script unescaped through `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_jobs_page_keeps_legacy_wires_and_write_gate() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/jobs"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "/api/v1/jobs",
+            "store_backend",
+            "jobs-store-badge",
+            "jobs-list",
+            "jobs-write-hint",
+            "job-create-form",
+            "job-create-kind",
+            "job-lease-owner",
+            "job-patch-form",
+            "data-jobs-write",
+            "data-job-lease",
+            "data-job-renew",
+            "data-job-patch",
+            "canWriteJobs",
+            "poolai_role",
+            "Read-only: sign in as operator or admin to write jobs.",
+            "Lease owner",
+            "Lease epoch",
+            "Lease state",
+            "lease_expires_at",
+            "Migrating",
+            "/api/topcoat/jobs/create",
+            "/api/topcoat/jobs/schedule",
+            "/api/topcoat/jobs/lease",
+            "/api/topcoat/jobs/lease/renew",
+            "/api/topcoat/jobs/patch",
+            "setInterval(loadJobs, 10000)",
+        ] {
+            assert!(body.contains(marker), "admin jobs page lost {marker}");
+        }
+        // Writes go through the guarded procedures, not the legacy APIs.
+        assert!(!body.contains("'/api/v1/jobs/schedule'"));
+        assert!(!body.contains("method: 'PATCH'"));
+        // RawScript: inline JS renders verbatim, never HTML-escaped.
+        assert!(body.contains("=>"), "jobs script lost unescaped =>");
+        assert!(body.contains("&&"), "jobs script lost unescaped &&");
+        assert!(!body.contains("=&gt;"), "jobs script is HTML-escaped");
+        assert!(!body.contains("&amp;&amp;"), "jobs script is HTML-escaped");
     }
 
     /// TC-9b D6a: the admin security page keeps the two store badges, four
