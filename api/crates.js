@@ -1,2 +1,2 @@
-window.ALL_CRATES = ["poolai","poolai_e2e_stand","poolai_gate","poolai_health_load","poolai_http_stand_smoke","poolai_loc_audit","poolai_openapi_gap_audit","poolai_rust_diagnostics","poolai_speed_index","poolai_verify_release","poolai_vision_sync","poolai_worker"];
-//{"start":21,"fragment_lengths":[8,19,14,21,26,19,27,26,21,24,21,16]}
+window.ALL_CRATES = [{"c":"poolai"},{"c":"poolai_e2e_stand"},{"c":"poolai_gate"},{"c":"poolai_health_load"},{"c":"poolai_http_stand_smoke"},{"c":"poolai_loc_audit"},{"c":"poolai_openapi_gap_audit"},{"c":"poolai_rust_diagnostics"},{"c":"poolai_speed_index"},{"c":"poolai_verify_release"},{"c":"poolai_vision_sync"},{"c":"poolai_worker"}];
+//{"start":21,"fragment_lengths":[14,25,20,27,32,25,33,32,27,30,27,22]}
