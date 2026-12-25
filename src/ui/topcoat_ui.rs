@@ -125,7 +125,10 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(oauth2_provider_delete)
         .route(saml_provider_create)
         .route(saml_provider_update)
-        .route(saml_provider_delete);
+        .route(saml_provider_delete)
+        .route(security_policy_create)
+        .route(security_policy_update)
+        .route(security_policy_delete);
     let builder = builder.route(TowerRoute::any("/{*rest}", app));
     let mut builder = builder;
     if let Some(state) = state {
@@ -1758,7 +1761,14 @@ function securityPolicies(rows) {
     { label: 'MFA Required', value: (p) => p.require_mfa ? 'Yes' : 'No' },
     { label: 'Session Timeout', value: (p) => (p.session_timeout || 0) + 's' },
     { label: 'Max Failed Attempts', value: (p) => p.max_failed_attempts || 0 },
-  ], 'No security policies defined');
+  ], 'No security policies defined', (p) => [
+    { label: 'Edit', action: 'policies-edit' },
+    { label: 'Delete', action: 'policies-delete' },
+  ]);
+  securityToolbar([
+    { label: 'Refresh', action: 'policies-refresh' },
+    { label: 'Create Policy', action: 'policies-create' },
+  ]);
 }
 async function securityFetchJson(url) {
   const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
@@ -1847,6 +1857,27 @@ function securitySamlShow(mode, provider) {
   document.getElementById('security-saml-status').textContent = '';
   form.style.display = 'block';
 }
+function securityPolicyForm() { return document.getElementById('security-policy-form'); }
+function securityPolicyHide() {
+  const form = securityPolicyForm();
+  if (form) form.style.display = 'none';
+}
+function securityPolicyShow(mode, policy) {
+  const form = securityPolicyForm();
+  if (!form) return;
+  document.getElementById('policy-mode').value = mode;
+  const nameEl = document.getElementById('policy-name');
+  nameEl.value = policy ? (policy.name || '') : '';
+  nameEl.readOnly = mode === 'edit';
+  const p = policy || {};
+  document.getElementById('policy-description').value = p.description || '';
+  document.getElementById('policy-ip-ranges').value = (p.allowed_ip_ranges || []).join(', ');
+  document.getElementById('policy-require-mfa').checked = !!p.require_mfa;
+  document.getElementById('policy-session-timeout').value = p.session_timeout || 3600;
+  document.getElementById('policy-max-failed-attempts').value = p.max_failed_attempts || 5;
+  document.getElementById('security-policy-status').textContent = '';
+  form.style.display = 'block';
+}
 function securitySetActiveTab(tab) {
   document.querySelectorAll('#admin-security-tabs [data-security-tab]').forEach((button) => {
     const active = button.getAttribute('data-security-tab') === tab;
@@ -1860,6 +1891,7 @@ function securityLoadTab(tab) {
   securitySetActiveTab(tab);
   if (tab !== 'oauth2') securityOAuth2Hide();
   if (tab !== 'saml') securitySamlHide();
+  if (tab !== 'policies') securityPolicyHide();
   if (tab === 'saml') {
     securityLoadJson('/api/enterprise/security/saml/providers', securitySaml);
   } else if (tab === 'policies') {
@@ -1923,6 +1955,27 @@ document.getElementById('security-content').addEventListener('click', async (eve
     } catch (error) {
       if (pageStatus) pageStatus.textContent = 'delete failed: ' + error;
     }
+  } else if (action === 'policies-refresh') {
+    securityLoadJson('/api/enterprise/security/policies', securityPolicies);
+  } else if (action === 'policies-create') {
+    securityPolicyShow('create', null);
+  } else if (action === 'policies-edit') {
+    try {
+      const policy = await securityFetchJson('/api/enterprise/security/policies/' + encodeURIComponent(name));
+      securityPolicyShow('edit', policy);
+    } catch (error) {
+      if (pageStatus) pageStatus.textContent = 'load failed: ' + error;
+    }
+  } else if (action === 'policies-delete') {
+    if (!confirm('Delete security policy "' + name + '"? This action cannot be undone.')) return;
+    try {
+      await securityPost('/api/topcoat/security/policies/delete', [name]);
+      if (pageStatus) pageStatus.textContent = 'Security policy deleted: ' + name;
+      securityPolicyHide();
+      securityLoadJson('/api/enterprise/security/policies', securityPolicies);
+    } catch (error) {
+      if (pageStatus) pageStatus.textContent = 'delete failed: ' + error;
+    }
   }
 });
 document.getElementById('oauth2-cancel').addEventListener('click', securityOAuth2Hide);
@@ -1982,6 +2035,34 @@ document.getElementById('security-saml-form').addEventListener('submit', async (
     status.textContent = 'save failed: ' + error;
   }
 });
+document.getElementById('policy-cancel').addEventListener('click', securityPolicyHide);
+document.getElementById('security-policy-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const mode = document.getElementById('policy-mode').value;
+  const name = document.getElementById('policy-name').value.trim();
+  const status = document.getElementById('security-policy-status');
+  const policy = {
+    name: name,
+    description: document.getElementById('policy-description').value,
+    allowed_ip_ranges: document.getElementById('policy-ip-ranges').value.split(',').map((s) => s.trim()).filter((s) => s),
+    require_mfa: document.getElementById('policy-require-mfa').checked,
+    session_timeout: parseInt(document.getElementById('policy-session-timeout').value, 10) || 0,
+    max_failed_attempts: parseInt(document.getElementById('policy-max-failed-attempts').value, 10) || 0,
+  };
+  try {
+    if (mode === 'edit') {
+      await securityPost('/api/topcoat/security/policies/update', [name, JSON.stringify(policy)]);
+      status.textContent = 'Security policy updated.';
+    } else {
+      await securityPost('/api/topcoat/security/policies/create', [JSON.stringify({ name: name, policy: policy })]);
+      status.textContent = 'Security policy created.';
+    }
+    securityPolicyHide();
+    securityLoadJson('/api/enterprise/security/policies', securityPolicies);
+  } catch (error) {
+    status.textContent = 'save failed: ' + error;
+  }
+});
 wireLoadInto('sso-store-badge', '/api/enterprise/security/sso/store');
 wireLoadInto('policy-store-badge', '/api/enterprise/policy/store');
 securityLoadTab('oauth2');
@@ -1994,12 +2075,12 @@ setInterval(() => {
     script
 }
 
-/// Security management (TC-9b D6a/D6b/D6c): the legacy `/ui/admin/security`
+/// Security management (TC-9b D6a..D6d): the legacy `/ui/admin/security`
 /// shell - SSO/policy store badges and four tabs (OAuth2, SAML, policies,
-/// secret rotation) reading the same enterprise wires, plus the OAuth2 and
-/// SAML write forms backed by the guarded `/api/topcoat/security/oauth2/*`
-/// and `/api/topcoat/security/saml/*` procedures. Policy writes and secret
-/// rotate come in D6d..D6e.
+/// secret rotation) reading the same enterprise wires, plus the OAuth2, SAML
+/// and security policy write forms backed by the guarded
+/// `/api/topcoat/security/{oauth2,saml,policies}/*` procedures. Secret
+/// rotation comes in D6e.
 #[cfg(feature = "enterprise")]
 #[page("/admin/security")]
 async fn admin_security(cx: &Cx) -> topcoat::Result<impl View + '_> {
@@ -2067,6 +2148,24 @@ async fn admin_security(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Save")</button>
                     <button type="button" id="saml-cancel">("Cancel")</button>
                     <p id="security-saml-status" role="status"></p>
+                </form>
+                <form id="security-policy-form" style="display:none">
+                    <h2>("Security policy")</h2>
+                    <input type="hidden" id="policy-mode" value="create">
+                    <label for="policy-name">("Name")</label>
+                    <input id="policy-name" required="required">
+                    <label for="policy-description">("Description")</label>
+                    <textarea id="policy-description"></textarea>
+                    <label for="policy-ip-ranges">("Allowed IP ranges (CIDR, comma separated)")</label>
+                    <input id="policy-ip-ranges">
+                    <label><input id="policy-require-mfa" type="checkbox">("Require MFA")</label>
+                    <label for="policy-session-timeout">("Session timeout (seconds)")</label>
+                    <input id="policy-session-timeout" type="number" min="60" value="3600" required="required">
+                    <label for="policy-max-failed-attempts">("Max failed login attempts")</label>
+                    <input id="policy-max-failed-attempts" type="number" min="1" value="5" required="required">
+                    <button type="submit">("Save")</button>
+                    <button type="button" id="policy-cancel">("Cancel")</button>
+                    <p id="security-policy-status" role="status"></p>
                 </form>
                 <script>(admin_security_script())</script>
             </body>
@@ -2993,6 +3092,101 @@ async fn saml_provider_delete(cx: &Cx, name: String) -> topcoat::Result<String> 
     Ok(format!("SAML provider deleted: {name}"))
 }
 
+/// Create a security policy (TC-9b D6d).
+///
+/// Same payload contract as `POST /api/enterprise/security/policies`
+/// (`SecurityPolicyCreateRequest` carries `name` plus `policy`), whose axum
+/// handler checks `admin:all`, so the guard requires `admin:all` too.
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/security/policies/create")]
+async fn security_policy_create(cx: &Cx, payload_json: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    #[derive(serde::Deserialize)]
+    struct Payload {
+        #[allow(dead_code)]
+        name: String,
+        policy: crate::enterprise::security::SecurityPolicy,
+    }
+    let payload: Payload = serde_json::from_str(&payload_json).map_err(|error| {
+        topcoat::Error::msg(format!("invalid security policy payload: {error}"))
+    })?;
+    let name = payload.policy.name.clone();
+    use crate::services::enterprise_service::EnterpriseSecurityError;
+    crate::services::enterprise_service::EnterpriseService::create_security_policy(
+        &state,
+        payload.policy,
+    )
+    .await
+    .map_err(|error| match error {
+        EnterpriseSecurityError::Init(err) | EnterpriseSecurityError::Operation(err) => {
+            topcoat::Error::msg(err.to_string())
+        }
+    })?;
+    Ok(format!("Security policy created: {name}"))
+}
+
+/// Update a security policy (TC-9b D6d).
+///
+/// Same flat `SecurityPolicy` body plus path name check as
+/// `PUT /api/enterprise/security/policies/{name}`, whose axum handler checks
+/// `admin:all`, so the guard requires `admin:all` too.
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/security/policies/update")]
+async fn security_policy_update(
+    cx: &Cx,
+    name: String,
+    policy_json: String,
+) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    let policy: crate::enterprise::security::SecurityPolicy = serde_json::from_str(&policy_json)
+        .map_err(|error| {
+            topcoat::Error::msg(format!("invalid security policy payload: {error}"))
+        })?;
+    if policy.name != name {
+        return Err(topcoat::Error::msg(format!(
+            "policy name in body '{}' does not match path parameter '{name}'",
+            policy.name
+        )));
+    }
+    use crate::services::enterprise_service::EnterpriseSecurityError;
+    crate::services::enterprise_service::EnterpriseService::update_security_policy(&state, policy)
+        .await
+        .map_err(|error| match error {
+            EnterpriseSecurityError::Init(err) | EnterpriseSecurityError::Operation(err) => {
+                topcoat::Error::msg(err.to_string())
+            }
+        })?;
+    Ok(format!("Security policy updated: {name}"))
+}
+
+/// Delete a security policy (TC-9b D6d).
+///
+/// Same service call as `DELETE /api/enterprise/security/policies/{name}`,
+/// whose handler checks `admin:all`, so the guard requires `admin:all` too.
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/security/policies/delete")]
+async fn security_policy_delete(cx: &Cx, name: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    use crate::services::enterprise_service::EnterpriseSecurityError;
+    crate::services::enterprise_service::EnterpriseService::delete_security_policy(&state, &name)
+        .await
+        .map_err(|error| match error {
+            EnterpriseSecurityError::Init(err) | EnterpriseSecurityError::Operation(err) => {
+                topcoat::Error::msg(err.to_string())
+            }
+        })?;
+    Ok(format!("Security policy deleted: {name}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3399,6 +3593,15 @@ mod tests {
             "saml-certificate",
             "saml-attribute-mapping",
             "saml-enabled",
+            "/api/topcoat/security/policies/create",
+            "/api/topcoat/security/policies/update",
+            "/api/topcoat/security/policies/delete",
+            "security-policy-form",
+            "policy-mode",
+            "policy-ip-ranges",
+            "policy-require-mfa",
+            "policy-session-timeout",
+            "policy-max-failed-attempts",
         ] {
             assert!(body.contains(marker), "admin security page lost {marker}");
         }
@@ -3689,6 +3892,177 @@ mod tests {
         assert!(state
             .security_manager
             .get_saml_provider(&name)
+            .await
+            .unwrap()
+            .is_none());
+    }
+
+    /// TC-9b D6d: security policy create/update/delete procedures keep the
+    /// axum `admin:all` bar (401 without a token, 403 for viewer, admin
+    /// passes), use the handler payload shapes and mutate the manager.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn policies_procedures_keep_the_axum_bars() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state.clone())).await;
+        let client = reqwest::Client::new();
+        let name = format!("tc9b-policy-{}", std::process::id());
+        let create_url = format!("{base}/api/topcoat/security/policies/create");
+        let create_payload = serde_json::json!({
+            "name": name.clone(),
+            "policy": {
+                "name": name.clone(),
+                "description": "TC-9b policy",
+                "allowed_ip_ranges": ["10.0.0.0/8"],
+                "require_mfa": false,
+                "session_timeout": 3600,
+                "max_failed_attempts": 5
+            }
+        });
+        let create_args = serde_json::json!([create_payload.to_string()]).to_string();
+
+        // No Authorization header -> 401.
+        let response = client
+            .post(&create_url)
+            .header("content-type", "application/json")
+            .body(create_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // Viewer lacks admin:all -> 403.
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&create_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(create_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        // Admin creates the policy (axum create shape: name + policy).
+        let admin = generate_token("admin", UserRole::Admin).unwrap();
+        let response = client
+            .post(&create_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(create_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let stored = state
+            .security_manager
+            .get_security_policy(&name)
+            .await
+            .unwrap()
+            .expect("created policy stored");
+        assert_eq!(stored.allowed_ip_ranges, vec!["10.0.0.0/8".to_string()]);
+        assert!(!stored.require_mfa);
+
+        // Update: viewer 403; admin flat SecurityPolicy body updates it.
+        let update_url = format!("{base}/api/topcoat/security/policies/update");
+        let updated = serde_json::json!({
+            "name": name.clone(),
+            "description": "TC-9b policy updated",
+            "allowed_ip_ranges": ["192.168.1.0/24"],
+            "require_mfa": true,
+            "session_timeout": 1800,
+            "max_failed_attempts": 3
+        });
+        let update_args = serde_json::json!([name.clone(), updated.to_string()]).to_string();
+        let response = client
+            .post(&update_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(update_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+        let response = client
+            .post(&update_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(update_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let stored = state
+            .security_manager
+            .get_security_policy(&name)
+            .await
+            .unwrap()
+            .expect("updated policy stored");
+        assert_eq!(stored.description, "TC-9b policy updated");
+        assert!(stored.require_mfa);
+        assert_eq!(stored.session_timeout, 1800);
+
+        // Name-vs-path mismatch is rejected without mutating (axum 400 check).
+        let mismatch_policy = serde_json::json!({
+            "name": "other-policy",
+            "description": "must not apply",
+            "allowed_ip_ranges": [],
+            "require_mfa": false,
+            "session_timeout": 60,
+            "max_failed_attempts": 1
+        });
+        let mismatch = serde_json::json!([name.clone(), mismatch_policy.to_string()]).to_string();
+        let response = client
+            .post(&update_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(mismatch)
+            .send()
+            .await
+            .unwrap();
+        assert!(!response.status().is_success());
+        let stored = state
+            .security_manager
+            .get_security_policy(&name)
+            .await
+            .unwrap()
+            .expect("policy still stored");
+        assert_eq!(stored.description, "TC-9b policy updated");
+
+        // Delete: viewer 403, admin removes it.
+        let delete_url = format!("{base}/api/topcoat/security/policies/delete");
+        let delete_args = serde_json::json!([name.clone()]).to_string();
+        let response = client
+            .post(&delete_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(delete_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+        let response = client
+            .post(&delete_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(delete_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        assert!(state
+            .security_manager
+            .get_security_policy(&name)
             .await
             .unwrap()
             .is_none());
