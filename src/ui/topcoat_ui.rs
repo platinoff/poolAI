@@ -26,6 +26,27 @@ use crate::network::auth::{has_any_permission, validate_token, Claims};
 use crate::rewards::{RewardLevel, RewardType};
 use crate::services::rewards_service::RewardsService;
 
+/// Trusted raw script node (TC-9b, from the monitoring band): Topcoat escapes
+/// dynamic text (`&` becomes `&amp;`), which corrupts inline JS (`&&`, `=>`,
+/// query strings) inside a raw-text `<script>` element. Repo-owned script
+/// text renders verbatim through this wrapper, like GSV's `RawHtml`. Never
+/// pass user input through it (XSS).
+///
+/// No-cfg variant, identical to the script-escape band
+/// (`band/tc9b-script-escape`): that band routes every ported page through
+/// this wrapper, so at merge time keep one definition and drop the
+/// `allow(dead_code)` below (this band's only user is the enterprise
+/// grid-pricing page, so the wrapper is unused in a default build until
+/// then).
+#[cfg_attr(not(feature = "enterprise"), allow(dead_code))]
+struct RawScript(String);
+
+impl topcoat::view::NodeViewParts for RawScript {
+    fn into_view_parts(self, _cx: &Cx, parts: &mut topcoat::view::PartsWriter<'_>) {
+        parts.push_str_unescaped(&self.0);
+    }
+}
+
 const POLL_TEMPLATE: &str = r#"
 async function poll(id, url) {
   const el = document.getElementById(id);
@@ -117,6 +138,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_network_profiles)
         .page(admin_vm_page)
         .page(admin_security)
+        .page(admin_grid_pricing)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -2456,6 +2478,190 @@ async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Grid pricing glue (TC-9b): the legacy admin grid-pricing page's snapshot
+/// form (task/model/unit, defaults `inference:text` / `default` /
+/// `inference_blended_token`), the pricing snapshot table with the L1 cache
+/// freshness rows, and the fee-split strip reconciled with `/metrics`.
+/// Read-only like the legacy page: no writes, no procedure, reads keep the
+/// legacy Bearer-if-present fetch. Cells render via `textContent` (D1
+/// style), never `innerHTML` with wire data. The legacy wasm formatters
+/// are gone (TC-6) and its script read `usd_micro` / `updated_at` fields
+/// the wire does not carry, so the USD/time formatting mirrors
+/// `poolai-ui-core::pricing` (`format_usd_micro` / `format_unix_secs`) in
+/// JS over the real wire fields (`market_min_usd_micro`,
+/// `poolai_quote_usd_micro`, `cached_at_secs`).
+#[cfg(feature = "enterprise")]
+fn admin_grid_pricing_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function formatUsdMicro(usdMicro) {
+  const n = Number(usdMicro);
+  if (!Number.isFinite(n)) return '—';
+  return (n / 1000000).toFixed(6) + ' USD';
+}
+function formatUnixSecs(secs) {
+  const n = Number(secs);
+  if (!Number.isFinite(n) || n <= 0) return '—';
+  return new Date(Math.trunc(n) * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+function gridPricingQueryParams() {
+  const task = document.getElementById('grid-pricing-task')?.value?.trim() || '';
+  const model = document.getElementById('grid-pricing-model')?.value?.trim() || '';
+  const unit = document.getElementById('grid-pricing-unit')?.value || 'inference_blended_token';
+  return { task, model, unit };
+}
+function gridPricingApiUrl() {
+  const p = gridPricingQueryParams();
+  const qs = new URLSearchParams({
+    task_profile: p.task,
+    model_profile: p.model,
+    unit_key: p.unit,
+  });
+  return '/api/v1/grid/pricing?' + qs.toString();
+}
+async function gridPricingFetchJson(url) {
+  const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return JSON.parse(text);
+}
+function gridPricingRow(body, label, value) {
+  const tr = document.createElement('tr');
+  tr.appendChild(wireCell('th', label));
+  tr.appendChild(wireCell('td', value === null || value === undefined || value === '' ? '—' : String(value)));
+  body.appendChild(tr);
+}
+function renderGridPricingSnapshot(data) {
+  const el = document.getElementById('grid-pricing-panel');
+  if (!el) return;
+  const snap = (data && data.snapshot) || {};
+  const table = document.createElement('table');
+  table.setAttribute('aria-label', 'Pricing snapshot');
+  const body = document.createElement('tbody');
+  gridPricingRow(body, 'Task profile', snap.task_profile);
+  gridPricingRow(body, 'Model profile', snap.model_profile);
+  gridPricingRow(body, 'Unit key', snap.unit_key);
+  gridPricingRow(body, 'Market min (USD)', formatUsdMicro(snap.market_min_usd_micro));
+  gridPricingRow(body, 'PoolAI quote (USD)', formatUsdMicro(snap.poolai_quote_usd_micro));
+  gridPricingRow(body, 'Provider at min', snap.provider_id_at_min);
+  gridPricingRow(body, 'Cached at', formatUnixSecs(snap.cached_at_secs));
+  gridPricingRow(body, 'Source', data && data.source);
+  gridPricingRow(body, 'Freshness', data && data.freshness);
+  const l1 = data && data.l1_cache;
+  if (l1 && typeof l1 === 'object') {
+    gridPricingRow(body, 'Cache age (s)', l1.cache_age_secs);
+    gridPricingRow(body, 'Cache TTL (s)', l1.cache_ttl_secs);
+    gridPricingRow(body, 'Fresh until', formatUnixSecs(l1.cache_fresh_until_secs));
+    gridPricingRow(body, 'Stale until', formatUnixSecs(l1.cache_stale_until_secs));
+  }
+  table.appendChild(body);
+  el.innerHTML = '';
+  el.appendChild(table);
+}
+async function loadGridPricingSnapshot() {
+  const el = document.getElementById('grid-pricing-panel');
+  if (el) el.textContent = 'Loading pricing…';
+  try {
+    const data = await gridPricingFetchJson(gridPricingApiUrl());
+    renderGridPricingSnapshot(data);
+  } catch (error) {
+    if (el) el.textContent = 'Error loading pricing: ' + error;
+  }
+}
+async function loadGridPricingFeeSplitStrip() {
+  const el = document.getElementById('grid-pricing-fee-split-strip');
+  if (!el) return;
+  try {
+    const metricsResp = await gridPricingFetchJson('/api/v1/grid/fee-split-metrics');
+    const metrics = (metricsResp && metricsResp.metrics) || {};
+    let applied = Number(metrics.fee_split_applied_total) || 0;
+    if (!(applied > 0)) {
+      try {
+        const promResp = await fetch('/metrics', { credentials: 'same-origin', headers: wireHeaders() });
+        const promText = await promResp.text();
+        const m = promText.match(/galaxy_fee_split_applied_total\s+(\d+)/);
+        if (m) applied = parseInt(m[1], 10) || 0;
+      } catch (_) {}
+    }
+    const primaryBps = Number(metrics.primary_dev_fee_bps) || 0;
+    const secondaryMin = Number(metrics.secondary_admin_fee_min_bps) || 0;
+    const secondaryMax = Number(metrics.secondary_admin_fee_max_bps) || 0;
+    const table = document.createElement('table');
+    table.setAttribute('aria-label', 'Fee split');
+    const body = document.createElement('tbody');
+    gridPricingRow(body, 'Primary dev', primaryBps + ' bps (' + (primaryBps / 100) + '%)');
+    gridPricingRow(body, 'Secondary admin', secondaryMin + '–' + secondaryMax + ' bps');
+    gridPricingRow(body, 'Applied', applied);
+    table.appendChild(body);
+    el.innerHTML = '';
+    el.appendChild(table);
+    el.appendChild(wireCell('p', 'Lower secondary fee (1–5%) improves market competitiveness; higher fee reduces worker payout.'));
+  } catch (error) {
+    el.textContent = 'Error loading fee split metrics: ' + error;
+  }
+}
+document.getElementById('grid-pricing-form')?.addEventListener('submit', (event) => {
+  event.preventDefault();
+  loadGridPricingSnapshot();
+});
+loadGridPricingSnapshot();
+loadGridPricingFeeSplitStrip();
+"#,
+    );
+    script
+}
+
+/// Admin grid pricing (TC-9b): the legacy `/ui/admin/grid-pricing` page -
+/// read-only Galaxy pricing oracle snapshot form/table plus the fee-split
+/// strip (Galaxy §1.2). Enterprise-gated like the legacy admin route;
+/// reads stay open exactly as axum, there are no writes to guard.
+#[cfg(feature = "enterprise")]
+#[page("/admin/grid-pricing")]
+async fn admin_grid_pricing(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Grid pricing")</title></head>
+            <body>
+                <h1>("Grid pricing")</h1>
+                <p>
+                    ("Read-only Galaxy pricing oracle snapshot. Configure L2 fallback via ")
+                    <code>("POOLAI_GALAXY_PRICING_FALLBACK_JSON")</code>
+                    (" when providers are unavailable.")
+                </p>
+                <form id="grid-pricing-form" autocomplete="off">
+                    <label for="grid-pricing-task">("Task profile")</label>
+                    <input id="grid-pricing-task" type="text" name="task_profile" value="inference:text" required="required">
+                    <label for="grid-pricing-model">("Model profile")</label>
+                    <input id="grid-pricing-model" type="text" name="model_profile" value="default" required="required">
+                    <label for="grid-pricing-unit">("Unit key")</label>
+                    <select id="grid-pricing-unit" name="unit_key">
+                        <option value="inference_blended_token">("inference_blended_token")</option>
+                        <option value="inference_input_token">("inference_input_token")</option>
+                        <option value="inference_output_token">("inference_output_token")</option>
+                        <option value="gpu_second">("gpu_second")</option>
+                        <option value="job_flat">("job_flat")</option>
+                    </select>
+                    <button type="submit" id="grid-pricing-fetch-btn">("Fetch snapshot")</button>
+                </form>
+                <div id="grid-pricing-panel"></div>
+                <h2>("Fee split (Galaxy §1.2)")</h2>
+                <p>
+                    ("Read-only strip from ")
+                    <code>("GET /api/v1/grid/fee-split-metrics")</code>
+                    (" reconciled with ")
+                    <code>("/metrics")</code>
+                    (" (PH-S780…S781).")
+                </p>
+                <div id="grid-pricing-fee-split-strip">("Loading fee split metrics…")</div>
+                <script>(RawScript(admin_grid_pricing_script()))</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -3524,6 +3730,83 @@ mod tests {
         assert!(body.contains("/api/v1/grid/replication-metrics"));
         assert!(body.contains("/api/v1/grid/pricing-metrics"));
         assert!(body.contains("id=\"data\""));
+    }
+
+    /// TC-9b: the grid pricing page keeps the legacy snapshot form and
+    /// defaults, the real pricing wire fields with the L1 freshness rows,
+    /// the fee-split strip reconciled with `/metrics`, no wasm glue, and
+    /// renders its script unescaped through `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_grid_pricing_page_keeps_legacy_form_and_wires() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/grid-pricing"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "grid-pricing-form",
+            "grid-pricing-task",
+            "grid-pricing-model",
+            "grid-pricing-unit",
+            "grid-pricing-fetch-btn",
+            "grid-pricing-panel",
+            "grid-pricing-fee-split-strip",
+            "inference:text",
+            "inference_blended_token",
+            "inference_input_token",
+            "inference_output_token",
+            "gpu_second",
+            "job_flat",
+            "POOLAI_GALAXY_PRICING_FALLBACK_JSON",
+            "/api/v1/grid/pricing?",
+            "task_profile",
+            "model_profile",
+            "unit_key",
+            "market_min_usd_micro",
+            "poolai_quote_usd_micro",
+            "provider_id_at_min",
+            "cached_at_secs",
+            "cache_age_secs",
+            "cache_ttl_secs",
+            "cache_fresh_until_secs",
+            "cache_stale_until_secs",
+            "formatUsdMicro",
+            "formatUnixSecs",
+            "/api/v1/grid/fee-split-metrics",
+            "fee_split_applied_total",
+            "primary_dev_fee_bps",
+            "secondary_admin_fee_min_bps",
+            "secondary_admin_fee_max_bps",
+            "galaxy_fee_split_applied_total",
+            "loadGridPricingSnapshot",
+            "loadGridPricingFeeSplitStrip",
+        ] {
+            assert!(body.contains(marker), "grid pricing page lost {marker}");
+        }
+        // The wasm formatters are gone (TC-6); no legacy write surface.
+        assert!(!body.contains("poolaiUiWasm"));
+        assert!(!body.contains("/ui/wasm/"));
+        assert!(!body.contains("method: 'POST'"));
+        assert!(!body.contains("method: 'PUT'"));
+        assert!(!body.contains("method: 'PATCH'"));
+        assert!(!body.contains("method: 'DELETE'"));
+        // RawScript: inline JS renders verbatim, never HTML-escaped.
+        assert!(body.contains("=>"), "grid pricing script lost unescaped =>");
+        assert!(body.contains("&&"), "grid pricing script lost unescaped &&");
+        assert!(
+            !body.contains("=&gt;"),
+            "grid pricing script is HTML-escaped"
+        );
+        assert!(
+            !body.contains("&amp;&amp;"),
+            "grid pricing script is HTML-escaped"
+        );
     }
 
     /// TC-9b: the payout batch page keeps the four read-only wires.
