@@ -122,7 +122,10 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(advisory_acknowledge)
         .route(oauth2_provider_create)
         .route(oauth2_provider_update)
-        .route(oauth2_provider_delete);
+        .route(oauth2_provider_delete)
+        .route(saml_provider_create)
+        .route(saml_provider_update)
+        .route(saml_provider_delete);
     let builder = builder.route(TowerRoute::any("/{*rest}", app));
     let mut builder = builder;
     if let Some(state) = state {
@@ -1739,7 +1742,14 @@ function securitySaml(rows) {
     { label: 'Entity ID', value: (p) => (p.config || {}).entity_id || 'N/A' },
     { label: 'SSO URL', value: (p) => (p.config || {}).sso_url || 'N/A' },
     { label: 'Status', value: (p) => p.enabled ? 'Enabled' : 'Disabled' },
-  ], 'No SAML providers registered');
+  ], 'No SAML providers registered', (p) => [
+    { label: 'Edit', action: 'saml-edit' },
+    { label: 'Delete', action: 'saml-delete' },
+  ]);
+  securityToolbar([
+    { label: 'Refresh', action: 'saml-refresh' },
+    { label: 'Register Provider', action: 'saml-create' },
+  ]);
 }
 function securityPolicies(rows) {
   securityRenderTable(rows, [
@@ -1804,6 +1814,39 @@ function securityOAuth2Show(mode, provider) {
   document.getElementById('security-oauth2-status').textContent = '';
   form.style.display = 'block';
 }
+function securityParseMapping(text) {
+  const mapping = {};
+  (text || '').split('\n').forEach((line) => {
+    const parts = line.split(':').map((s) => s.trim());
+    if (parts.length === 2 && parts[0]) mapping[parts[0]] = parts[1];
+  });
+  return mapping;
+}
+function securityMappingText(mapping) {
+  return Object.entries(mapping || {}).map(([k, v]) => k + ': ' + v).join('\n');
+}
+function securitySamlForm() { return document.getElementById('security-saml-form'); }
+function securitySamlHide() {
+  const form = securitySamlForm();
+  if (form) form.style.display = 'none';
+}
+function securitySamlShow(mode, provider) {
+  const form = securitySamlForm();
+  if (!form) return;
+  document.getElementById('saml-mode').value = mode;
+  const nameEl = document.getElementById('saml-name');
+  nameEl.value = provider ? (provider.name || '') : '';
+  nameEl.readOnly = mode === 'edit';
+  const cfg = (provider && provider.config) || {};
+  document.getElementById('saml-entity-id').value = cfg.entity_id || '';
+  document.getElementById('saml-sso-url').value = cfg.sso_url || '';
+  document.getElementById('saml-slo-url').value = cfg.slo_url || '';
+  document.getElementById('saml-certificate').value = cfg.certificate || '';
+  document.getElementById('saml-attribute-mapping').value = securityMappingText(cfg.attribute_mapping);
+  document.getElementById('saml-enabled').checked = provider ? !!provider.enabled : true;
+  document.getElementById('security-saml-status').textContent = '';
+  form.style.display = 'block';
+}
 function securitySetActiveTab(tab) {
   document.querySelectorAll('#admin-security-tabs [data-security-tab]').forEach((button) => {
     const active = button.getAttribute('data-security-tab') === tab;
@@ -1816,6 +1859,7 @@ function securitySetActiveTab(tab) {
 function securityLoadTab(tab) {
   securitySetActiveTab(tab);
   if (tab !== 'oauth2') securityOAuth2Hide();
+  if (tab !== 'saml') securitySamlHide();
   if (tab === 'saml') {
     securityLoadJson('/api/enterprise/security/saml/providers', securitySaml);
   } else if (tab === 'policies') {
@@ -1858,6 +1902,27 @@ document.getElementById('security-content').addEventListener('click', async (eve
     } catch (error) {
       if (pageStatus) pageStatus.textContent = 'delete failed: ' + error;
     }
+  } else if (action === 'saml-refresh') {
+    securityLoadJson('/api/enterprise/security/saml/providers', securitySaml);
+  } else if (action === 'saml-create') {
+    securitySamlShow('create', null);
+  } else if (action === 'saml-edit') {
+    try {
+      const provider = await securityFetchJson('/api/enterprise/security/saml/providers/' + encodeURIComponent(name));
+      securitySamlShow('edit', provider);
+    } catch (error) {
+      if (pageStatus) pageStatus.textContent = 'load failed: ' + error;
+    }
+  } else if (action === 'saml-delete') {
+    if (!confirm('Delete SAML provider "' + name + '"? This action cannot be undone.')) return;
+    try {
+      await securityPost('/api/topcoat/security/saml/delete', [name]);
+      if (pageStatus) pageStatus.textContent = 'SAML provider deleted: ' + name;
+      securitySamlHide();
+      securityLoadJson('/api/enterprise/security/saml/providers', securitySaml);
+    } catch (error) {
+      if (pageStatus) pageStatus.textContent = 'delete failed: ' + error;
+    }
   }
 });
 document.getElementById('oauth2-cancel').addEventListener('click', securityOAuth2Hide);
@@ -1889,6 +1954,34 @@ document.getElementById('security-oauth2-form').addEventListener('submit', async
     status.textContent = 'save failed: ' + error;
   }
 });
+document.getElementById('saml-cancel').addEventListener('click', securitySamlHide);
+document.getElementById('security-saml-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const mode = document.getElementById('saml-mode').value;
+  const name = document.getElementById('saml-name').value.trim();
+  const status = document.getElementById('security-saml-status');
+  const config = {
+    entity_id: document.getElementById('saml-entity-id').value,
+    sso_url: document.getElementById('saml-sso-url').value,
+    slo_url: document.getElementById('saml-slo-url').value || null,
+    certificate: document.getElementById('saml-certificate').value,
+    attribute_mapping: securityParseMapping(document.getElementById('saml-attribute-mapping').value),
+  };
+  const enabled = document.getElementById('saml-enabled').checked;
+  try {
+    if (mode === 'edit') {
+      await securityPost('/api/topcoat/security/saml/update', [name, JSON.stringify({ config: config, enabled: enabled })]);
+      status.textContent = 'SAML provider updated.';
+    } else {
+      await securityPost('/api/topcoat/security/saml/create', [JSON.stringify({ name: name, config: config, enabled: enabled })]);
+      status.textContent = 'SAML provider registered.';
+    }
+    securitySamlHide();
+    securityLoadJson('/api/enterprise/security/saml/providers', securitySaml);
+  } catch (error) {
+    status.textContent = 'save failed: ' + error;
+  }
+});
 wireLoadInto('sso-store-badge', '/api/enterprise/security/sso/store');
 wireLoadInto('policy-store-badge', '/api/enterprise/policy/store');
 securityLoadTab('oauth2');
@@ -1901,11 +1994,12 @@ setInterval(() => {
     script
 }
 
-/// Security management (TC-9b D6a/D6b): the legacy `/ui/admin/security` shell
-/// - SSO/policy store badges and four tabs (OAuth2, SAML, policies, secret
-/// rotation) reading the same enterprise wires, plus the OAuth2 write form
-/// backed by the guarded `/api/topcoat/security/oauth2/*` procedures. SAML,
-/// policy writes and secret rotate come in D6c..D6e.
+/// Security management (TC-9b D6a/D6b/D6c): the legacy `/ui/admin/security`
+/// shell - SSO/policy store badges and four tabs (OAuth2, SAML, policies,
+/// secret rotation) reading the same enterprise wires, plus the OAuth2 and
+/// SAML write forms backed by the guarded `/api/topcoat/security/oauth2/*`
+/// and `/api/topcoat/security/saml/*` procedures. Policy writes and secret
+/// rotate come in D6d..D6e.
 #[cfg(feature = "enterprise")]
 #[page("/admin/security")]
 async fn admin_security(cx: &Cx) -> topcoat::Result<impl View + '_> {
@@ -1953,6 +2047,26 @@ async fn admin_security(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Save")</button>
                     <button type="button" id="oauth2-cancel">("Cancel")</button>
                     <p id="security-oauth2-status" role="status"></p>
+                </form>
+                <form id="security-saml-form" style="display:none">
+                    <h2>("SAML provider")</h2>
+                    <input type="hidden" id="saml-mode" value="create">
+                    <label for="saml-name">("Name")</label>
+                    <input id="saml-name" required="required">
+                    <label for="saml-entity-id">("Entity ID")</label>
+                    <input id="saml-entity-id" required="required">
+                    <label for="saml-sso-url">("SSO URL")</label>
+                    <input id="saml-sso-url" required="required">
+                    <label for="saml-slo-url">("SLO URL (optional)")</label>
+                    <input id="saml-slo-url">
+                    <label for="saml-certificate">("X.509 certificate")</label>
+                    <textarea id="saml-certificate" required="required"></textarea>
+                    <label for="saml-attribute-mapping">("Attribute mapping (key: value per line)")</label>
+                    <textarea id="saml-attribute-mapping"></textarea>
+                    <label><input id="saml-enabled" type="checkbox" checked="checked">("Enabled")</label>
+                    <button type="submit">("Save")</button>
+                    <button type="button" id="saml-cancel">("Cancel")</button>
+                    <p id="security-saml-status" role="status"></p>
                 </form>
                 <script>(admin_security_script())</script>
             </body>
@@ -2783,6 +2897,102 @@ async fn oauth2_provider_delete(cx: &Cx, name: String) -> topcoat::Result<String
     Ok(format!("OAuth2 provider deleted: {name}"))
 }
 
+/// Register a SAML provider (TC-9b D6c).
+///
+/// Same service call as `POST /api/enterprise/security/saml/providers`,
+/// whose handler checks `admin:all`, so the guard requires `admin:all` too.
+/// `enabled` is accepted like the axum handler does (providers start enabled).
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/security/saml/create")]
+async fn saml_provider_create(cx: &Cx, payload_json: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    #[derive(serde::Deserialize)]
+    struct Payload {
+        name: String,
+        config: crate::enterprise::security::SamlConfig,
+        #[allow(dead_code)]
+        enabled: Option<bool>,
+    }
+    let payload: Payload = serde_json::from_str(&payload_json)
+        .map_err(|error| topcoat::Error::msg(format!("invalid SAML provider payload: {error}")))?;
+    use crate::services::enterprise_service::EnterpriseSecurityError;
+    crate::services::enterprise_service::EnterpriseService::register_saml_provider(
+        &state,
+        payload.name.clone(),
+        payload.config,
+    )
+    .await
+    .map_err(|error| match error {
+        EnterpriseSecurityError::Init(err) | EnterpriseSecurityError::Operation(err) => {
+            topcoat::Error::msg(err.to_string())
+        }
+    })?;
+    Ok(format!("SAML provider registered: {}", payload.name))
+}
+
+/// Update a SAML provider (TC-9b D6c).
+///
+/// Same service call as `PUT /api/enterprise/security/saml/providers/{name}`,
+/// whose handler checks `admin:all`, so the guard requires `admin:all` too.
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/security/saml/update")]
+async fn saml_provider_update(
+    cx: &Cx,
+    name: String,
+    payload_json: String,
+) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    #[derive(serde::Deserialize)]
+    struct Payload {
+        config: Option<crate::enterprise::security::SamlConfig>,
+        enabled: Option<bool>,
+    }
+    let payload: Payload = serde_json::from_str(&payload_json)
+        .map_err(|error| topcoat::Error::msg(format!("invalid SAML provider payload: {error}")))?;
+    use crate::services::enterprise_service::EnterpriseSecurityError;
+    crate::services::enterprise_service::EnterpriseService::update_saml_provider(
+        &state,
+        name.clone(),
+        payload.config,
+        payload.enabled,
+    )
+    .await
+    .map_err(|error| match error {
+        EnterpriseSecurityError::Init(err) | EnterpriseSecurityError::Operation(err) => {
+            topcoat::Error::msg(err.to_string())
+        }
+    })?;
+    Ok(format!("SAML provider updated: {name}"))
+}
+
+/// Delete a SAML provider (TC-9b D6c).
+///
+/// Same service call as `DELETE /api/enterprise/security/saml/providers/{name}`,
+/// whose handler checks `admin:all`, so the guard requires `admin:all` too.
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/security/saml/delete")]
+async fn saml_provider_delete(cx: &Cx, name: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    use crate::services::enterprise_service::EnterpriseSecurityError;
+    crate::services::enterprise_service::EnterpriseService::delete_saml_provider(&state, &name)
+        .await
+        .map_err(|error| match error {
+            EnterpriseSecurityError::Init(err) | EnterpriseSecurityError::Operation(err) => {
+                topcoat::Error::msg(err.to_string())
+            }
+        })?;
+    Ok(format!("SAML provider deleted: {name}"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3181,6 +3391,14 @@ mod tests {
             "oauth2-mode",
             "oauth2-client-secret",
             "oauth2-enabled",
+            "/api/topcoat/security/saml/create",
+            "/api/topcoat/security/saml/update",
+            "/api/topcoat/security/saml/delete",
+            "security-saml-form",
+            "saml-mode",
+            "saml-certificate",
+            "saml-attribute-mapping",
+            "saml-enabled",
         ] {
             assert!(body.contains(marker), "admin security page lost {marker}");
         }
@@ -3322,6 +3540,155 @@ mod tests {
         assert!(state
             .security_manager
             .get_oauth2_provider(&name)
+            .await
+            .unwrap()
+            .is_none());
+    }
+
+    /// TC-9b D6c: SAML create/update/delete procedures keep the axum
+    /// `admin:all` bar (401 without a token, 403 for viewer, admin passes)
+    /// and mutate the security manager.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn saml_procedures_keep_the_axum_bars() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state.clone())).await;
+        let client = reqwest::Client::new();
+        let name = format!("tc9b-saml-{}", std::process::id());
+        let create_url = format!("{base}/api/topcoat/security/saml/create");
+        let create_args = serde_json::json!([serde_json::json!({
+            "name": name.clone(),
+            "config": {
+                "entity_id": "https://idp.example.invalid/entity",
+                "sso_url": "https://idp.example.invalid/sso",
+                "slo_url": null,
+                "certificate": "tc9b-certificate",
+                "attribute_mapping": { "email": "mail" }
+            },
+            "enabled": true
+        })
+        .to_string()])
+        .to_string();
+
+        // No Authorization header -> 401.
+        let response = client
+            .post(&create_url)
+            .header("content-type", "application/json")
+            .body(create_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // Viewer lacks admin:all -> 403.
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&create_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(create_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        // Admin registers the provider.
+        let admin = generate_token("admin", UserRole::Admin).unwrap();
+        let response = client
+            .post(&create_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(create_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let stored = state
+            .security_manager
+            .get_saml_provider(&name)
+            .await
+            .unwrap()
+            .expect("registered SAML provider stored");
+        assert_eq!(
+            stored.config.entity_id,
+            "https://idp.example.invalid/entity"
+        );
+        assert_eq!(
+            stored
+                .config
+                .attribute_mapping
+                .get("email")
+                .map(String::as_str),
+            Some("mail")
+        );
+
+        // Update: viewer 403, admin updates the flag.
+        let update_url = format!("{base}/api/topcoat/security/saml/update");
+        let update_args = serde_json::json!([
+            name.clone(),
+            serde_json::json!({ "enabled": false }).to_string()
+        ])
+        .to_string();
+        let response = client
+            .post(&update_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(update_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+        let response = client
+            .post(&update_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(update_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let stored = state
+            .security_manager
+            .get_saml_provider(&name)
+            .await
+            .unwrap()
+            .expect("updated SAML provider stored");
+        assert!(!stored.enabled);
+
+        // Delete: viewer 403, admin removes it.
+        let delete_url = format!("{base}/api/topcoat/security/saml/delete");
+        let delete_args = serde_json::json!([name.clone()]).to_string();
+        let response = client
+            .post(&delete_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(delete_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+        let response = client
+            .post(&delete_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(delete_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        assert!(state
+            .security_manager
+            .get_saml_provider(&name)
             .await
             .unwrap()
             .is_none());
