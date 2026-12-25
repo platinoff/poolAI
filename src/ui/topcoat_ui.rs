@@ -99,7 +99,8 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(vm_action)
         .route(worker_create)
         .route(worker_delete)
-        .route(library_install);
+        .route(library_install)
+        .route(secrets_rotate);
     // Tenant management needs the enterprise API surface
     // (`ApiContext::tenant_manager`), so it is registered only when that
     // feature is compiled in - same as the legacy `/ui/admin/tenants` route.
@@ -1703,6 +1704,7 @@ function securityRenderTable(rows, columns, emptyText, actions) {
         button.type = 'button';
         button.dataset.securityAction = spec.action;
         button.dataset.name = item.name || '';
+        button.dataset.kind = item.kind || '';
         td.appendChild(button);
       });
       tr.appendChild(td);
@@ -1768,6 +1770,21 @@ function securityPolicies(rows) {
   securityToolbar([
     { label: 'Refresh', action: 'policies-refresh' },
     { label: 'Create Policy', action: 'policies-create' },
+  ]);
+}
+function securityRotation(rows) {
+  securityRenderTable(rows, [
+    { label: 'Kind', value: (r) => r.kind || 'unknown' },
+    { label: 'Configured', value: (r) => r.configured ? 'Yes' : 'No' },
+    { label: 'Last Rotated', value: (r) => r.last_rotated_unix || 'Never' },
+    { label: 'Rotation Count', value: (r) => r.rotation_count || 0 },
+    { label: 'Grace Active', value: (r) => r.grace_active ? 'Yes' : 'No' },
+    { label: 'Hooks', value: (r) => r.hook_count || 0 },
+  ], 'No rotatable secrets registered', (r) => [
+    { label: 'Rotate', action: 'rotation-rotate' },
+  ]);
+  securityToolbar([
+    { label: 'Refresh', action: 'rotation-refresh' },
   ]);
 }
 async function securityFetchJson(url) {
@@ -1897,7 +1914,7 @@ function securityLoadTab(tab) {
   } else if (tab === 'policies') {
     securityLoadJson('/api/enterprise/security/policies', securityPolicies);
   } else if (tab === 'rotation') {
-    wireLoadInto('security-content', '/api/v1/admin/secrets/rotation');
+    securityLoadJson('/api/v1/admin/secrets/rotation', securityRotation);
   } else {
     securityLoadJson('/api/enterprise/security/oauth2/providers', securityOAuth2);
   }
@@ -1975,6 +1992,20 @@ document.getElementById('security-content').addEventListener('click', async (eve
       securityLoadJson('/api/enterprise/security/policies', securityPolicies);
     } catch (error) {
       if (pageStatus) pageStatus.textContent = 'delete failed: ' + error;
+    }
+  } else if (action === 'rotation-refresh') {
+    securityLoadJson('/api/v1/admin/secrets/rotation', securityRotation);
+  } else if (action === 'rotation-rotate') {
+    const kind = button.dataset.kind || '';
+    try {
+      const encoded = JSON.parse(await securityPost('/api/topcoat/secrets/rotate', [kind]));
+      const report = typeof encoded === 'string' ? JSON.parse(encoded) : encoded;
+      if (pageStatus) pageStatus.textContent = report && report.success
+        ? 'Secret rotation completed: ' + kind
+        : 'Rotation finished with hook errors: ' + kind;
+      securityLoadJson('/api/v1/admin/secrets/rotation', securityRotation);
+    } catch (error) {
+      if (pageStatus) pageStatus.textContent = 'rotation failed: ' + error;
     }
   }
 });
@@ -2075,12 +2106,12 @@ setInterval(() => {
     script
 }
 
-/// Security management (TC-9b D6a..D6d): the legacy `/ui/admin/security`
+/// Security management (TC-9b D6a..D6e): the legacy `/ui/admin/security`
 /// shell - SSO/policy store badges and four tabs (OAuth2, SAML, policies,
 /// secret rotation) reading the same enterprise wires, plus the OAuth2, SAML
 /// and security policy write forms backed by the guarded
-/// `/api/topcoat/security/{oauth2,saml,policies}/*` procedures. Secret
-/// rotation comes in D6e.
+/// `/api/topcoat/security/{oauth2,saml,policies}/*` procedures, and secret
+/// rotation backed by `/api/topcoat/secrets/rotate`.
 #[cfg(feature = "enterprise")]
 #[page("/admin/security")]
 async fn admin_security(cx: &Cx) -> topcoat::Result<impl View + '_> {
@@ -2797,6 +2828,21 @@ async fn user_create(
     crate::network::api::users::create_user_from_args(&state, username, password, role)
         .await
         .map_err(|error| topcoat::Error::msg(error.err.to_string()))
+}
+
+/// Rotate a secret (TC-9b D6e).
+///
+/// Same `admin:all` bar, `SecretKind::parse` and `run_rotation` as
+/// `POST /api/v1/admin/secrets/rotate` in `network::api::admin`, whose
+/// handler checks `check_permission(&claims, "admin:all")`.
+#[procedure("/api/topcoat/secrets/rotate")]
+async fn secrets_rotate(cx: &Cx, kind: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all"])?;
+    let parsed = crate::security::secret_rotation::SecretKind::parse(kind.trim())
+        .ok_or_else(|| topcoat::Error::msg(format!("unknown secret kind: {kind}")))?;
+    let report = crate::security::secret_rotation::run_rotation(parsed)
+        .map_err(|error| topcoat::Error::msg(error.to_string()))?;
+    serde_json::to_string(&report).map_err(|error| topcoat::Error::msg(error.to_string()))
 }
 
 /// Create a tenant through the guarded write path (TC-9b).
@@ -3602,6 +3648,11 @@ mod tests {
             "policy-require-mfa",
             "policy-session-timeout",
             "policy-max-failed-attempts",
+            "/api/topcoat/secrets/rotate",
+            "securityRotation",
+            "rotation-rotate",
+            "rotation-refresh",
+            "dataset.kind",
         ] {
             assert!(body.contains(marker), "admin security page lost {marker}");
         }
@@ -4066,6 +4117,85 @@ mod tests {
             .await
             .unwrap()
             .is_none());
+    }
+
+    /// TC-9b D6e: the secret rotation procedure keeps the axum `admin:all`
+    /// bar (401 without token, 403 for viewer, admin rotates), parses the
+    /// same `{kind}` argument as `POST /api/v1/admin/secrets/rotate` and
+    /// returns the rotation report.
+    #[tokio::test]
+    async fn secrets_rotate_procedure_keeps_the_axum_bar() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let url = format!("{base}/api/topcoat/secrets/rotate");
+        let args = serde_json::json!(["jwt"]).to_string();
+
+        // No Authorization header -> 401.
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+
+        // Viewer lacks admin:all -> 403.
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+
+        // Unknown kind is rejected like the axum handler.
+        let admin = generate_token("admin", UserRole::Admin).unwrap();
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(serde_json::json!(["not-a-secret"]).to_string())
+            .send()
+            .await
+            .unwrap();
+        assert!(!response.status().is_success());
+
+        // Admin rotates the JWT secret and receives the rotation report.
+        let response = client
+            .post(&url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        // Topcoat serializes the String return as a JSON string; unwrap it to
+        // the report object when present.
+        let encoded: serde_json::Value = serde_json::from_str(&body).expect("response json");
+        let report: serde_json::Value = match &encoded {
+            serde_json::Value::String(inner) => {
+                serde_json::from_str(inner).expect("rotation report json")
+            }
+            _ => encoded,
+        };
+        assert_eq!(report["kind"], "jwt", "raw body: {body}");
+        assert_eq!(report["success"], true, "raw body: {body}");
+        assert!(
+            report["hooks"]
+                .as_array()
+                .is_some_and(|hooks| !hooks.is_empty()),
+            "rotation report carries hook results: {body}"
+        );
     }
 
     /// TC-9b D2: the admin instances page renders a table with row actions
