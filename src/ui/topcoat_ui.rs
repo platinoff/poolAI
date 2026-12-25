@@ -26,6 +26,26 @@ use crate::network::auth::{has_any_permission, validate_token, Claims};
 use crate::rewards::{RewardLevel, RewardType};
 use crate::services::rewards_service::RewardsService;
 
+/// Trusted raw script node (TC-9b, from the monitoring band): Topcoat escapes
+/// dynamic text (`&` becomes `&amp;`), which corrupts inline JS (`&&`, `=>`,
+/// query strings) inside a raw-text `<script>` element. Repo-owned script
+/// text renders verbatim through this wrapper, like GSV's `RawHtml`. Never
+/// pass user input through it (XSS).
+///
+/// No-cfg variant, identical to the script-escape band
+/// (`band/tc9b-script-escape`): that band routes every ported page through
+/// this wrapper, so at merge time keep one definition and drop the
+/// `allow(dead_code)` below (this band's only user is the enterprise
+/// users page, so the wrapper is unused in a default build until then).
+#[cfg_attr(not(feature = "enterprise"), allow(dead_code))]
+struct RawScript(String);
+
+impl topcoat::view::NodeViewParts for RawScript {
+    fn into_view_parts(self, _cx: &Cx, parts: &mut topcoat::view::PartsWriter<'_>) {
+        parts.push_str_unescaped(&self.0);
+    }
+}
+
 const POLL_TEMPLATE: &str = r#"
 async function poll(id, url) {
   const el = document.getElementById(id);
@@ -117,6 +137,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_network_profiles)
         .page(admin_vm_page)
         .page(admin_security)
+        .page(admin_users)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -2456,6 +2477,290 @@ async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Users glue (TC-9b): the legacy admin users page's table (Username / Role /
+/// Status / Created / Actions), create and edit forms (inline instead of the
+/// legacy modals) and delete confirm, loaded once and after every write like
+/// legacy - there is no polling interval. Create goes through the existing
+/// guarded `user_create` procedure (`admin:all`, the axum bar); there is no
+/// Topcoat update/delete procedure and none is invented here, so edit and
+/// delete keep calling the existing guarded axum endpoints
+/// (`PUT`/`DELETE /api/v1/users/{id}`, auth middleware + `admin:all` in the
+/// handler, exactly the legacy bar) with the Bearer token. Reads keep the
+/// legacy Bearer-if-present fetch (`GET /api/v1/users[/{id}]` is open in
+/// axum). The page mirrors the legacy `isAdmin()` gate role-aware
+/// (`poolai_role`), so a non-admin never sees active writes; the server bar
+/// stays in the procedure and the axum handlers. Cells render via
+/// `textContent` (D1 style), never `innerHTML` with wire data.
+#[cfg(feature = "enterprise")]
+fn admin_users_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function usersSetStatus(text) {
+  const status = document.getElementById('users-status');
+  if (status) status.textContent = text;
+}
+function usersIsAdmin() {
+  const role = String(localStorage.getItem('poolai_role') || '').toLowerCase();
+  return role === 'admin';
+}
+function usersWriteGuard() {
+  if (usersIsAdmin()) return true;
+  usersSetStatus('Insufficient permissions. Admin role required.');
+  return false;
+}
+function applyUsersRoleAwareness() {
+  const allowed = usersIsAdmin();
+  document.querySelectorAll('[data-users-write]').forEach((el) => {
+    el.disabled = !allowed;
+  });
+  const hint = document.getElementById('users-write-hint');
+  if (hint) {
+    hint.textContent = allowed
+      ? 'Signed in as admin: user writes allowed (admin:all).'
+      : 'Read-only: sign in as admin to create, edit or delete users.';
+  }
+}
+async function usersFetchJson(url, options) {
+  const opts = options || {};
+  opts.credentials = 'same-origin';
+  opts.headers = wireHeaders(opts.headers || {});
+  const response = await fetch(url, opts);
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return text ? JSON.parse(text) : null;
+}
+function usersRender(users) {
+  const tbody = document.getElementById('users-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  if (!users || !users.length) {
+    const tr = document.createElement('tr');
+    const td = wireCell('td', 'No users found');
+    td.setAttribute('colspan', '5');
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  users.forEach((user) => {
+    const tr = document.createElement('tr');
+    tr.appendChild(wireCell('td', user.username || user.id || ''));
+    tr.appendChild(wireCell('td', user.role || 'Viewer'));
+    tr.appendChild(wireCell('td', user.active !== false ? 'Active' : 'Inactive'));
+    tr.appendChild(wireCell('td',
+      user.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'));
+    const actions = document.createElement('td');
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = 'Edit';
+    edit.setAttribute('data-user-edit', user.id || '');
+    edit.setAttribute('data-users-write', 'data-users-write');
+    edit.setAttribute('aria-label', 'Edit ' + (user.username || user.id || ''));
+    actions.appendChild(edit);
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = 'Delete';
+    del.setAttribute('data-user-delete', user.id || '');
+    del.setAttribute('data-users-write', 'data-users-write');
+    del.setAttribute('aria-label', 'Delete ' + (user.username || user.id || ''));
+    actions.appendChild(del);
+    tr.appendChild(actions);
+    tbody.appendChild(tr);
+  });
+  applyUsersRoleAwareness();
+}
+async function loadUsers() {
+  try {
+    const users = await usersFetchJson('/api/v1/users');
+    usersRender(users);
+  } catch (error) {
+    usersSetStatus('Error loading users: ' + error.message);
+  }
+}
+async function editUser(id) {
+  if (!usersWriteGuard()) return;
+  try {
+    const user = await usersFetchJson('/api/v1/users/' + encodeURIComponent(id));
+    document.getElementById('edit-user-id').value = user.id || '';
+    document.getElementById('edit-user-username').value = user.username || '';
+    document.getElementById('edit-user-role').value = user.role || 'Viewer';
+    document.getElementById('edit-user-active').checked = user.active !== false;
+    document.getElementById('edit-user-password').value = '';
+    usersSetStatus('Editing user ' + (user.username || user.id || '') + '.');
+  } catch (error) {
+    usersSetStatus('Error loading user for edit: ' + error.message);
+  }
+}
+async function deleteUser(id) {
+  if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
+    return;
+  }
+  if (!usersWriteGuard()) return;
+  try {
+    await usersFetchJson('/api/v1/users/' + encodeURIComponent(id), { method: 'DELETE' });
+    usersSetStatus('User deleted successfully');
+    loadUsers();
+  } catch (error) {
+    usersSetStatus('Error deleting user: ' + error.message);
+  }
+}
+document.getElementById('user-create-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!usersWriteGuard()) return;
+  const args = [
+    document.getElementById('user-username').value,
+    document.getElementById('user-password').value,
+    document.getElementById('user-role').value,
+  ];
+  try {
+    const response = await fetch('/api/topcoat/users/create', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: wireHeaders({ 'content-type': 'application/json' }),
+      body: JSON.stringify(args),
+    });
+    const text = await response.text();
+    if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+    usersSetStatus('User created successfully');
+    event.target.reset();
+    loadUsers();
+  } catch (error) {
+    usersSetStatus('Error: ' + error.message);
+  }
+});
+document.getElementById('user-edit-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!usersWriteGuard()) return;
+  const id = document.getElementById('edit-user-id').value;
+  if (!id) {
+    usersSetStatus('Pick a user with Edit first.');
+    return;
+  }
+  const payload = {
+    username: document.getElementById('edit-user-username').value,
+    role: document.getElementById('edit-user-role').value,
+    active: document.getElementById('edit-user-active').checked,
+  };
+  const password = document.getElementById('edit-user-password').value;
+  if (password) {
+    payload.password = password;
+  }
+  try {
+    await usersFetchJson('/api/v1/users/' + encodeURIComponent(id), {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    usersSetStatus('User updated successfully');
+    if (payload.username === 'admin' && password) {
+      try {
+        localStorage.removeItem('poolai_bootstrap_admin_show');
+        localStorage.setItem('poolai_bootstrap_admin_ack', '1');
+      } catch (e) {}
+      var bh = document.getElementById('poolai-bootstrap-banner-host');
+      if (bh) {
+        bh.setAttribute('hidden', '');
+        bh.innerHTML = '';
+      }
+    }
+    event.target.reset();
+    loadUsers();
+  } catch (error) {
+    usersSetStatus('Error: ' + error.message);
+  }
+});
+document.getElementById('users-tbody').addEventListener('click', (event) => {
+  const target = event.target;
+  if (!target || typeof target.getAttribute !== 'function') return;
+  const editId = target.getAttribute('data-user-edit');
+  if (editId) {
+    editUser(editId);
+    return;
+  }
+  const deleteId = target.getAttribute('data-user-delete');
+  if (deleteId) deleteUser(deleteId);
+});
+applyUsersRoleAwareness();
+loadUsers();
+"#,
+    );
+    script
+}
+
+/// Admin users (TC-9b): the legacy `/ui/admin/users` page - user table with
+/// role/status/created columns and Edit/Delete row actions, create form
+/// (username/password/role) and edit form (username, optional new password,
+/// role, active). Enterprise-gated like the legacy admin route; create uses
+/// the existing guarded `user_create` procedure, edit/delete keep the
+/// guarded axum endpoints (no new procedure invented).
+#[cfg(feature = "enterprise")]
+#[page("/admin/users")]
+async fn admin_users(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("User Management")</title></head>
+            <body>
+                <h1>("User Management")</h1>
+                <p id="users-write-hint" role="status"></p>
+                <h2>("Users")</h2>
+                <div id="users-list">
+                    <table aria-label="Users">
+                        <thead>
+                            <tr>
+                                <th>("Username")</th>
+                                <th>("Role")</th>
+                                <th>("Status")</th>
+                                <th>("Created")</th>
+                                <th>("Actions")</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-tbody">
+                            <tr><td colspan="5">("Loading users…")</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <form id="user-create-form">
+                    <h2>("Create New User")</h2>
+                    <label for="user-username">("Username")</label>
+                    <input id="user-username" type="text" required="required" autocomplete="username" placeholder="newuser">
+                    <label for="user-password">("Password")</label>
+                    <input id="user-password" type="password" required="required" autocomplete="new-password" placeholder="Enter password">
+                    <label for="user-role">("Role")</label>
+                    <select id="user-role" required="required">
+                        <option value="Admin">("Admin")</option>
+                        <option value="Operator">("Operator")</option>
+                        <option value="Viewer" selected="selected">("Viewer")</option>
+                    </select>
+                    <button type="submit" data-users-write="data-users-write">("Create User")</button>
+                </form>
+                <form id="user-edit-form">
+                    <h2>("Edit User")</h2>
+                    <input id="edit-user-id" type="hidden">
+                    <label for="edit-user-username">("Username")</label>
+                    <input id="edit-user-username" type="text" required="required" autocomplete="username">
+                    <label for="edit-user-password">("New Password (leave empty to keep current)")</label>
+                    <input id="edit-user-password" type="password" autocomplete="new-password" placeholder="Enter new password">
+                    <label for="edit-user-role">("Role")</label>
+                    <select id="edit-user-role" required="required">
+                        <option value="Admin">("Admin")</option>
+                        <option value="Operator">("Operator")</option>
+                        <option value="Viewer">("Viewer")</option>
+                    </select>
+                    <label for="edit-user-active">
+                        <input id="edit-user-active" type="checkbox">
+                        ("Active")
+                    </label>
+                    <button type="submit" data-users-write="data-users-write">("Save Changes")</button>
+                </form>
+                <p id="users-status" role="status"></p>
+                <script>(RawScript(admin_users_script()))</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -3279,6 +3584,92 @@ mod tests {
         let r = client.get(format!("{base}/marker")).send().await.unwrap();
         assert_eq!(r.status(), reqwest::StatusCode::OK);
         assert_eq!(r.text().await.unwrap(), "axum-marker");
+    }
+
+    /// TC-9b: the admin users page keeps the legacy table, create/edit forms
+    /// and delete confirm, writes create through the existing guarded
+    /// procedure and edit/delete through the guarded axum endpoints (no new
+    /// procedure), mirrors the legacy admin role gate, and renders its
+    /// script unescaped through `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_users_page_keeps_legacy_blocks_wires_and_write_gate() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/users"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "User Management",
+            "users-write-hint",
+            "users-list",
+            "users-tbody",
+            "Username",
+            "Role",
+            "Status",
+            "Created",
+            "Actions",
+            "Loading users",
+            "No users found",
+            "data-user-edit",
+            "data-user-delete",
+            "data-users-write",
+            "user-create-form",
+            "Create New User",
+            "user-username",
+            "user-password",
+            "user-role",
+            "Create User",
+            "user-edit-form",
+            "Edit User",
+            "edit-user-id",
+            "edit-user-username",
+            "edit-user-password",
+            "New Password (leave empty to keep current)",
+            "edit-user-role",
+            "edit-user-active",
+            "Save Changes",
+            "users-status",
+            "Admin",
+            "Operator",
+            "Viewer",
+            "Active",
+            "Inactive",
+            "poolai_role",
+            "Insufficient permissions. Admin role required.",
+            "Read-only: sign in as admin to create, edit or delete users.",
+            "Signed in as admin: user writes allowed (admin:all).",
+            "/api/v1/users'",
+            "/api/v1/users/' + encodeURIComponent(id)",
+            "/api/topcoat/users/create",
+            "method: 'PUT'",
+            "method: 'DELETE'",
+            "Are you sure you want to delete this user?",
+            "User created successfully",
+            "User updated successfully",
+            "User deleted successfully",
+            "Error loading users: ",
+            "Error loading user for edit: ",
+            "Error deleting user: ",
+            "poolai_bootstrap_admin_ack",
+            "loadUsers();",
+        ] {
+            assert!(body.contains(marker), "admin users page lost {marker}");
+        }
+        // Create never bypasses the guarded procedure with a direct POST to
+        // the legacy collection, and no wasm glue survives.
+        assert!(!body.contains("fetchJson('/api/v1/users', {"));
+        assert!(!body.contains("poolaiUiWasm"));
+        // RawScript: inline JS renders verbatim, never HTML-escaped.
+        assert!(body.contains("=>"), "users script lost unescaped =>");
+        assert!(body.contains("&&"), "users script lost unescaped &&");
+        assert!(!body.contains("=&gt;"), "users script is HTML-escaped");
+        assert!(!body.contains("&amp;&amp;"), "users script is HTML-escaped");
     }
 
     /// TC-9b: the admin dashboard page polls every overview wire the legacy
