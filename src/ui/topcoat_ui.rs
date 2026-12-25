@@ -117,6 +117,7 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_network_profiles)
         .page(admin_vm_page)
         .page(admin_security)
+        .page(admin_monitoring)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -129,7 +130,10 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(saml_provider_delete)
         .route(security_policy_create)
         .route(security_policy_update)
-        .route(security_policy_delete);
+        .route(security_policy_delete)
+        .route(monitoring_alert_acknowledge)
+        .route(monitoring_dashboard_create)
+        .route(monitoring_alert_rule_create);
     let builder = builder.route(TowerRoute::any("/{*rest}", app));
     let mut builder = builder;
     if let Some(state) = state {
@@ -2456,6 +2460,395 @@ async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Trusted raw script node (TC-9b monitoring): Topcoat escapes dynamic
+/// text (`&` becomes `&amp;`), which corrupts inline JS (`&&`, `=>`, query
+/// strings) inside a raw-text `<script>` element. Repo-owned script text
+/// renders verbatim through this wrapper, like GSV's `RawHtml`. Never pass
+/// user input through it (XSS).
+#[cfg(feature = "enterprise")]
+struct RawScript(String);
+
+#[cfg(feature = "enterprise")]
+impl topcoat::view::NodeViewParts for RawScript {
+    fn into_view_parts(self, _cx: &Cx, parts: &mut topcoat::view::PartsWriter<'_>) {
+        parts.push_str_unescaped(&self.0);
+    }
+}
+
+/// Monitoring glue (TC-9b): the legacy page's store badge, 24h metric
+/// tables, ML pipeline panel, active alerts with Acknowledge row actions,
+/// dashboards, alert rules and the two create forms, polling every 5s like
+/// the legacy `poolaiStartMetricsPolling(loadMonitoring, 5000)`. The legacy
+/// wasm chart/panel renderers are gone (TC-6), so metrics and ML pipelines
+/// render as D1 tables; writes go through the guarded monitoring procedures
+/// with the same `admin:all` / `write:monitoring` bar as the axum handlers.
+#[cfg(feature = "enterprise")]
+fn admin_monitoring_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function monitoringSetStatus(text) {
+  const status = document.getElementById('monitoring-status');
+  if (status) status.textContent = text;
+}
+async function monitoringFetchJson(url) {
+  const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return JSON.parse(text);
+}
+async function monitoringLoadStore() {
+  const el = document.getElementById('monitoring-store-badge');
+  if (!el) return;
+  try {
+    const wire = await monitoringFetchJson('/api/enterprise/monitoring/store');
+    const mode = String((wire && wire.mode) || 'memory').toLowerCase();
+    const configured = !!(wire && wire.configured);
+    const path = wire && wire.durable_path ? ' · ' + String(wire.durable_path) : '';
+    el.textContent = 'Monitoring store: ' + mode + ' (' + (configured ? 'configured' : 'unconfigured') + ')' + path;
+  } catch (_) {
+    el.textContent = 'Monitoring store wire unavailable';
+  }
+}
+function monitoringTable(el, columns, rows, emptyText) {
+  el.innerHTML = '';
+  if (!rows.length) {
+    el.appendChild(wireCell('p', emptyText));
+    return;
+  }
+  const table = document.createElement('table');
+  const head = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  columns.forEach((label) => headRow.appendChild(wireCell('th', label)));
+  head.appendChild(headRow);
+  table.appendChild(head);
+  const body = document.createElement('tbody');
+  rows.forEach((cells) => {
+    const tr = document.createElement('tr');
+    cells.forEach((cell) => {
+      if (cell && typeof cell === 'object' && cell.nodeType) {
+        tr.appendChild(cell);
+      } else {
+        tr.appendChild(wireCell('td', cell === null || cell === undefined ? '' : String(cell)));
+      }
+    });
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  el.appendChild(table);
+}
+function monitoringRenderAlerts(alerts) {
+  const el = document.getElementById('monitoring-alerts');
+  const count = document.getElementById('monitoring-alerts-count');
+  if (count) count.textContent = '(' + alerts.length + ')';
+  if (!el) return;
+  const rows = alerts.map((alert) => {
+    const actions = document.createElement('td');
+    if (!alert.acknowledged) {
+      const ack = document.createElement('button');
+      ack.type = 'button';
+      ack.textContent = 'Acknowledge';
+      ack.setAttribute('data-alert-ack', alert.id || '');
+      actions.appendChild(ack);
+    }
+    return [
+      alert.severity,
+      alert.metric,
+      alert.current_value,
+      alert.threshold,
+      alert.triggered_at,
+      alert.acknowledged ? 'Acknowledged' : 'Active',
+      actions,
+    ];
+  });
+  monitoringTable(el, ['Severity', 'Metric', 'Current Value', 'Threshold', 'Triggered', 'Status', 'Actions'], rows, 'No active alerts');
+}
+function monitoringRenderDashboards(dashboards) {
+  const el = document.getElementById('monitoring-dashboards');
+  const count = document.getElementById('monitoring-dashboards-count');
+  if (count) count.textContent = '(' + dashboards.length + ')';
+  if (!el) return;
+  const rows = dashboards.map((dashboard) => [
+    dashboard.name,
+    dashboard.description || '—',
+    Array.isArray(dashboard.metrics) ? dashboard.metrics.join(', ') : '',
+    dashboard.is_public ? 'Public' : 'Private',
+    dashboard.created_at,
+  ]);
+  monitoringTable(el, ['Name', 'Description', 'Metrics', 'Public', 'Created'], rows, 'No dashboards created');
+}
+function monitoringRenderAlertRules(rules) {
+  const el = document.getElementById('monitoring-alert-rules');
+  const count = document.getElementById('monitoring-alert-rules-count');
+  if (count) count.textContent = '(' + rules.length + ')';
+  if (!el) return;
+  const rows = rules.map((rule) => [
+    rule.name || 'unnamed',
+    rule.metric,
+    rule.operator || '>',
+    rule.threshold,
+    rule.severity || 'WARNING',
+    rule.enabled ? 'Enabled' : 'Disabled',
+  ]);
+  monitoringTable(el, ['Name', 'Metric', 'Operator', 'Threshold', 'Severity', 'Status'], rows, 'No alert rules');
+}
+async function monitoringLoadMetrics() {
+  const end = new Date();
+  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
+  const names = ['cpu_usage', 'memory_usage', 'request_rate'];
+  await Promise.all(names.map(async (name) => {
+    const el = document.getElementById('monitoring-metric-' + name);
+    if (!el) return;
+    const url = '/api/enterprise/monitoring/metrics?metric=' + encodeURIComponent(name) +
+      '&start_time=' + encodeURIComponent(start.toISOString()) +
+      '&end_time=' + encodeURIComponent(end.toISOString()) + '&limit=200';
+    try {
+      const data = await monitoringFetchJson(url);
+      wireRenderTable(el, Array.isArray(data) ? data : []);
+    } catch (error) {
+      el.textContent = 'fetch error: ' + error;
+    }
+  }));
+}
+async function monitoringLoadMlPipelines() {
+  const el = document.getElementById('monitoring-ml-pipelines');
+  if (!el) return;
+  try {
+    const data = await monitoringFetchJson('/api/enterprise/ai-ml/pipeline');
+    wireRenderTable(el, data);
+  } catch (error) {
+    el.textContent = 'ML pipeline API unavailable: ' + error;
+  }
+}
+async function monitoringLoad() {
+  try {
+    const results = await Promise.all([
+      monitoringFetchJson('/api/enterprise/monitoring/alerts?acknowledged=false&limit=20'),
+      monitoringFetchJson('/api/enterprise/monitoring/dashboards'),
+      monitoringFetchJson('/api/enterprise/monitoring/alert-rules').catch(() => []),
+    ]);
+    monitoringRenderAlerts(Array.isArray(results[0]) ? results[0] : []);
+    monitoringRenderDashboards(Array.isArray(results[1]) ? results[1] : []);
+    monitoringRenderAlertRules(Array.isArray(results[2]) ? results[2] : []);
+  } catch (error) {
+    monitoringSetStatus('Error loading monitoring: ' + error);
+  }
+  monitoringLoadMetrics();
+__ML_LOAD__
+}
+async function monitoringProcedure(url, args, okText) {
+  const token = localStorage.getItem('poolai_token') || '';
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'authorization': token ? 'Bearer ' + token : '' },
+    body: JSON.stringify(args),
+  });
+  const text = await response.text();
+  monitoringSetStatus(response.ok ? okText : 'Failed (' + response.status + '): ' + text);
+  if (response.ok) monitoringLoad();
+  return response.ok;
+}
+document.getElementById('monitoring-refresh').addEventListener('click', async () => {
+  monitoringLoadStore();
+  await monitoringLoad();
+  monitoringSetStatus('Monitoring refreshed');
+});
+document.getElementById('ml-demo-btn').addEventListener('click', async (event) => {
+  const btn = event.currentTarget;
+  btn.disabled = true;
+  btn.textContent = 'Running demo…';
+  try {
+    await monitoringFetchJson('/api/enterprise/ai-ml/pipeline/demo');
+    monitoringSetStatus('ML demo pipeline completed');
+    monitoringLoad();
+  } catch (error) {
+    monitoringSetStatus('Error: ' + error);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Run ML Demo';
+  }
+});
+document.getElementById('monitoring-create-dashboard-btn').addEventListener('click', () => {
+  document.getElementById('dashboardName').focus();
+});
+document.getElementById('monitoring-create-rule-btn').addEventListener('click', () => {
+  document.getElementById('alertRuleName').focus();
+});
+document.getElementById('monitoring-alerts').addEventListener('click', (event) => {
+  const target = event.target;
+  if (!target || typeof target.getAttribute !== 'function') return;
+  const id = target.getAttribute('data-alert-ack');
+  if (id) {
+    monitoringProcedure('/api/topcoat/monitoring/alerts/acknowledge', [id], 'Alert acknowledged')
+      .catch((error) => monitoringSetStatus('Error: ' + error));
+  }
+});
+document.getElementById('createDashboardForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const payload = {
+    name: document.getElementById('dashboardName').value,
+    description: document.getElementById('dashboardDescription').value || null,
+    metrics: document.getElementById('dashboardMetrics').value.split(',').map((s) => s.trim()).filter((s) => s),
+    layout: document.getElementById('dashboardLayout').value || null,
+    is_public: document.getElementById('dashboardIsPublic').checked,
+  };
+  try {
+    const ok = await monitoringProcedure(
+      '/api/topcoat/monitoring/dashboards/create',
+      [JSON.stringify(payload)],
+      'Dashboard created successfully'
+    );
+    if (ok) event.target.reset();
+  } catch (error) {
+    monitoringSetStatus('Error: ' + error);
+  }
+});
+document.getElementById('createAlertRuleForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const payload = {
+    name: document.getElementById('alertRuleName').value,
+    metric: document.getElementById('alertRuleMetric').value,
+    threshold: parseFloat(document.getElementById('alertRuleThreshold').value),
+    operator: document.getElementById('alertRuleOperator').value,
+    severity: document.getElementById('alertRuleSeverity').value,
+    enabled: document.getElementById('alertRuleEnabled').checked,
+  };
+  try {
+    const ok = await monitoringProcedure(
+      '/api/topcoat/monitoring/alert-rules/create',
+      [JSON.stringify(payload)],
+      'Alert rule created successfully'
+    );
+    if (ok) event.target.reset();
+  } catch (error) {
+    monitoringSetStatus('Error: ' + error);
+  }
+});
+monitoringLoadStore();
+monitoringLoad();
+setInterval(monitoringLoad, 5000);
+"#,
+    );
+    // The ML pipeline API is mounted only with `enterprise` + `ml`; without
+    // `ml` the panel stays an honest unavailable note, like the legacy page.
+    let ml_load = if cfg!(feature = "ml") {
+        "  monitoringLoadMlPipelines();"
+    } else {
+        ""
+    };
+    script.replace("__ML_LOAD__", ml_load)
+}
+
+/// Admin monitoring dashboard (TC-9b): store badge, 24h metrics, ML
+/// pipeline panel, active alerts, dashboards, alert rules and the legacy
+/// create forms. Enterprise-gated like the legacy `/ui/admin/monitoring`
+/// route.
+#[cfg(feature = "enterprise")]
+#[page("/admin/monitoring")]
+async fn admin_monitoring(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    let ml_hint = if cfg!(feature = "ml") {
+        "Live from /api/enterprise/ai-ml/pipeline (enterprise + ml build)."
+    } else {
+        "ML pipeline API unavailable. Build with enterprise + ml features to enable AI/ML pipelines."
+    };
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Monitoring Dashboard")</title></head>
+            <body>
+                <h1>("Monitoring Dashboard")</h1>
+                <p>
+                    <span id="monitoring-store-badge">("Loading store…")</span>
+                </p>
+                <p>
+                    <button id="monitoring-refresh" type="button">("Refresh")</button>
+                    <button id="ml-demo-btn" type="button">("Run ML Demo")</button>
+                    <button id="monitoring-create-dashboard-btn" type="button">("Create Dashboard")</button>
+                    <button id="monitoring-create-rule-btn" type="button">("Create Alert Rule")</button>
+                </p>
+                <p id="monitoring-status" role="status"></p>
+                <section>
+                    <h2>("Metrics Visualization (Last 24 Hours)")</h2>
+                    <h3>("cpu_usage")</h3>
+                    <div id="monitoring-metric-cpu_usage"></div>
+                    <h3>("memory_usage")</h3>
+                    <div id="monitoring-metric-memory_usage"></div>
+                    <h3>("request_rate")</h3>
+                    <div id="monitoring-metric-request_rate"></div>
+                </section>
+                <section>
+                    <h2>("ML Pipeline Step Metrics")</h2>
+                    <p>(ml_hint)</p>
+                    <div id="monitoring-ml-pipelines"></div>
+                </section>
+                <section>
+                    <h2>("Active Alerts") <span id="monitoring-alerts-count"></span></h2>
+                    <div id="monitoring-alerts"></div>
+                </section>
+                <section>
+                    <h2>("Dashboards") <span id="monitoring-dashboards-count"></span></h2>
+                    <div id="monitoring-dashboards"></div>
+                </section>
+                <section>
+                    <h2>("Alert Rules") <span id="monitoring-alert-rules-count"></span></h2>
+                    <div id="monitoring-alert-rules"></div>
+                </section>
+                <section>
+                    <h2>("Create Dashboard")</h2>
+                    <form id="createDashboardForm">
+                        <label for="dashboardName">("Dashboard Name")</label>
+                        <input id="dashboardName" type="text" required="required" placeholder="My Dashboard">
+                        <label for="dashboardDescription">("Description")</label>
+                        <textarea id="dashboardDescription" rows="3" placeholder="Dashboard description"></textarea>
+                        <label for="dashboardMetrics">("Metrics (comma-separated)")</label>
+                        <input id="dashboardMetrics" type="text" required="required" placeholder="cpu_usage, memory_usage, request_rate">
+                        <label for="dashboardLayout">("Layout (JSON, optional)")</label>
+                        <textarea id="dashboardLayout" rows="5"></textarea>
+                        <label for="dashboardIsPublic">
+                            <input id="dashboardIsPublic" type="checkbox">
+                            ("Public Dashboard")
+                        </label>
+                        <button type="submit">("Create")</button>
+                    </form>
+                </section>
+                <section>
+                    <h2>("Create Alert Rule")</h2>
+                    <form id="createAlertRuleForm">
+                        <label for="alertRuleName">("Rule Name")</label>
+                        <input id="alertRuleName" type="text" required="required" placeholder="high-cpu-alert">
+                        <label for="alertRuleMetric">("Metric Name")</label>
+                        <input id="alertRuleMetric" type="text" required="required" placeholder="cpu_usage">
+                        <label for="alertRuleOperator">("Operator")</label>
+                        <select id="alertRuleOperator" required="required">
+                            <option value=">">("Greater than (>)")</option>
+                            <option value="<">("Less than (<)")</option>
+                            <option value=">=">("Greater or equal (>=)")</option>
+                            <option value="<=">("Less or equal (<=)")</option>
+                            <option value="==">("Equal (==)")</option>
+                        </select>
+                        <label for="alertRuleThreshold">("Threshold")</label>
+                        <input id="alertRuleThreshold" type="number" required="required" step="0.1" placeholder="90.0">
+                        <label for="alertRuleSeverity">("Severity")</label>
+                        <select id="alertRuleSeverity" required="required">
+                            <option value="Info">("Info")</option>
+                            <option value="Warning" selected="selected">("Warning")</option>
+                            <option value="Error">("Error")</option>
+                            <option value="Critical">("Critical")</option>
+                        </select>
+                        <label for="alertRuleEnabled">
+                            <input id="alertRuleEnabled" type="checkbox" checked="checked">
+                            ("Enabled")
+                        </label>
+                        <button type="submit">("Create")</button>
+                    </form>
+                </section>
+                <script>(RawScript(admin_monitoring_script()))</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -2942,6 +3335,107 @@ async fn advisory_acknowledge(cx: &Cx, id: String) -> topcoat::Result<String> {
     }
     let acknowledged = crate::grid::galaxy_security_advisory::acknowledge_security_advisory(&id);
     Ok(format!("{id} acknowledged={acknowledged}"))
+}
+
+/// Acknowledge a monitoring alert (TC-9b).
+///
+/// Same service call as
+/// `POST /api/enterprise/monitoring/alerts/{id}/acknowledge`, whose handler
+/// checks `admin:all` or `write:monitoring`, so the guard requires either.
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/monitoring/alerts/acknowledge")]
+async fn monitoring_alert_acknowledge(cx: &Cx, id: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all", "write:monitoring"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    let alert_id = uuid::Uuid::parse_str(id.trim()).map_err(|_| {
+        topcoat::Error::msg(format!("invalid alert id (UUID expected): {}", id.trim()))
+    })?;
+    crate::services::enterprise_service::EnterpriseService::acknowledge_monitoring_alert(
+        &state, alert_id,
+    )
+    .await
+    .map_err(monitoring_error)?;
+    Ok(alert_id.to_string())
+}
+
+/// Create a monitoring dashboard (TC-9b).
+///
+/// Same service call and payload shape as
+/// `POST /api/enterprise/monitoring/dashboards` (`admin:all` or
+/// `write:monitoring`).
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/monitoring/dashboards/create")]
+async fn monitoring_dashboard_create(cx: &Cx, payload_json: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all", "write:monitoring"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    #[derive(serde::Deserialize)]
+    struct Payload {
+        name: String,
+        description: Option<String>,
+        metrics: Vec<String>,
+        layout: Option<String>,
+        is_public: Option<bool>,
+        tenant_id: Option<String>,
+    }
+    let payload: Payload = serde_json::from_str(&payload_json)
+        .map_err(|error| topcoat::Error::msg(format!("invalid dashboard payload: {error}")))?;
+    let input = crate::services::enterprise_service::DashboardCreateInput {
+        name: payload.name,
+        description: payload.description,
+        metrics: payload.metrics,
+        layout: payload.layout,
+        is_public: payload.is_public,
+        tenant_id: payload.tenant_id,
+    };
+    let dashboard =
+        crate::services::enterprise_service::EnterpriseService::create_monitoring_dashboard(
+            &state, input,
+        )
+        .await
+        .map_err(monitoring_error)?;
+    Ok(dashboard.id.to_string())
+}
+
+/// Create a monitoring alert rule (TC-9b).
+///
+/// Same service call and `AlertRule` payload as
+/// `POST /api/enterprise/monitoring/alert-rules` (`admin:all` or
+/// `write:monitoring`).
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/monitoring/alert-rules/create")]
+async fn monitoring_alert_rule_create(cx: &Cx, payload_json: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all", "write:monitoring"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    let rule: crate::enterprise::monitoring::AlertRule = serde_json::from_str(&payload_json)
+        .map_err(|error| topcoat::Error::msg(format!("invalid alert rule payload: {error}")))?;
+    let rule_name = rule.name.clone();
+    crate::services::enterprise_service::EnterpriseService::create_monitoring_alert_rule(
+        &state, rule,
+    )
+    .await
+    .map_err(monitoring_error)?;
+    Ok(rule_name)
+}
+
+/// Monitoring service errors as procedure errors (the axum handlers map
+/// `Init` to 503 and `Operation` to 400/404/500 with the same messages).
+#[cfg(feature = "enterprise")]
+fn monitoring_error(
+    error: crate::services::enterprise_service::EnterpriseMonitoringError,
+) -> topcoat::Error {
+    use crate::services::enterprise_service::EnterpriseMonitoringError;
+    match error {
+        EnterpriseMonitoringError::Init(inner) => {
+            topcoat::Error::msg(format!("Monitoring manager not initialized: {inner}"))
+        }
+        EnterpriseMonitoringError::Operation(inner) => topcoat::Error::msg(inner.to_string()),
+    }
 }
 
 /// Register an OAuth2 provider (TC-9b D6b).
@@ -3592,6 +4086,218 @@ mod tests {
             assert!(body.contains(marker), "admin vm page lost {marker}");
         }
         assert!(body.contains("id=\"data\""));
+    }
+
+    /// TC-9b: the monitoring page keeps the legacy store badge, metric,
+    /// alert, dashboard and alert-rule wires plus both create forms, and
+    /// the three write procedures keep the axum `admin:all` /
+    /// `write:monitoring` bar (401 without a token, 403 for viewer, admin
+    /// creates and acknowledges a real triggered alert).
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_monitoring_page_and_procedures_keep_the_axum_bars() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state.clone())).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/monitoring"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "monitoring-store-badge",
+            "/api/enterprise/monitoring/store",
+            "/api/enterprise/monitoring/metrics?metric=",
+            "/api/enterprise/monitoring/alerts?acknowledged=false&limit=20",
+            "wire && wire.mode",
+            "/api/enterprise/monitoring/dashboards",
+            "/api/enterprise/monitoring/alert-rules",
+            "/api/enterprise/ai-ml/pipeline/demo",
+            "/api/topcoat/monitoring/alerts/acknowledge",
+            "/api/topcoat/monitoring/dashboards/create",
+            "/api/topcoat/monitoring/alert-rules/create",
+            "createDashboardForm",
+            "createAlertRuleForm",
+            "ml-demo-btn",
+            "data-alert-ack",
+        ] {
+            assert!(body.contains(marker), "monitoring page lost {marker}");
+        }
+
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let admin = generate_token("admin", UserRole::Admin).unwrap();
+        let suffix = std::process::id();
+        let dashboard_name = format!("tc9b-dashboard-{suffix}");
+        let rule_name = format!("tc9b-rule-{suffix}");
+        let metric = format!("tc9b_metric_{suffix}");
+
+        // Dashboard create: 401 / 403 / admin ok with the legacy payload.
+        let dashboard_url = format!("{base}/api/topcoat/monitoring/dashboards/create");
+        let dashboard_payload = serde_json::json!({
+            "name": dashboard_name,
+            "description": "TC-9b dashboard",
+            "metrics": ["cpu_usage", "memory_usage"],
+            "layout": null,
+            "is_public": true
+        });
+        let dashboard_args = serde_json::json!([dashboard_payload.to_string()]).to_string();
+        let response = client
+            .post(&dashboard_url)
+            .header("content-type", "application/json")
+            .body(dashboard_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+        let response = client
+            .post(&dashboard_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(dashboard_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+        let response = client
+            .post(&dashboard_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(dashboard_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let dashboards = state
+            .enterprise_monitoring_manager
+            .list_dashboards(None)
+            .await
+            .unwrap();
+        let stored = dashboards
+            .iter()
+            .find(|dashboard| dashboard.name == dashboard_name)
+            .expect("created dashboard stored");
+        assert_eq!(stored.metrics, vec!["cpu_usage", "memory_usage"]);
+        assert!(stored.is_public);
+
+        // Alert rule create: viewer 403, admin ok with the legacy payload.
+        let rule_url = format!("{base}/api/topcoat/monitoring/alert-rules/create");
+        let rule_payload = serde_json::json!({
+            "name": rule_name,
+            "metric": metric,
+            "threshold": 1.0,
+            "operator": ">",
+            "severity": "Warning",
+            "enabled": true
+        });
+        let rule_args = serde_json::json!([rule_payload.to_string()]).to_string();
+        let response = client
+            .post(&rule_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(rule_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+        let response = client
+            .post(&rule_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(rule_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let rules = state
+            .enterprise_monitoring_manager
+            .list_alert_rules()
+            .await
+            .unwrap();
+        assert!(rules.iter().any(|rule| rule.name == rule_name));
+
+        // Trigger a real alert through the manager, then acknowledge it:
+        // viewer 403, admin ok, acknowledged state stored.
+        state
+            .enterprise_monitoring_manager
+            .record_metric(crate::enterprise::monitoring::MetricDataPoint {
+                timestamp: crate::core::time::now(),
+                metric: metric.clone(),
+                value: 99.0,
+                tags: std::collections::HashMap::new(),
+                tenant_id: None,
+            })
+            .await
+            .unwrap();
+        let alerts = state
+            .enterprise_monitoring_manager
+            .get_active_alerts(None, None, Some(false))
+            .await
+            .unwrap();
+        let alert = alerts
+            .iter()
+            .find(|alert| alert.metric == metric)
+            .expect("rule triggered an alert");
+        let ack_url = format!("{base}/api/topcoat/monitoring/alerts/acknowledge");
+        let ack_args = serde_json::json!([alert.id.to_string()]).to_string();
+        let response = client
+            .post(&ack_url)
+            .header("content-type", "application/json")
+            .body(ack_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+        let response = client
+            .post(&ack_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(ack_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+        let response = client
+            .post(&ack_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(ack_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let alerts = state
+            .enterprise_monitoring_manager
+            .get_active_alerts(None, None, Some(true))
+            .await
+            .unwrap();
+        assert!(alerts
+            .iter()
+            .any(|alert| alert.metric == metric && alert.acknowledged));
+
+        // Invalid alert id is rejected, not acknowledged.
+        let bad_args = serde_json::json!(["not-a-uuid"]).to_string();
+        let response = client
+            .post(&ack_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(bad_args)
+            .send()
+            .await
+            .unwrap();
+        assert!(!response.status().is_success());
     }
 
     /// TC-9b D6a: the admin security page keeps the two store badges, four
