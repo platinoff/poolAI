@@ -26,6 +26,19 @@ use crate::network::auth::{has_any_permission, validate_token, Claims};
 use crate::rewards::{RewardLevel, RewardType};
 use crate::services::rewards_service::RewardsService;
 
+/// Trusted raw script node (TC-9b, from the monitoring band): Topcoat escapes
+/// dynamic text (`&` becomes `&amp;`), which corrupts inline JS (`&&`, `=>`,
+/// query strings) inside a raw-text `<script>` element. Repo-owned script
+/// text renders verbatim through this wrapper, like GSV's `RawHtml`. Never
+/// pass user input through it (XSS).
+struct RawScript(String);
+
+impl topcoat::view::NodeViewParts for RawScript {
+    fn into_view_parts(self, _cx: &Cx, parts: &mut topcoat::view::PartsWriter<'_>) {
+        parts.push_str_unescaped(&self.0);
+    }
+}
+
 const POLL_TEMPLATE: &str = r#"
 async function poll(id, url) {
   const el = document.getElementById(id);
@@ -62,6 +75,9 @@ fn poll_script(targets: &[(&str, &str)]) -> String {
 /// procedures; the unit tests pass `None` unless they exercise a write.
 pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
     let builder = Router::builder()
+        .page(home)
+        .page(login)
+        .page(login_alias)
         .page(status)
         .page(health)
         .page(metrics)
@@ -117,6 +133,13 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_network_profiles)
         .page(admin_vm_page)
         .page(admin_security)
+        .page(admin_monitoring)
+        .page(admin_jobs)
+        .page(admin_grid_pricing)
+        .page(admin_updates_compat)
+        .page(admin_topology)
+        .page(admin_users)
+        .page(admin_config)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -129,7 +152,10 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .route(saml_provider_delete)
         .route(security_policy_create)
         .route(security_policy_update)
-        .route(security_policy_delete);
+        .route(security_policy_delete)
+        .route(monitoring_alert_acknowledge)
+        .route(monitoring_dashboard_create)
+        .route(monitoring_alert_rule_create);
     let builder = builder.route(TowerRoute::any("/{*rest}", app));
     let mut builder = builder;
     if let Some(state) = state {
@@ -140,6 +166,9 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
 
 /// The read-only pages served by Topcoat (also the parity-test list).
 pub const MIGRATED_PAGES: &[&str] = &[
+    "/ui",
+    "/ui/auth",
+    "/ui/login",
     "/ui/status",
     "/ui/health",
     "/ui/metrics",
@@ -171,7 +200,7 @@ fn page_doc<'a>(cx: &'a Cx, title: &'a str, script: String) -> impl View + 'a {
                 <div id="data"></div>
                 <div id="data2"></div>
                 <div id="data3"></div>
-                <script>(script)</script>
+                <script>(RawScript(script))</script>
             </body>
         </html>
     }
@@ -272,7 +301,7 @@ async fn memory(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Register")</button>
                     <p id="memory-register-status" role="status"></p>
                 </form>
-                <script>(memory_script())</script>
+                <script>(RawScript(memory_script()))</script>
             </body>
         </html>
     })
@@ -423,7 +452,7 @@ async fn workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Delete")</button>
                     <p id="worker-delete-status" role="status"></p>
                 </form>
-                <script>(workers_script())</script>
+                <script>(RawScript(workers_script()))</script>
             </body>
         </html>
     })
@@ -476,7 +505,7 @@ async fn libs(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Install")</button>
                     <p id="lib-install-status" role="status"></p>
                 </form>
-                <script>(libs_script())</script>
+                <script>(RawScript(libs_script()))</script>
             </body>
         </html>
     })
@@ -559,7 +588,7 @@ async fn vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Run")</button>
                     <p id="vm-action-status" role="status"></p>
                 </form>
-                <script>(vm_script())</script>
+                <script>(RawScript(vm_script()))</script>
             </body>
         </html>
     })
@@ -623,7 +652,7 @@ async fn raid(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Delete")</button>
                     <p id="raid-delete-status" role="status"></p>
                 </form>
-                <script>(raid_script())</script>
+                <script>(RawScript(raid_script()))</script>
             </body>
         </html>
     })
@@ -671,6 +700,437 @@ async fn help(cx: &Cx) -> topcoat::Result<impl View + '_> {
             </body>
         </html>
     })
+}
+
+/// Home glue (TC-9b, last legacy pages): the legacy `/ui` home kept its
+/// client auth gate (`requireAuth`: no stored user, or an expired token the
+/// refresh cannot renew, redirects to `/ui/auth`) and the PoolAI power
+/// shortcut (`POST /api/v1/ops/power`, dev-stand guard, no host reboot).
+/// The power endpoint has no auth middleware in axum and the legacy fetch
+/// sent no Bearer token, so this port keeps exactly that bar and invents
+/// no procedure; the token refresh keeps the legacy Bearer call to
+/// `POST /api/v1/refresh`. The Admin quick link exists only in enterprise
+/// builds, like legacy. Status text goes through `textContent`, never
+/// `innerHTML` with wire data.
+fn home_script() -> String {
+    let enterprise = if cfg!(feature = "enterprise") {
+        "true"
+    } else {
+        "false"
+    };
+    format!(
+        r#"
+const homeEnterprise = {enterprise};
+function homeGetUser() {{
+  const user = localStorage.getItem('poolai_user');
+  const role = localStorage.getItem('poolai_role');
+  return user ? {{ username: user, role: role || 'Viewer' }} : null;
+}}
+function homeRemoveToken() {{
+  localStorage.removeItem('poolai_token');
+  localStorage.removeItem('poolai_user');
+  localStorage.removeItem('poolai_role');
+  localStorage.removeItem('poolai_token_exp');
+}}
+async function homeRefreshToken() {{
+  try {{
+    const token = localStorage.getItem('poolai_token');
+    if (!token) return false;
+    const res = await fetch('/api/v1/refresh', {{
+      method: 'POST',
+      headers: {{ 'accept': 'application/json', 'content-type': 'application/json', 'authorization': 'Bearer ' + token }},
+    }});
+    if (res.ok) {{
+      const data = await res.json();
+      localStorage.setItem('poolai_token', data.token);
+      if (data.role) {{
+        const user = homeGetUser();
+        if (user) {{
+          localStorage.setItem('poolai_user', user.username);
+          localStorage.setItem('poolai_role', data.role);
+        }}
+      }}
+      return true;
+    }}
+    return false;
+  }} catch (e) {{
+    return false;
+  }}
+}}
+async function homeValidateToken() {{
+  const token = localStorage.getItem('poolai_token');
+  if (!token) return false;
+  try {{
+    const parts = token.split('.');
+    if (parts.length === 3) {{
+      const payload = JSON.parse(atob(parts[1]));
+      const now = Math.floor(Date.now() / 1000);
+      if (payload.exp && payload.exp < now) {{
+        return await homeRefreshToken();
+      }}
+      return true;
+    }} else if (token.startsWith('dev_token_')) {{
+      const tokenData = localStorage.getItem('poolai_token_exp');
+      if (tokenData) {{
+        const exp = parseInt(tokenData, 10);
+        const now = Math.floor(Date.now() / 1000);
+        if (exp && exp < now) {{
+          return await homeRefreshToken();
+        }}
+      }}
+      return true;
+    }}
+    return false;
+  }} catch (e) {{
+    return false;
+  }}
+}}
+async function homeRequireAuth() {{
+  const user = homeGetUser();
+  if (!user) {{
+    window.location.href = '/ui/auth';
+    return false;
+  }}
+  const isValid = await homeValidateToken();
+  if (!isValid) {{
+    homeRemoveToken();
+    window.location.href = '/ui/auth';
+    return false;
+  }}
+  return true;
+}}
+function homePowerAnnounce(message) {{
+  const status = document.getElementById('home-power-status');
+  if (status) status.textContent = message;
+}}
+async function homePowerAction(action) {{
+  try {{
+    localStorage.setItem('poolai.home.lastLaunch', JSON.stringify({{
+      port: window.location.port || '8080',
+      path: window.location.pathname,
+      saved_at: Date.now(),
+    }}));
+    localStorage.setItem('poolai.home.lastPower', JSON.stringify({{ action: action, saved_at: Date.now() }}));
+  }} catch (e) {{ /* ignore */ }}
+  const response = await fetch('/api/v1/ops/power', {{
+    method: 'POST',
+    headers: {{ 'Content-Type': 'application/json' }},
+    body: JSON.stringify({{ action: action }}),
+  }});
+  return response.json();
+}}
+function homeBindPower(id, action) {{
+  const button = document.getElementById(id);
+  if (!button) return;
+  button.addEventListener('click', () => {{
+    homePowerAction(action).then((body) => {{
+      homePowerAnnounce('Power ' + action + ': ' + (body.note || 'accepted'));
+    }}).catch(() => {{
+      homePowerAnnounce('Power action failed');
+    }});
+  }});
+}}
+if (homeEnterprise) {{
+  const slot = document.getElementById('home-admin-quick');
+  if (slot) {{
+    slot.appendChild(document.createTextNode(' · '));
+    const link = document.createElement('a');
+    link.href = '/ui/admin';
+    link.textContent = 'Admin';
+    slot.appendChild(link);
+  }}
+}}
+homeBindPower('home-power-shutdown', 'shutdown');
+homeBindPower('home-power-reboot', 'reboot');
+homeRequireAuth();
+"#
+    )
+}
+
+/// Home page (TC-9b): the legacy `/ui` blocks verbatim (API, UI, PoolAI
+/// power, quick links, notes) behind the same client auth gate.
+#[page("/ui")]
+async fn home(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Home - PoolAI")</title></head>
+            <body>
+                <h1>("Home")</h1>
+                <div class="grid">
+                    <div class="item">
+                        <div><b>("API")</b></div>
+                        <div class="muted">"Base: "<code>"/api/v1"</code></div>
+                        <div><a href="/api/v1/status">"/api/v1/status"</a></div>
+                    </div>
+                    <div class="item">
+                        <div><b>("UI")</b></div>
+                        <div class="muted">"Pages under "<code>"/ui"</code></div>
+                        <div><a href="/ui/status">("Open read-only dashboard")</a></div>
+                    </div>
+                </div>
+                <div class="grid">
+                    <div class="item">
+                        <div><b>("PoolAI power")</b></div>
+                        <div class="muted">("Dev-stand shutdown/reboot (no host reboot).")</div>
+                        <div>
+                            <button type="button" class="btn" id="home-power-shutdown">("Shutdown")</button>
+                            <button type="button" class="btn btn-secondary" id="home-power-reboot">("Reboot")</button>
+                        </div>
+                        <p id="home-power-status" role="status"></p>
+                    </div>
+                    <div class="item">
+                        <b>("Quick links")</b>
+                        <div>
+                            <a href="/ui/metrics">("Metrics")</a>" · "
+                            <a href="/ui/workers">("Workers")</a>" · "
+                            <a href="/ui/libs">("Libs")</a>" · "
+                            <a href="/ui/vm">("VM")</a>" · "
+                            <a href="/ui/raid">("RAID")</a><span id="home-admin-quick"></span>
+                        </div>
+                    </div>
+                    <div class="item">
+                        <div><b>("Notes")</b></div>
+                        <div class="muted">("Write operations are available for authenticated users with appropriate permissions.")</div>
+                    </div>
+                </div>
+                <script>(RawScript(home_script()))</script>
+            </body>
+        </html>
+    })
+}
+
+/// Login glue (TC-9b, last legacy pages): the legacy `/ui/auth` + `/ui/login`
+/// form posts credentials to the existing public axum `POST /api/v1/login`
+/// (no new procedure, no invented permission bar), stores the same
+/// localStorage keys (`poolai_token`, `poolai_user`, `poolai_role`,
+/// `poolai_token_exp`, `poolai_bootstrap_admin_show`) and redirects to
+/// `/ui`. An already signed-in user is redirected to `/ui` on load, the
+/// OAuth2 callback query (`token`/`error`) is handled like legacy, and the
+/// provider buttons come from `GET /api/enterprise/security/oauth2/providers`
+/// (enterprise surface; a failed or empty read hides the block, like
+/// legacy) and redirect to `/api/enterprise/auth/{provider}`. Provider
+/// buttons are built with DOM properties and `textContent`, never
+/// `innerHTML` with wire data.
+fn login_script() -> String {
+    r#"
+function loginShowAlert(message, type) {
+  const alert = document.getElementById('alert');
+  if (!alert) return;
+  alert.className = 'alert alert-' + (type || 'error');
+  alert.textContent = message;
+  alert.style.display = 'block';
+}
+function loginHideAlert() {
+  const alert = document.getElementById('alert');
+  if (alert) alert.style.display = 'none';
+}
+function loginApiError(payload) {
+  if (!payload || typeof payload !== 'object') return null;
+  const e = payload.error;
+  if (typeof e === 'string') return e;
+  if (e && typeof e === 'object' && typeof e.message === 'string') return e.message;
+  if (typeof payload.message === 'string') return payload.message;
+  return null;
+}
+function loginSetUser(username, role) {
+  localStorage.setItem('poolai_user', username);
+  localStorage.setItem('poolai_role', role);
+}
+async function handleLogin(event) {
+  event.preventDefault();
+  loginHideAlert();
+  const username = document.getElementById('username').value;
+  const password = document.getElementById('password').value;
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  btn.textContent = 'Logging in…';
+  try {
+    const res = await fetch('/api/v1/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    });
+    if (!res.ok) {
+      const data = await res.json();
+      throw new Error(loginApiError(data) || 'Login failed');
+    }
+    const data = await res.json();
+    localStorage.setItem('poolai_token', data.token);
+    loginSetUser(username, data.role);
+    try {
+      if (data.bootstrap_default_admin === true) {
+        localStorage.setItem('poolai_bootstrap_admin_show', '1');
+      } else {
+        localStorage.removeItem('poolai_bootstrap_admin_show');
+      }
+    } catch (e) { /* ignore */ }
+    if (data.expires_in) {
+      const exp = Math.floor(Date.now() / 1000) + data.expires_in;
+      localStorage.setItem('poolai_token_exp', exp.toString());
+    }
+    window.location.href = '/ui';
+  } catch (e) {
+    loginShowAlert(e.message || 'Login failed', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Login';
+  }
+}
+function handleOAuth2Login(provider) {
+  loginHideAlert();
+  try {
+    window.location.href = '/api/enterprise/auth/' + provider;
+  } catch (e) {
+    loginShowAlert('Failed to start OAuth2 login: ' + e.message, 'error');
+  }
+}
+async function checkOAuth2Callback() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const token = urlParams.get('token');
+  const error = urlParams.get('error');
+  if (error) {
+    loginShowAlert('OAuth2 authentication failed: ' + error, 'error');
+    window.history.replaceState({}, document.title, '/ui/auth');
+    return;
+  }
+  if (token) {
+    try {
+      localStorage.setItem('poolai_token', token);
+      const username = urlParams.get('username') || 'oauth2_user';
+      const role = urlParams.get('role') || 'Viewer';
+      loginSetUser(username, role);
+      const expiresIn = urlParams.get('expires_in');
+      if (expiresIn) {
+        const exp = Math.floor(Date.now() / 1000) + parseInt(expiresIn, 10);
+        localStorage.setItem('poolai_token_exp', exp.toString());
+      } else {
+        const exp = Math.floor(Date.now() / 1000) + 3600;
+        localStorage.setItem('poolai_token_exp', exp.toString());
+      }
+      window.history.replaceState({}, document.title, '/ui');
+      window.location.href = '/ui';
+    } catch (e) {
+      loginShowAlert('Failed to process OAuth2 token: ' + e.message, 'error');
+    }
+  }
+}
+async function loadOAuth2Providers() {
+  const container = document.getElementById('oauth2-providers');
+  if (!container) return;
+  try {
+    const res = await fetch('/api/enterprise/security/oauth2/providers');
+    if (!res.ok) return;
+    const providers = await res.json();
+    const availableProviders = Array.isArray(providers)
+      ? providers.filter((p) => p.enabled && (p.name === 'github' || p.name === 'google' || p.name === 'telegram'))
+      : [];
+    if (availableProviders.length === 0) {
+      container.style.display = 'none';
+      return;
+    }
+    container.textContent = '';
+    const heading = document.createElement('div');
+    heading.textContent = 'Or sign in with:';
+    container.appendChild(heading);
+    const row = document.createElement('div');
+    availableProviders.forEach((provider) => {
+      const providerName = provider.name.toLowerCase();
+      let icon = '';
+      let label = providerName.charAt(0).toUpperCase() + providerName.slice(1);
+      if (providerName === 'github') {
+        icon = '🔷';
+      } else if (providerName === 'google') {
+        icon = '🔴';
+      } else if (providerName === 'telegram') {
+        icon = '✈️';
+        label = 'Telegram';
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn oauth2-btn';
+      button.style.minWidth = '120px';
+      button.setAttribute('aria-label', 'Sign in with ' + label);
+      button.textContent = icon + ' ' + label;
+      button.addEventListener('click', () => handleOAuth2Login(providerName));
+      row.appendChild(button);
+    });
+    container.appendChild(row);
+    container.style.display = 'block';
+  } catch (e) {
+    container.style.display = 'none';
+  }
+}
+if (localStorage.getItem('poolai_user')) {
+  window.location.href = '/ui';
+} else {
+  checkOAuth2Callback();
+  loadOAuth2Providers();
+  const loginForm = document.getElementById('loginForm');
+  if (loginForm) loginForm.addEventListener('submit', handleLogin);
+}
+"#
+    .to_string()
+}
+
+/// Login page body shared by `/ui/auth` and `/ui/login` (TC-9b): the legacy
+/// form, alert, OAuth2 provider slot and test accounts verbatim.
+fn login_view(cx: &Cx) -> impl View + '_ {
+    let _ = cx;
+    view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Login - PoolAI")</title></head>
+            <body>
+                <a href="#auth_main" class="skip_link">("Skip to main content")</a>
+                <div class="wrap">
+                    <div class="topbar">
+                        <div class="brand"><h1>("PoolAI")</h1></div>
+                    </div>
+                    <div class="content" id="auth_main" role="main">
+                        <div class="card">
+                            <h2>("Login")</h2>
+                            <div id="alert" role="alert" aria-live="assertive"></div>
+                            <form id="loginForm">
+                                <div class="form-group">
+                                    <label for="username">("Username")</label>
+                                    <input type="text" id="username" name="username" required="required" autocomplete="username">
+                                </div>
+                                <div class="form-group">
+                                    <label for="password">("Password")</label>
+                                    <input type="password" id="password" name="password" required="required" autocomplete="current-password">
+                                </div>
+                                <button type="submit" class="btn" id="loginBtn">("Login")</button>
+                            </form>
+                            <div id="oauth2-providers" style="display: none;"></div>
+                            <div>
+                                <div><strong>("Test accounts:")</strong></div>
+                                <div>("Admin: admin / admin123")</div>
+                                <div>("Operator: operator / op123")</div>
+                                <div>("Viewer: viewer / view123")</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <script>(RawScript(login_script()))</script>
+            </body>
+        </html>
+    }
+}
+
+/// Login page (TC-9b): legacy `/ui/auth`.
+#[page("/ui/auth")]
+async fn login(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(login_view(cx))
+}
+
+/// Login page alias (TC-9b): legacy `/ui/login` served the same page.
+#[page("/ui/login")]
+async fn login_alias(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(login_view(cx))
 }
 
 /// Polling + create/delete form glue for the admin workers page (TC-9b).
@@ -754,7 +1214,7 @@ async fn admin_workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 </form>
                 <h2>("Galaxy virtual nodes")</h2>
                 <div id="data2"></div>
-                <script>(admin_workers_script())</script>
+                <script>(RawScript(admin_workers_script()))</script>
             </body>
         </html>
     })
@@ -979,7 +1439,7 @@ async fn admin_instances(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     </form>
                     <div id="placement-previews"></div>
                 </section>
-                <script>(admin_instances_script())</script>
+                <script>(RawScript(admin_instances_script()))</script>
             </body>
         </html>
     })
@@ -1074,7 +1534,7 @@ async fn admin_dashboard(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <h2>("GPU Limits Migration (Phase H)")</h2>
                     <div id="gpu-limits-migration-badge"></div>
                 </div>
-                <script>(admin_dashboard_script())</script>
+                <script>(RawScript(admin_dashboard_script()))</script>
             </body>
         </html>
     })
@@ -1156,7 +1616,7 @@ async fn admin_audit(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="button" id="audit-refresh">("Refresh")</button>
                 </div>
                 <div id="data"></div>
-                <script>(admin_audit_script())</script>
+                <script>(RawScript(admin_audit_script()))</script>
             </body>
         </html>
     })
@@ -1384,7 +1844,7 @@ async fn admin_tenants(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <p id="tenant-edit-status" role="status"></p>
                 </form>
                 <p id="tenant-probe-status" role="status"></p>
-                <script>(admin_tenants_script())</script>
+                <script>(RawScript(admin_tenants_script()))</script>
             </body>
         </html>
     })
@@ -1458,7 +1918,7 @@ async fn admin_ai_ml(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <h1>("AI / ML")</h1>
                 <p>(hint)</p>
                 <div id="data"></div>
-                <script>(ai_ml_script())</script>
+                <script>(RawScript(ai_ml_script()))</script>
             </body>
         </html>
     })
@@ -1477,7 +1937,7 @@ async fn admin_telegram_seats(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <h1>("Telegram seats")</h1>
                 <p>("Read-only coordinator seat snapshot (Galaxy §3.1, PH-S505).")</p>
                 <div id="data"></div>
-                <script>(wires_script(&[("data", "/api/v1/grid/telegram-seats")], 10000))</script>
+                <script>(RawScript(wires_script(&[("data", "/api/v1/grid/telegram-seats")], 10000)))</script>
             </body>
         </html>
     })
@@ -1626,7 +2086,7 @@ async fn admin_seed_inventory(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <h1>("Seed inventory")</h1>
                 <p>("Read-only coordinator seed inventory stub (Galaxy §5.5, PH-S195).")</p>
                 <div id="data"></div>
-                <script>(wires_script(&[("data", "/api/v1/grid/seed-inventory")], 15000))</script>
+                <script>(RawScript(wires_script(&[("data", "/api/v1/grid/seed-inventory")], 15000)))</script>
             </body>
         </html>
     })
@@ -2198,7 +2658,7 @@ async fn admin_security(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="button" id="policy-cancel">("Cancel")</button>
                     <p id="security-policy-status" role="status"></p>
                 </form>
-                <script>(admin_security_script())</script>
+                <script>(RawScript(admin_security_script()))</script>
             </body>
         </html>
     })
@@ -2223,7 +2683,7 @@ async fn admin_security_advisories(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Acknowledge")</button>
                     <p id="advisory-ack-status" role="status"></p>
                 </form>
-                <script>(admin_security_advisories_script())</script>
+                <script>(RawScript(admin_security_advisories_script()))</script>
             </body>
         </html>
     })
@@ -2245,7 +2705,7 @@ async fn admin_grid_verification(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <div id="data"></div>
                 <h2>("Verification metrics")</h2>
                 <div id="data2"></div>
-                <script>(wires_script(&[("data", "/api/v1/grid/verification-checker/tasks"), ("data2", "/api/v1/grid/verification-metrics")], 10000))</script>
+                <script>(RawScript(wires_script(&[("data", "/api/v1/grid/verification-checker/tasks"), ("data2", "/api/v1/grid/verification-metrics")], 10000)))</script>
             </body>
         </html>
     })
@@ -2267,7 +2727,7 @@ async fn admin_grid_replication_pricing(cx: &Cx) -> topcoat::Result<impl View + 
                 <div id="data"></div>
                 <h2>("Pricing metrics")</h2>
                 <div id="data2"></div>
-                <script>(wires_script(&[("data", "/api/v1/grid/replication-metrics"), ("data2", "/api/v1/grid/pricing-metrics")], 15000))</script>
+                <script>(RawScript(wires_script(&[("data", "/api/v1/grid/replication-metrics"), ("data2", "/api/v1/grid/pricing-metrics")], 15000)))</script>
             </body>
         </html>
     })
@@ -2293,7 +2753,7 @@ async fn admin_payout_batch(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <div id="data3"></div>
                 <h2>("Trust metrics")</h2>
                 <div id="data4"></div>
-                <script>(wires_script(&[("data", "/api/v1/grid/payout-batch"), ("data2", "/api/v1/grid/payout-batch/history?limit=5"), ("data3", "/api/v1/grid/settlement-metrics"), ("data4", "/api/v1/grid/trust-metrics")], 15000))</script>
+                <script>(RawScript(wires_script(&[("data", "/api/v1/grid/payout-batch"), ("data2", "/api/v1/grid/payout-batch/history?limit=5"), ("data3", "/api/v1/grid/settlement-metrics"), ("data4", "/api/v1/grid/trust-metrics")], 15000)))</script>
             </body>
         </html>
     })
@@ -2403,7 +2863,7 @@ async fn admin_network_profiles(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <span id="network-profile-upsert-status" role="status"></span>
                 </form>
                 <div id="data"></div>
-                <script>(admin_network_profiles_script())</script>
+                <script>(RawScript(admin_network_profiles_script()))</script>
             </body>
         </html>
     })
@@ -2450,7 +2910,2257 @@ async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <button type="submit">("Run")</button>
                     <p id="vm-action-status" role="status"></p>
                 </form>
-                <script>(vm_script())</script>
+                <script>(RawScript(vm_script()))</script>
+            </body>
+        </html>
+    })
+}
+
+/// Monitoring glue (TC-9b): the legacy page's store badge, 24h metric
+/// tables, ML pipeline panel, active alerts with Acknowledge row actions,
+/// dashboards, alert rules and the two create forms, polling every 5s like
+/// the legacy `poolaiStartMetricsPolling(loadMonitoring, 5000)`. The legacy
+/// wasm chart/panel renderers are gone (TC-6), so metrics and ML pipelines
+/// render as D1 tables; writes go through the guarded monitoring procedures
+/// with the same `admin:all` / `write:monitoring` bar as the axum handlers.
+#[cfg(feature = "enterprise")]
+fn admin_monitoring_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function monitoringSetStatus(text) {
+  const status = document.getElementById('monitoring-status');
+  if (status) status.textContent = text;
+}
+async function monitoringFetchJson(url) {
+  const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return JSON.parse(text);
+}
+async function monitoringLoadStore() {
+  const el = document.getElementById('monitoring-store-badge');
+  if (!el) return;
+  try {
+    const wire = await monitoringFetchJson('/api/enterprise/monitoring/store');
+    const mode = String((wire && wire.mode) || 'memory').toLowerCase();
+    const configured = !!(wire && wire.configured);
+    const path = wire && wire.durable_path ? ' · ' + String(wire.durable_path) : '';
+    el.textContent = 'Monitoring store: ' + mode + ' (' + (configured ? 'configured' : 'unconfigured') + ')' + path;
+  } catch (_) {
+    el.textContent = 'Monitoring store wire unavailable';
+  }
+}
+function monitoringTable(el, columns, rows, emptyText) {
+  el.innerHTML = '';
+  if (!rows.length) {
+    el.appendChild(wireCell('p', emptyText));
+    return;
+  }
+  const table = document.createElement('table');
+  const head = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  columns.forEach((label) => headRow.appendChild(wireCell('th', label)));
+  head.appendChild(headRow);
+  table.appendChild(head);
+  const body = document.createElement('tbody');
+  rows.forEach((cells) => {
+    const tr = document.createElement('tr');
+    cells.forEach((cell) => {
+      if (cell && typeof cell === 'object' && cell.nodeType) {
+        tr.appendChild(cell);
+      } else {
+        tr.appendChild(wireCell('td', cell === null || cell === undefined ? '' : String(cell)));
+      }
+    });
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  el.appendChild(table);
+}
+function monitoringRenderAlerts(alerts) {
+  const el = document.getElementById('monitoring-alerts');
+  const count = document.getElementById('monitoring-alerts-count');
+  if (count) count.textContent = '(' + alerts.length + ')';
+  if (!el) return;
+  const rows = alerts.map((alert) => {
+    const actions = document.createElement('td');
+    if (!alert.acknowledged) {
+      const ack = document.createElement('button');
+      ack.type = 'button';
+      ack.textContent = 'Acknowledge';
+      ack.setAttribute('data-alert-ack', alert.id || '');
+      actions.appendChild(ack);
+    }
+    return [
+      alert.severity,
+      alert.metric,
+      alert.current_value,
+      alert.threshold,
+      alert.triggered_at,
+      alert.acknowledged ? 'Acknowledged' : 'Active',
+      actions,
+    ];
+  });
+  monitoringTable(el, ['Severity', 'Metric', 'Current Value', 'Threshold', 'Triggered', 'Status', 'Actions'], rows, 'No active alerts');
+}
+function monitoringRenderDashboards(dashboards) {
+  const el = document.getElementById('monitoring-dashboards');
+  const count = document.getElementById('monitoring-dashboards-count');
+  if (count) count.textContent = '(' + dashboards.length + ')';
+  if (!el) return;
+  const rows = dashboards.map((dashboard) => [
+    dashboard.name,
+    dashboard.description || '—',
+    Array.isArray(dashboard.metrics) ? dashboard.metrics.join(', ') : '',
+    dashboard.is_public ? 'Public' : 'Private',
+    dashboard.created_at,
+  ]);
+  monitoringTable(el, ['Name', 'Description', 'Metrics', 'Public', 'Created'], rows, 'No dashboards created');
+}
+function monitoringRenderAlertRules(rules) {
+  const el = document.getElementById('monitoring-alert-rules');
+  const count = document.getElementById('monitoring-alert-rules-count');
+  if (count) count.textContent = '(' + rules.length + ')';
+  if (!el) return;
+  const rows = rules.map((rule) => [
+    rule.name || 'unnamed',
+    rule.metric,
+    rule.operator || '>',
+    rule.threshold,
+    rule.severity || 'WARNING',
+    rule.enabled ? 'Enabled' : 'Disabled',
+  ]);
+  monitoringTable(el, ['Name', 'Metric', 'Operator', 'Threshold', 'Severity', 'Status'], rows, 'No alert rules');
+}
+async function monitoringLoadMetrics() {
+  const end = new Date();
+  const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
+  const names = ['cpu_usage', 'memory_usage', 'request_rate'];
+  await Promise.all(names.map(async (name) => {
+    const el = document.getElementById('monitoring-metric-' + name);
+    if (!el) return;
+    const url = '/api/enterprise/monitoring/metrics?metric=' + encodeURIComponent(name) +
+      '&start_time=' + encodeURIComponent(start.toISOString()) +
+      '&end_time=' + encodeURIComponent(end.toISOString()) + '&limit=200';
+    try {
+      const data = await monitoringFetchJson(url);
+      wireRenderTable(el, Array.isArray(data) ? data : []);
+    } catch (error) {
+      el.textContent = 'fetch error: ' + error;
+    }
+  }));
+}
+async function monitoringLoadMlPipelines() {
+  const el = document.getElementById('monitoring-ml-pipelines');
+  if (!el) return;
+  try {
+    const data = await monitoringFetchJson('/api/enterprise/ai-ml/pipeline');
+    wireRenderTable(el, data);
+  } catch (error) {
+    el.textContent = 'ML pipeline API unavailable: ' + error;
+  }
+}
+async function monitoringLoad() {
+  try {
+    const results = await Promise.all([
+      monitoringFetchJson('/api/enterprise/monitoring/alerts?acknowledged=false&limit=20'),
+      monitoringFetchJson('/api/enterprise/monitoring/dashboards'),
+      monitoringFetchJson('/api/enterprise/monitoring/alert-rules').catch(() => []),
+    ]);
+    monitoringRenderAlerts(Array.isArray(results[0]) ? results[0] : []);
+    monitoringRenderDashboards(Array.isArray(results[1]) ? results[1] : []);
+    monitoringRenderAlertRules(Array.isArray(results[2]) ? results[2] : []);
+  } catch (error) {
+    monitoringSetStatus('Error loading monitoring: ' + error);
+  }
+  monitoringLoadMetrics();
+__ML_LOAD__
+}
+async function monitoringProcedure(url, args, okText) {
+  const token = localStorage.getItem('poolai_token') || '';
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'authorization': token ? 'Bearer ' + token : '' },
+    body: JSON.stringify(args),
+  });
+  const text = await response.text();
+  monitoringSetStatus(response.ok ? okText : 'Failed (' + response.status + '): ' + text);
+  if (response.ok) monitoringLoad();
+  return response.ok;
+}
+document.getElementById('monitoring-refresh').addEventListener('click', async () => {
+  monitoringLoadStore();
+  await monitoringLoad();
+  monitoringSetStatus('Monitoring refreshed');
+});
+document.getElementById('ml-demo-btn').addEventListener('click', async (event) => {
+  const btn = event.currentTarget;
+  btn.disabled = true;
+  btn.textContent = 'Running demo…';
+  try {
+    await monitoringFetchJson('/api/enterprise/ai-ml/pipeline/demo');
+    monitoringSetStatus('ML demo pipeline completed');
+    monitoringLoad();
+  } catch (error) {
+    monitoringSetStatus('Error: ' + error);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Run ML Demo';
+  }
+});
+document.getElementById('monitoring-create-dashboard-btn').addEventListener('click', () => {
+  document.getElementById('dashboardName').focus();
+});
+document.getElementById('monitoring-create-rule-btn').addEventListener('click', () => {
+  document.getElementById('alertRuleName').focus();
+});
+document.getElementById('monitoring-alerts').addEventListener('click', (event) => {
+  const target = event.target;
+  if (!target || typeof target.getAttribute !== 'function') return;
+  const id = target.getAttribute('data-alert-ack');
+  if (id) {
+    monitoringProcedure('/api/topcoat/monitoring/alerts/acknowledge', [id], 'Alert acknowledged')
+      .catch((error) => monitoringSetStatus('Error: ' + error));
+  }
+});
+document.getElementById('createDashboardForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const payload = {
+    name: document.getElementById('dashboardName').value,
+    description: document.getElementById('dashboardDescription').value || null,
+    metrics: document.getElementById('dashboardMetrics').value.split(',').map((s) => s.trim()).filter((s) => s),
+    layout: document.getElementById('dashboardLayout').value || null,
+    is_public: document.getElementById('dashboardIsPublic').checked,
+  };
+  try {
+    const ok = await monitoringProcedure(
+      '/api/topcoat/monitoring/dashboards/create',
+      [JSON.stringify(payload)],
+      'Dashboard created successfully'
+    );
+    if (ok) event.target.reset();
+  } catch (error) {
+    monitoringSetStatus('Error: ' + error);
+  }
+});
+document.getElementById('createAlertRuleForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const payload = {
+    name: document.getElementById('alertRuleName').value,
+    metric: document.getElementById('alertRuleMetric').value,
+    threshold: parseFloat(document.getElementById('alertRuleThreshold').value),
+    operator: document.getElementById('alertRuleOperator').value,
+    severity: document.getElementById('alertRuleSeverity').value,
+    enabled: document.getElementById('alertRuleEnabled').checked,
+  };
+  try {
+    const ok = await monitoringProcedure(
+      '/api/topcoat/monitoring/alert-rules/create',
+      [JSON.stringify(payload)],
+      'Alert rule created successfully'
+    );
+    if (ok) event.target.reset();
+  } catch (error) {
+    monitoringSetStatus('Error: ' + error);
+  }
+});
+monitoringLoadStore();
+monitoringLoad();
+setInterval(monitoringLoad, 5000);
+"#,
+    );
+    // The ML pipeline API is mounted only with `enterprise` + `ml`; without
+    // `ml` the panel stays an honest unavailable note, like the legacy page.
+    let ml_load = if cfg!(feature = "ml") {
+        "  monitoringLoadMlPipelines();"
+    } else {
+        ""
+    };
+    script.replace("__ML_LOAD__", ml_load)
+}
+
+/// Admin monitoring dashboard (TC-9b): store badge, 24h metrics, ML
+/// pipeline panel, active alerts, dashboards, alert rules and the legacy
+/// create forms. Enterprise-gated like the legacy `/ui/admin/monitoring`
+/// route.
+#[cfg(feature = "enterprise")]
+#[page("/admin/monitoring")]
+async fn admin_monitoring(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    let ml_hint = if cfg!(feature = "ml") {
+        "Live from /api/enterprise/ai-ml/pipeline (enterprise + ml build)."
+    } else {
+        "ML pipeline API unavailable. Build with enterprise + ml features to enable AI/ML pipelines."
+    };
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Monitoring Dashboard")</title></head>
+            <body>
+                <h1>("Monitoring Dashboard")</h1>
+                <p>
+                    <span id="monitoring-store-badge">("Loading store…")</span>
+                </p>
+                <p>
+                    <button id="monitoring-refresh" type="button">("Refresh")</button>
+                    <button id="ml-demo-btn" type="button">("Run ML Demo")</button>
+                    <button id="monitoring-create-dashboard-btn" type="button">("Create Dashboard")</button>
+                    <button id="monitoring-create-rule-btn" type="button">("Create Alert Rule")</button>
+                </p>
+                <p id="monitoring-status" role="status"></p>
+                <section>
+                    <h2>("Metrics Visualization (Last 24 Hours)")</h2>
+                    <h3>("cpu_usage")</h3>
+                    <div id="monitoring-metric-cpu_usage"></div>
+                    <h3>("memory_usage")</h3>
+                    <div id="monitoring-metric-memory_usage"></div>
+                    <h3>("request_rate")</h3>
+                    <div id="monitoring-metric-request_rate"></div>
+                </section>
+                <section>
+                    <h2>("ML Pipeline Step Metrics")</h2>
+                    <p>(ml_hint)</p>
+                    <div id="monitoring-ml-pipelines"></div>
+                </section>
+                <section>
+                    <h2>("Active Alerts") <span id="monitoring-alerts-count"></span></h2>
+                    <div id="monitoring-alerts"></div>
+                </section>
+                <section>
+                    <h2>("Dashboards") <span id="monitoring-dashboards-count"></span></h2>
+                    <div id="monitoring-dashboards"></div>
+                </section>
+                <section>
+                    <h2>("Alert Rules") <span id="monitoring-alert-rules-count"></span></h2>
+                    <div id="monitoring-alert-rules"></div>
+                </section>
+                <section>
+                    <h2>("Create Dashboard")</h2>
+                    <form id="createDashboardForm">
+                        <label for="dashboardName">("Dashboard Name")</label>
+                        <input id="dashboardName" type="text" required="required" placeholder="My Dashboard">
+                        <label for="dashboardDescription">("Description")</label>
+                        <textarea id="dashboardDescription" rows="3" placeholder="Dashboard description"></textarea>
+                        <label for="dashboardMetrics">("Metrics (comma-separated)")</label>
+                        <input id="dashboardMetrics" type="text" required="required" placeholder="cpu_usage, memory_usage, request_rate">
+                        <label for="dashboardLayout">("Layout (JSON, optional)")</label>
+                        <textarea id="dashboardLayout" rows="5"></textarea>
+                        <label for="dashboardIsPublic">
+                            <input id="dashboardIsPublic" type="checkbox">
+                            ("Public Dashboard")
+                        </label>
+                        <button type="submit">("Create")</button>
+                    </form>
+                </section>
+                <section>
+                    <h2>("Create Alert Rule")</h2>
+                    <form id="createAlertRuleForm">
+                        <label for="alertRuleName">("Rule Name")</label>
+                        <input id="alertRuleName" type="text" required="required" placeholder="high-cpu-alert">
+                        <label for="alertRuleMetric">("Metric Name")</label>
+                        <input id="alertRuleMetric" type="text" required="required" placeholder="cpu_usage">
+                        <label for="alertRuleOperator">("Operator")</label>
+                        <select id="alertRuleOperator" required="required">
+                            <option value=">">("Greater than (>)")</option>
+                            <option value="<">("Less than (<)")</option>
+                            <option value=">=">("Greater or equal (>=)")</option>
+                            <option value="<=">("Less or equal (<=)")</option>
+                            <option value="==">("Equal (==)")</option>
+                        </select>
+                        <label for="alertRuleThreshold">("Threshold")</label>
+                        <input id="alertRuleThreshold" type="number" required="required" step="0.1" placeholder="90.0">
+                        <label for="alertRuleSeverity">("Severity")</label>
+                        <select id="alertRuleSeverity" required="required">
+                            <option value="Info">("Info")</option>
+                            <option value="Warning" selected="selected">("Warning")</option>
+                            <option value="Error">("Error")</option>
+                            <option value="Critical">("Critical")</option>
+                        </select>
+                        <label for="alertRuleEnabled">
+                            <input id="alertRuleEnabled" type="checkbox" checked="checked">
+                            ("Enabled")
+                        </label>
+                        <button type="submit">("Create")</button>
+                    </form>
+                </section>
+                <script>(RawScript(admin_monitoring_script()))</script>
+            </body>
+        </html>
+    })
+}
+
+/// Jobs glue (TC-9b): the legacy admin jobs page's store badge, job table
+/// with Galaxy lease columns and Lease/Renew/Patch row actions, the create
+/// form and scheduler tick, polling every 10s like the legacy
+/// `setInterval(loadJobs, 10000)`. Writes go through the already-guarded
+/// jobs procedures (`write:jobs` / `write:all`, the axum bar); the page
+/// mirrors that bar role-aware like the legacy UIX-8.2b glue, so a Viewer
+/// never sees active writes. Cells render via `textContent` (D1 style),
+/// never `innerHTML` with wire data.
+#[cfg(feature = "enterprise")]
+fn admin_jobs_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function jobsSetStatus(text) {
+  const status = document.getElementById('jobs-status');
+  if (status) status.textContent = text;
+}
+function canWriteJobs() {
+  const role = String(localStorage.getItem('poolai_role') || '').toLowerCase();
+  return role === 'admin' || role === 'operator';
+}
+function writeGuard() {
+  if (canWriteJobs()) return true;
+  jobsSetStatus('Requires write:jobs (operator or admin).');
+  return false;
+}
+function applyJobsRoleAwareness() {
+  const allowed = canWriteJobs();
+  document.querySelectorAll('[data-jobs-write]').forEach((el) => {
+    el.disabled = !allowed;
+  });
+  const hint = document.getElementById('jobs-write-hint');
+  if (hint) {
+    hint.textContent = allowed
+      ? 'Signed in: jobs write allowed (write:jobs / write:all).'
+      : 'Read-only: sign in as operator or admin to write jobs.';
+  }
+}
+async function jobsFetchJson(url) {
+  const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return JSON.parse(text);
+}
+function jobsRenderStoreBadge(backend) {
+  const el = document.getElementById('jobs-store-badge');
+  if (!el) return;
+  el.textContent = 'Store: ' + String(backend || 'json').toLowerCase();
+  el.setAttribute('title', 'Job persistence backend');
+}
+function jobsLeaseState(expiresAt) {
+  if (!expiresAt) return 'none';
+  const expires = Date.parse(expiresAt);
+  if (Number.isNaN(expires)) return 'none';
+  return expires > Date.now() ? 'active' : 'expired';
+}
+function jobsCell(text, title) {
+  const cell = wireCell('td', text === null || text === undefined || text === '' ? '—' : String(text));
+  if (title) cell.setAttribute('title', title);
+  return cell;
+}
+function jobsRender(jobs) {
+  const el = document.getElementById('jobs-list');
+  if (!el) return;
+  el.innerHTML = '';
+  if (!jobs.length) {
+    el.appendChild(wireCell('p', 'No jobs yet'));
+    return;
+  }
+  const table = document.createElement('table');
+  table.setAttribute('aria-label', 'Jobs');
+  const head = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  const columns = [
+    ['ID', ''],
+    ['Kind', ''],
+    ['Status', ''],
+    ['Created', ''],
+    ['Worker', ''],
+    ['VM', ''],
+    ['Lease owner', 'Galaxy §4.3.1: worker or peer id holding the active lease (acquire/renew CAS owner).'],
+    ['Lease epoch', 'Monotonic CAS generation; PATCH, renew, and grid result must match this epoch.'],
+    ['Lease state', 'Active while lease_expires_at is in the future.'],
+    ['Lease expires', 'Lease expiry timestamp (Galaxy §4.3.1).'],
+    ['Actions', ''],
+  ];
+  columns.forEach((column) => {
+    const th = wireCell('th', column[0]);
+    if (column[1]) th.setAttribute('title', column[1]);
+    headRow.appendChild(th);
+  });
+  head.appendChild(headRow);
+  table.appendChild(head);
+  const body = document.createElement('tbody');
+  jobs.forEach((job) => {
+    const tr = document.createElement('tr');
+    tr.appendChild(jobsCell(job.id));
+    tr.appendChild(jobsCell(job.kind));
+    const migrating = String(job.status || '').toLowerCase() === 'migrating';
+    const statusCell = jobsCell(
+      migrating ? 'Migrating' : job.status,
+      migrating ? 'Galaxy re-migrate: worker handoff in progress (PH-S104).' : ''
+    );
+    if (migrating) statusCell.setAttribute('data-job-status', 'migrating');
+    tr.appendChild(statusCell);
+    tr.appendChild(jobsCell(job.created_at));
+    tr.appendChild(jobsCell(job.worker_id));
+    tr.appendChild(jobsCell(job.vm_id));
+    tr.appendChild(jobsCell(
+      job.lease_owner,
+      'Galaxy §4.3.1: worker or peer id holding the active lease (acquire/renew CAS owner).'
+    ));
+    const epoch = job.lease_epoch;
+    tr.appendChild(jobsCell(
+      epoch === null || epoch === undefined ? '' : '#' + String(epoch),
+      'Monotonic CAS generation; PATCH, renew, and grid result must match this epoch.'
+    ));
+    const leaseState = jobsLeaseState(job.lease_expires_at);
+    tr.appendChild(jobsCell(
+      leaseState === 'none' ? '' : leaseState === 'active' ? 'Active' : 'Expired'
+    ));
+    tr.appendChild(jobsCell(job.lease_expires_at));
+    const actions = document.createElement('td');
+    if (canWriteJobs()) {
+      [['data-job-lease', 'Lease'], ['data-job-renew', 'Renew'], ['data-job-patch', 'Patch']]
+        .forEach((action) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.textContent = action[1];
+          btn.setAttribute(action[0], job.id || '');
+          btn.setAttribute('data-epoch', epoch === null || epoch === undefined ? '' : String(epoch));
+          btn.setAttribute('aria-label', action[1] + ' ' + String(job.id || ''));
+          actions.appendChild(btn);
+        });
+    } else {
+      actions.textContent = '—';
+    }
+    tr.appendChild(actions);
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  el.appendChild(table);
+}
+async function loadJobs() {
+  try {
+    const data = await jobsFetchJson('/api/v1/jobs');
+    jobsRenderStoreBadge(data && data.store_backend);
+    jobsRender((data && data.jobs) || []);
+  } catch (error) {
+    const el = document.getElementById('jobs-list');
+    if (el) el.textContent = 'Error loading jobs: ' + error;
+    jobsSetStatus('Error loading jobs: ' + error);
+  }
+}
+async function jobsProcedure(url, args) {
+  const token = localStorage.getItem('poolai_token') || '';
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'authorization': token ? 'Bearer ' + token : '' },
+    body: JSON.stringify(args),
+  });
+  const text = await response.text();
+  if (!response.ok) {
+    jobsSetStatus('Failed (' + response.status + '): ' + text);
+  }
+  return { ok: response.ok, text: text };
+}
+document.getElementById('jobs-refresh').addEventListener('click', loadJobs);
+document.getElementById('job-create-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!writeGuard()) return;
+  const raw = document.getElementById('job-create-artifacts').value.trim();
+  const payload = {
+    kind: document.getElementById('job-create-kind').value,
+    priority: Number(document.getElementById('job-create-priority').value || 0),
+  };
+  if (raw) {
+    payload.input_artifact_ids = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  }
+  try {
+    const out = await jobsProcedure('/api/topcoat/jobs/create', [JSON.stringify(payload)]);
+    if (out.ok) {
+      jobsSetStatus('Job created: ' + out.text);
+      loadJobs();
+    }
+  } catch (error) {
+    jobsSetStatus('Error creating job: ' + error);
+  }
+});
+document.getElementById('job-schedule-btn').addEventListener('click', async () => {
+  if (!writeGuard()) return;
+  try {
+    const out = await jobsProcedure('/api/topcoat/jobs/schedule', []);
+    if (out.ok) {
+      jobsSetStatus('Scheduler tick: ' + out.text);
+      loadJobs();
+    }
+  } catch (error) {
+    jobsSetStatus('Error running scheduler: ' + error);
+  }
+});
+document.getElementById('jobs-list').addEventListener('click', async (event) => {
+  const target = event.target;
+  if (!target || typeof target.getAttribute !== 'function') return;
+  const leaseId = target.getAttribute('data-job-lease');
+  const renewId = target.getAttribute('data-job-renew');
+  const patchId = target.getAttribute('data-job-patch');
+  if (!leaseId && !renewId && !patchId) return;
+  if (!writeGuard()) return;
+  try {
+    if (leaseId) {
+      const owner = document.getElementById('job-lease-owner').value.trim();
+      const out = await jobsProcedure('/api/topcoat/jobs/lease', [leaseId, owner]);
+      if (out.ok) {
+        jobsSetStatus('Lease acquired: ' + leaseId);
+        loadJobs();
+      }
+    } else if (renewId) {
+      const epoch = target.getAttribute('data-epoch') || '';
+      if (!epoch) {
+        jobsSetStatus('Renew needs a lease epoch.');
+        return;
+      }
+      const out = await jobsProcedure('/api/topcoat/jobs/lease/renew', [renewId, epoch]);
+      if (out.ok) {
+        jobsSetStatus('Lease renewed: ' + renewId);
+        loadJobs();
+      }
+    } else if (patchId) {
+      document.getElementById('job-patch-id').value = patchId;
+      document.getElementById('job-patch-epoch').value = target.getAttribute('data-epoch') || '';
+      document.getElementById('job-patch-status').focus();
+      jobsSetStatus('Update job status: ' + patchId);
+    }
+  } catch (error) {
+    jobsSetStatus('Error: ' + error);
+  }
+});
+document.getElementById('job-patch-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!writeGuard()) return;
+  const id = document.getElementById('job-patch-id').value.trim();
+  if (!id) {
+    jobsSetStatus('Patch needs a job id.');
+    return;
+  }
+  try {
+    const out = await jobsProcedure('/api/topcoat/jobs/patch', [
+      id,
+      document.getElementById('job-patch-status').value,
+      document.getElementById('job-patch-epoch').value.trim(),
+    ]);
+    if (out.ok) {
+      jobsSetStatus('Job updated: ' + id);
+      loadJobs();
+    }
+  } catch (error) {
+    jobsSetStatus('Error updating job: ' + error);
+  }
+});
+applyJobsRoleAwareness();
+loadJobs();
+setInterval(loadJobs, 10000);
+"#,
+    );
+    script
+}
+
+/// Admin jobs (TC-9b): the legacy `/ui/admin/jobs` page - job queue from
+/// the coordinator store with the store-backend badge, Galaxy lease
+/// columns, role-aware write actions (create / schedule tick / lease /
+/// renew / patch through the guarded jobs procedures) and 10s polling.
+/// Enterprise-gated like the legacy admin route; reads stay open and
+/// writes keep the `write:jobs` / `write:all` bar, exactly as axum.
+#[cfg(feature = "enterprise")]
+#[page("/admin/jobs")]
+async fn admin_jobs(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Jobs")</title></head>
+            <body>
+                <h1>("Jobs")</h1>
+                <span id="jobs-store-badge">("Loading store…")</span>
+                <button type="button" id="jobs-refresh">("Refresh")</button>
+                <p>
+                    ("Job queue from the coordinator store. Backend is set at startup via ")
+                    <code>("POOLAI_JOB_STORE")</code>
+                    (". Lease columns show Galaxy §4.3.1 CAS state; hover owner/epoch for hints (PH-S119). Write actions call the guarded jobs procedures and require ")
+                    <code>("write:jobs")</code>
+                    (" / ")
+                    <code>("write:all")</code>
+                    (" (UIX-8.2a).")
+                </p>
+                <details id="jobs-write" open="open">
+                    <summary>("Write actions")</summary>
+                    <p id="jobs-write-hint" role="status"></p>
+                    <form id="job-create-form">
+                        <label for="job-create-kind">("Kind")</label>
+                        <select id="job-create-kind">
+                            <option value="inference">("inference")</option>
+                            <option value="training">("training")</option>
+                            <option value="fine_tune">("fine_tune")</option>
+                            <option value="indexing">("indexing")</option>
+                            <option value="embeddings">("embeddings")</option>
+                            <option value="memory">("memory")</option>
+                            <option value="system">("system")</option>
+                        </select>
+                        <label for="job-create-priority">("Priority")</label>
+                        <input id="job-create-priority" type="number" min="0" max="255" value="0">
+                        <label for="job-create-artifacts">("Input artifact ids (comma separated)")</label>
+                        <input id="job-create-artifacts" type="text">
+                        <label for="job-lease-owner">("Lease owner (optional)")</label>
+                        <input id="job-lease-owner" type="text">
+                        <button type="submit" data-jobs-write="data-jobs-write">("Create job")</button>
+                        <button type="button" id="job-schedule-btn" data-jobs-write="data-jobs-write">("Schedule tick")</button>
+                    </form>
+                    <form id="job-patch-form">
+                        <h2>("Update job status")</h2>
+                        <label for="job-patch-id">("Job ID")</label>
+                        <input id="job-patch-id" type="text">
+                        <label for="job-patch-status">("Status")</label>
+                        <select id="job-patch-status">
+                            <option value="submitted">("submitted")</option>
+                            <option value="scheduled">("scheduled")</option>
+                            <option value="leased">("leased")</option>
+                            <option value="migrating">("migrating")</option>
+                            <option value="executing">("executing")</option>
+                            <option value="verifying">("verifying")</option>
+                            <option value="rewarded">("rewarded")</option>
+                            <option value="completed">("completed")</option>
+                            <option value="failed">("failed")</option>
+                        </select>
+                        <label for="job-patch-epoch">("Lease epoch")</label>
+                        <input id="job-patch-epoch" type="number" min="0">
+                        <button type="submit" data-jobs-write="data-jobs-write">("Save")</button>
+                    </form>
+                </details>
+                <p id="jobs-status" role="status"></p>
+                <div id="jobs-list"></div>
+                <script>(RawScript(admin_jobs_script()))</script>
+            </body>
+        </html>
+    })
+}
+
+/// Grid pricing glue (TC-9b): the legacy admin grid-pricing page's snapshot
+/// form (task/model/unit, defaults `inference:text` / `default` /
+/// `inference_blended_token`), the pricing snapshot table with the L1 cache
+/// freshness rows, and the fee-split strip reconciled with `/metrics`.
+/// Read-only like the legacy page: no writes, no procedure, reads keep the
+/// legacy Bearer-if-present fetch. Cells render via `textContent` (D1
+/// style), never `innerHTML` with wire data. The legacy wasm formatters
+/// are gone (TC-6) and its script read `usd_micro` / `updated_at` fields
+/// the wire does not carry, so the USD/time formatting mirrors
+/// `poolai-ui-core::pricing` (`format_usd_micro` / `format_unix_secs`) in
+/// JS over the real wire fields (`market_min_usd_micro`,
+/// `poolai_quote_usd_micro`, `cached_at_secs`).
+#[cfg(feature = "enterprise")]
+fn admin_grid_pricing_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function formatUsdMicro(usdMicro) {
+  const n = Number(usdMicro);
+  if (!Number.isFinite(n)) return '—';
+  return (n / 1000000).toFixed(6) + ' USD';
+}
+function formatUnixSecs(secs) {
+  const n = Number(secs);
+  if (!Number.isFinite(n) || n <= 0) return '—';
+  return new Date(Math.trunc(n) * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+function gridPricingQueryParams() {
+  const task = document.getElementById('grid-pricing-task')?.value?.trim() || '';
+  const model = document.getElementById('grid-pricing-model')?.value?.trim() || '';
+  const unit = document.getElementById('grid-pricing-unit')?.value || 'inference_blended_token';
+  return { task, model, unit };
+}
+function gridPricingApiUrl() {
+  const p = gridPricingQueryParams();
+  const qs = new URLSearchParams({
+    task_profile: p.task,
+    model_profile: p.model,
+    unit_key: p.unit,
+  });
+  return '/api/v1/grid/pricing?' + qs.toString();
+}
+async function gridPricingFetchJson(url) {
+  const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return JSON.parse(text);
+}
+function gridPricingRow(body, label, value) {
+  const tr = document.createElement('tr');
+  tr.appendChild(wireCell('th', label));
+  tr.appendChild(wireCell('td', value === null || value === undefined || value === '' ? '—' : String(value)));
+  body.appendChild(tr);
+}
+function renderGridPricingSnapshot(data) {
+  const el = document.getElementById('grid-pricing-panel');
+  if (!el) return;
+  const snap = (data && data.snapshot) || {};
+  const table = document.createElement('table');
+  table.setAttribute('aria-label', 'Pricing snapshot');
+  const body = document.createElement('tbody');
+  gridPricingRow(body, 'Task profile', snap.task_profile);
+  gridPricingRow(body, 'Model profile', snap.model_profile);
+  gridPricingRow(body, 'Unit key', snap.unit_key);
+  gridPricingRow(body, 'Market min (USD)', formatUsdMicro(snap.market_min_usd_micro));
+  gridPricingRow(body, 'PoolAI quote (USD)', formatUsdMicro(snap.poolai_quote_usd_micro));
+  gridPricingRow(body, 'Provider at min', snap.provider_id_at_min);
+  gridPricingRow(body, 'Cached at', formatUnixSecs(snap.cached_at_secs));
+  gridPricingRow(body, 'Source', data && data.source);
+  gridPricingRow(body, 'Freshness', data && data.freshness);
+  const l1 = data && data.l1_cache;
+  if (l1 && typeof l1 === 'object') {
+    gridPricingRow(body, 'Cache age (s)', l1.cache_age_secs);
+    gridPricingRow(body, 'Cache TTL (s)', l1.cache_ttl_secs);
+    gridPricingRow(body, 'Fresh until', formatUnixSecs(l1.cache_fresh_until_secs));
+    gridPricingRow(body, 'Stale until', formatUnixSecs(l1.cache_stale_until_secs));
+  }
+  table.appendChild(body);
+  el.innerHTML = '';
+  el.appendChild(table);
+}
+async function loadGridPricingSnapshot() {
+  const el = document.getElementById('grid-pricing-panel');
+  if (el) el.textContent = 'Loading pricing…';
+  try {
+    const data = await gridPricingFetchJson(gridPricingApiUrl());
+    renderGridPricingSnapshot(data);
+  } catch (error) {
+    if (el) el.textContent = 'Error loading pricing: ' + error;
+  }
+}
+async function loadGridPricingFeeSplitStrip() {
+  const el = document.getElementById('grid-pricing-fee-split-strip');
+  if (!el) return;
+  try {
+    const metricsResp = await gridPricingFetchJson('/api/v1/grid/fee-split-metrics');
+    const metrics = (metricsResp && metricsResp.metrics) || {};
+    let applied = Number(metrics.fee_split_applied_total) || 0;
+    if (!(applied > 0)) {
+      try {
+        const promResp = await fetch('/metrics', { credentials: 'same-origin', headers: wireHeaders() });
+        const promText = await promResp.text();
+        const m = promText.match(/galaxy_fee_split_applied_total\s+(\d+)/);
+        if (m) applied = parseInt(m[1], 10) || 0;
+      } catch (_) {}
+    }
+    const primaryBps = Number(metrics.primary_dev_fee_bps) || 0;
+    const secondaryMin = Number(metrics.secondary_admin_fee_min_bps) || 0;
+    const secondaryMax = Number(metrics.secondary_admin_fee_max_bps) || 0;
+    const table = document.createElement('table');
+    table.setAttribute('aria-label', 'Fee split');
+    const body = document.createElement('tbody');
+    gridPricingRow(body, 'Primary dev', primaryBps + ' bps (' + (primaryBps / 100) + '%)');
+    gridPricingRow(body, 'Secondary admin', secondaryMin + '–' + secondaryMax + ' bps');
+    gridPricingRow(body, 'Applied', applied);
+    table.appendChild(body);
+    el.innerHTML = '';
+    el.appendChild(table);
+    el.appendChild(wireCell('p', 'Lower secondary fee (1–5%) improves market competitiveness; higher fee reduces worker payout.'));
+  } catch (error) {
+    el.textContent = 'Error loading fee split metrics: ' + error;
+  }
+}
+document.getElementById('grid-pricing-form')?.addEventListener('submit', (event) => {
+  event.preventDefault();
+  loadGridPricingSnapshot();
+});
+loadGridPricingSnapshot();
+loadGridPricingFeeSplitStrip();
+"#,
+    );
+    script
+}
+
+/// Admin grid pricing (TC-9b): the legacy `/ui/admin/grid-pricing` page -
+/// read-only Galaxy pricing oracle snapshot form/table plus the fee-split
+/// strip (Galaxy §1.2). Enterprise-gated like the legacy admin route;
+/// reads stay open exactly as axum, there are no writes to guard.
+#[cfg(feature = "enterprise")]
+#[page("/admin/grid-pricing")]
+async fn admin_grid_pricing(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Grid pricing")</title></head>
+            <body>
+                <h1>("Grid pricing")</h1>
+                <p>
+                    ("Read-only Galaxy pricing oracle snapshot. Configure L2 fallback via ")
+                    <code>("POOLAI_GALAXY_PRICING_FALLBACK_JSON")</code>
+                    (" when providers are unavailable.")
+                </p>
+                <form id="grid-pricing-form" autocomplete="off">
+                    <label for="grid-pricing-task">("Task profile")</label>
+                    <input id="grid-pricing-task" type="text" name="task_profile" value="inference:text" required="required">
+                    <label for="grid-pricing-model">("Model profile")</label>
+                    <input id="grid-pricing-model" type="text" name="model_profile" value="default" required="required">
+                    <label for="grid-pricing-unit">("Unit key")</label>
+                    <select id="grid-pricing-unit" name="unit_key">
+                        <option value="inference_blended_token">("inference_blended_token")</option>
+                        <option value="inference_input_token">("inference_input_token")</option>
+                        <option value="inference_output_token">("inference_output_token")</option>
+                        <option value="gpu_second">("gpu_second")</option>
+                        <option value="job_flat">("job_flat")</option>
+                    </select>
+                    <button type="submit" id="grid-pricing-fetch-btn">("Fetch snapshot")</button>
+                </form>
+                <div id="grid-pricing-panel"></div>
+                <h2>("Fee split (Galaxy §1.2)")</h2>
+                <p>
+                    ("Read-only strip from ")
+                    <code>("GET /api/v1/grid/fee-split-metrics")</code>
+                    (" reconciled with ")
+                    <code>("/metrics")</code>
+                    (" (PH-S780…S781).")
+                </p>
+                <div id="grid-pricing-fee-split-strip">("Loading fee split metrics…")</div>
+                <script>(RawScript(admin_grid_pricing_script()))</script>
+            </body>
+        </html>
+    })
+}
+
+/// Updates & compatibility glue (TC-9b): the legacy admin updates-compat
+/// page's four read-only metrics strips (edge verification PH-S1122…S1124,
+/// prefetch PH-S750…S752, locality PH-S760…S762, governance PH-S790…S792),
+/// each reconciled with its `/metrics` gauge like legacy. Read-only like
+/// the legacy page: no writes, no procedure, reads keep the legacy
+/// Bearer-if-present fetch. The legacy wasm strip renderers are gone
+/// (TC-6; the page fell back to raw JSON text), so the metrics render as
+/// key/value tables via `textContent` (D1 style), never `innerHTML` with
+/// wire data, and the reconciled Prometheus gauge is appended as a row.
+#[cfg(feature = "enterprise")]
+fn admin_updates_compat_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+async function updatesCompatFetchJson(url) {
+  const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return JSON.parse(text);
+}
+async function updatesCompatPromGauge(name) {
+  try {
+    const response = await fetch('/metrics', { credentials: 'same-origin', headers: wireHeaders() });
+    const promText = await response.text();
+    const match = promText.match(new RegExp(name + '\\s+(\\d+)'));
+    if (match) return parseInt(match[1], 10) || 0;
+  } catch (_) {}
+  return 0;
+}
+function updatesCompatStripTable(el, rows) {
+  const table = document.createElement('table');
+  const body = document.createElement('tbody');
+  rows.forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.appendChild(wireCell('th', row[0]));
+    tr.appendChild(wireCell('td', row[1] === null || row[1] === undefined || row[1] === '' ? '—' : String(row[1])));
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  el.innerHTML = '';
+  el.appendChild(table);
+}
+async function loadUpdatesCompatStrip(id, url, gaugeName, extraUrl, extraKey) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  try {
+    const data = await updatesCompatFetchJson(url).catch(() => ({}));
+    const metrics = (data && data.metrics) || {};
+    const rows = Object.keys(metrics).map((key) => [key, metrics[key]]);
+    if (data && data.horizon_depth !== undefined) rows.push(['horizon_depth', data.horizon_depth]);
+    if (extraUrl && extraKey) {
+      const extra = await updatesCompatFetchJson(extraUrl).catch(() => ({}));
+      const extraObj = (extra && extra[extraKey]) || {};
+      Object.keys(extraObj).forEach((key) => rows.push([extraKey + '.' + key, extraObj[key]]));
+    }
+    if (gaugeName) {
+      const gauge = await updatesCompatPromGauge(gaugeName);
+      rows.push(['/metrics ' + gaugeName, gauge]);
+    }
+    if (!rows.length) {
+      el.textContent = 'no metrics';
+      return;
+    }
+    updatesCompatStripTable(el, rows);
+  } catch (error) {
+    el.textContent = 'Error loading metrics: ' + error;
+  }
+}
+function loadUpdatesCompatEdgeVerificationStrip() {
+  return loadUpdatesCompatStrip('updates-compat-edge-verification-strip', '/api/v1/grid/edge-verification-metrics', 'galaxy_fraud_proof_pending_total');
+}
+function loadUpdatesCompatPrefetchStrip() {
+  return loadUpdatesCompatStrip('updates-compat-prefetch-strip', '/api/v1/grid/prefetch-metrics', 'galaxy_prefetch_pull_bytes_total');
+}
+function loadUpdatesCompatLocalityStrip() {
+  return loadUpdatesCompatStrip('updates-compat-locality-strip', '/api/v1/grid/locality-metrics', 'galaxy_hot_promote_total');
+}
+function loadUpdatesCompatGovernanceStrip() {
+  return loadUpdatesCompatStrip('updates-compat-governance-strip', '/api/v1/grid/governance-metrics', 'poolai_advisory_acknowledged_total', '/api/v1/grid/update-policy', 'policy');
+}
+loadUpdatesCompatEdgeVerificationStrip();
+loadUpdatesCompatPrefetchStrip();
+loadUpdatesCompatLocalityStrip();
+loadUpdatesCompatGovernanceStrip();
+"#,
+    );
+    script
+}
+
+/// Admin updates & compatibility (TC-9b): the legacy
+/// `/ui/admin/updates-compat` page (PH-S93) - read-only Galaxy governance
+/// pointers: protocol version, update policy env readout, signed
+/// capability documents, the four metrics strips, verify-signed-release
+/// quickstart and the protocol compatibility matrix link.
+/// Enterprise-gated like the legacy admin route; reads stay open exactly
+/// as axum, there are no writes to guard. Server values render escaped
+/// (the legacy page interpolated the env manifest URL raw).
+#[cfg(feature = "enterprise")]
+#[page("/admin/updates-compat")]
+async fn admin_updates_compat(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    use crate::grid::galaxy_capability_doc::{
+        DEV_CAPABILITY_VERIFY_PK_HEX, ENV_CAPABILITY_VERIFY_PK_HEX,
+    };
+    use crate::grid::galaxy_update_policy::{
+        release_manifest_url_from_env, update_policy_from_env, UpdatePolicyMode,
+        ENV_RELEASE_MANIFEST_URL, ENV_UPDATE_POLICY,
+    };
+    use crate::grid::protocol_compat::{
+        negotiate, CompatStatus, DEFAULT_COORDINATOR_PROTOCOL, MIN_COORDINATOR_VERSION_DOCS_URL,
+    };
+    let negotiation = negotiate(None);
+    let coordinator_protocol = negotiation.coordinator_protocol_version;
+    let (negotiation_status, negotiation_label) = match negotiation.status {
+        CompatStatus::Accepted => ("accepted", "Accepted"),
+        CompatStatus::UpgradeRequired => ("upgrade_required", "Upgrade required"),
+        CompatStatus::Unsupported => ("unsupported", "Unsupported"),
+    };
+    let build_id = env!("CARGO_PKG_VERSION");
+    let update_policy = match update_policy_from_env() {
+        UpdatePolicyMode::Notify => "notify",
+        UpdatePolicyMode::Auto => "auto",
+        UpdatePolicyMode::Never => "never",
+    };
+    let manifest_url = release_manifest_url_from_env().unwrap_or_else(|| "—".to_string());
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Updates & compatibility")</title></head>
+            <body>
+                <div id="updates-compat-panel">
+                    <h1>("Updates & compatibility")</h1>
+                    <p>("Read-only Galaxy governance pointers. Policy prose lives in docs — not duplicated here.")</p>
+                    <h2>("Protocol version")</h2>
+                    <p>
+                        ("Coordinator wire baseline (PH-S65 ")
+                        <code>("protocol_compat")</code>
+                        ("). Workers send ")
+                        <code>("protocol_version")</code>
+                        (" on ")
+                        <code>("POST /api/v1/discovery/register-remote")</code>
+                        (".")
+                    </p>
+                    <table>
+                        <tbody>
+                            <tr>
+                                <th>("Coordinator protocol")</th>
+                                <td><code id="updates-compat-coordinator-protocol">(coordinator_protocol.as_str())</code></td>
+                            </tr>
+                            <tr>
+                                <th>("Coordinator build")</th>
+                                <td><code>(build_id)</code></td>
+                            </tr>
+                            <tr>
+                                <th>("Env override")</th>
+                                <td>
+                                    <code>("POOLAI_COORDINATOR_PROTOCOL_VERSION")</code>
+                                    (" (default ")
+                                    (DEFAULT_COORDINATOR_PROTOCOL)
+                                    (")")
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>("Default negotiation (no worker version)")</th>
+                                <td><span id="updates-compat-negotiation-status" data-status=(negotiation_status)>(negotiation_label)</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p>
+                        ("Registration may return ")
+                        <code>("compat_status")</code>
+                        (" with HTTP 403/426 when the worker is outside the matrix window.")
+                    </p>
+                    <h2>("Update policy")</h2>
+                    <p>("Runtime env readout for Galaxy §9.5 opt-in update policy (PH-S549). Policy prose lives in docs.")</p>
+                    <table>
+                        <tbody>
+                            <tr>
+                                <th>("Update policy")</th>
+                                <td>
+                                    <code id="updates-compat-policy-mode">(update_policy)</code>
+                                    (" (")
+                                    <code>(ENV_UPDATE_POLICY)</code>
+                                    (")")
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>("Release manifest URL")</th>
+                                <td>
+                                    <code id="updates-compat-manifest-url">(manifest_url.as_str())</code>
+                                    (" (")
+                                    <code>(ENV_RELEASE_MANIFEST_URL)</code>
+                                    (")")
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <h2>("Signed capability documents")</h2>
+                    <p>
+                        ("Galaxy §6.6 — ")
+                        <code>("telegram_edge")</code>
+                        (" workers must send a signed ")
+                        <code>("capability_document")</code>
+                        (" on ")
+                        <code>("POST /api/v1/discovery/register-remote")</code>
+                        (" (PH-S740). Unsigned requests return HTTP 403 and increment ")
+                        <code>("galaxy_capability_unsigned_rejected_total")</code>
+                        (".")
+                    </p>
+                    <table>
+                        <tbody>
+                            <tr>
+                                <th>("Dev verify public key")</th>
+                                <td><code id="updates-compat-capability-pk">(DEV_CAPABILITY_VERIFY_PK_HEX)</code></td>
+                            </tr>
+                            <tr>
+                                <th>("Env override")</th>
+                                <td>
+                                    <code>(ENV_CAPABILITY_VERIFY_PK_HEX)</code>
+                                    (" (")
+                                    <code>("POOLAI_CAPABILITY_VERIFY_KEY")</code>
+                                    (" production alias)")
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <ul>
+                        <li><a href="https://github.com/platinoff/poolAI/blob/main/docs/concept/POOLAI_GALAXY_GRID.md#66-untrusted-telegram_edge" target="_blank" rel="noopener noreferrer">("Galaxy §6.6 untrusted telegram_edge")</a></li>
+                        <li><a href="https://github.com/platinoff/poolAI/blob/main/tests/fixtures/capability/dev_pubkey.hex" target="_blank" rel="noopener noreferrer">("Dev capability verify key fixture")</a></li>
+                    </ul>
+                    <h2>("Edge verification metrics")</h2>
+                    <p>
+                        ("Galaxy §6.6 — read-only strip from ")
+                        <code>("GET /api/v1/grid/edge-verification-metrics")</code>
+                        (" reconciled with ")
+                        <code>("/metrics")</code>
+                        (" (PH-S1122…S1124).")
+                    </p>
+                    <div id="updates-compat-edge-verification-strip">("Loading edge verification metrics…")</div>
+                    <p><a href="https://github.com/platinoff/poolAI/blob/main/docs/concept/POOLAI_GALAXY_GRID.md#66-untrusted-telegram_edge" target="_blank" rel="noopener noreferrer">("Galaxy §6.6 edge verification")</a></p>
+                    <h2>("Prefetch live pull metrics")</h2>
+                    <p>
+                        ("Galaxy §5.5 — read-only strip from ")
+                        <code>("GET /api/v1/grid/prefetch-metrics")</code>
+                        (" reconciled with ")
+                        <code>("/metrics")</code>
+                        (" (PH-S750…S752).")
+                    </p>
+                    <div id="updates-compat-prefetch-strip">("Loading prefetch metrics…")</div>
+                    <p><a href="https://github.com/platinoff/poolAI/blob/main/docs/concept/POOLAI_GALAXY_GRID.md#55-task-driven-prefetch-ph-s61" target="_blank" rel="noopener noreferrer">("Galaxy §5.5 task-driven prefetch")</a></p>
+                    <h2>("Locality / hot-tier metrics")</h2>
+                    <p>
+                        ("Galaxy §5.2–5.4 — read-only strip from ")
+                        <code>("GET /api/v1/grid/locality-metrics")</code>
+                        (" reconciled with ")
+                        <code>("/metrics")</code>
+                        (" (PH-S760…S762).")
+                    </p>
+                    <div id="updates-compat-locality-strip">("Loading locality metrics…")</div>
+                    <p><a href="https://github.com/platinoff/poolAI/blob/main/docs/concept/POOLAI_GALAXY_GRID.md#52-locality-placement-ph-s61-canonical" target="_blank" rel="noopener noreferrer">("Galaxy §5.2 locality placement")</a></p>
+                    <h2>("Governance ops metrics")</h2>
+                    <p>
+                        ("Galaxy §9.5–9.6 — read-only strip from ")
+                        <code>("GET /api/v1/grid/governance-metrics")</code>
+                        (" and ")
+                        <code>("GET /api/v1/grid/update-policy")</code>
+                        (" reconciled with ")
+                        <code>("/metrics")</code>
+                        (" (PH-S790…S792).")
+                    </p>
+                    <div id="updates-compat-governance-strip">("Loading governance metrics…")</div>
+                    <p>
+                        <a href="https://github.com/platinoff/poolAI/blob/main/docs/concept/POOLAI_GALAXY_GRID.md#95-opt-in-auto-update-policies" target="_blank" rel="noopener noreferrer">("Galaxy §9.5 update policy")</a>
+                        (" · ")
+                        <a href="https://github.com/platinoff/poolAI/blob/main/docs/concept/POOLAI_GALAXY_GRID.md#96-security-advisories-та-key-rotation" target="_blank" rel="noopener noreferrer">("Galaxy §9.6 advisories")</a>
+                    </p>
+                    <h2>("Verify signed release")</h2>
+                    <p>
+                        ("Operator quickstart — ")
+                        <code>("poolai-verify-release")</code>
+                        (" (PH-S66/S85). See SECURITY_HARDENING for the full checklist.")
+                    </p>
+                    <ul>
+                        <li><a href="https://github.com/platinoff/poolAI/blob/main/docs/security/SECURITY_HARDENING.md" target="_blank" rel="noopener noreferrer">("SECURITY_HARDENING.md")</a></li>
+                        <li><a href="https://github.com/platinoff/poolAI/blob/main/docs/security/SECURITY_HARDENING.md#operator-quickstart-verify-signed-release-ph-s71" target="_blank" rel="noopener noreferrer">("Verify-release quickstart (§ PH-S71)")</a></li>
+                        <li><a href="https://github.com/platinoff/poolAI/blob/main/docs/development/RELEASE_MANIFEST_SAMPLE.md" target="_blank" rel="noopener noreferrer">("RELEASE_MANIFEST_SAMPLE.md")</a></li>
+                        <li><a href="https://github.com/platinoff/poolAI/blob/main/tests/fixtures/release/dev/README.md" target="_blank" rel="noopener noreferrer">("Dev fixtures README")</a></li>
+                    </ul>
+                    <pre id="updates-compat-verify-cmd"><code>("cargo run --bin poolai-verify-release -- \\\n  --manifest tests/fixtures/release/dev/release-manifest.json \\\n  --signature tests/fixtures/release/dev/release-manifest.json.sig \\\n  --trust-root tests/fixtures/release/dev/maintainer_keys.json")</code></pre>
+                    <h2>("Protocol compatibility matrix")</h2>
+                    <p>
+                        ("Canonical compat matrix and negotiation rules — Galaxy §9.3. Implementation: ")
+                        <code>("src/grid/protocol_compat.rs")</code>
+                        (".")
+                    </p>
+                    <p><a href=(MIN_COORDINATOR_VERSION_DOCS_URL) target="_blank" rel="noopener noreferrer">("Galaxy §9.3 compat matrix (docs)")</a></p>
+                </div>
+                <script>(RawScript(admin_updates_compat_script()))</script>
+            </body>
+        </html>
+    })
+}
+
+/// Topology glue (TC-9b): the legacy admin topology page's stats strip,
+/// cluster graph (the repo-owned `topology_graph.js` paint, verbatim),
+/// nodes overview and latency matrix tables, latency heatmap and the node
+/// resources detail, refreshed manually and live over the metrics
+/// WebSocket (`subscribe_topology`, 1s→30s reconnect backoff) exactly like
+/// legacy - there is no polling interval. Read-only like legacy: no
+/// writes, so no procedures and no invented permission bar; reads keep the
+/// Bearer-if-present fetch. Cells render via `textContent` (D1 style),
+/// never `innerHTML` with wire data; the one `innerHTML` left is the
+/// server-rendered `heatmap_html` from the graph layout, as in legacy.
+/// The wasm stats-strip renderer is gone (TC-6, the strip rendered empty),
+/// so the strip is a key/value table; the load/latency/timestamp
+/// formatters mirror `admin_ui_helpers.js` (the TC-6 JS fallback).
+#[cfg(feature = "enterprise")]
+fn admin_topology_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+let topologyNodesCache = {};
+let topologyLatencyCache = {};
+let topologyWs = null;
+let topologyWsRetryMs = 1000;
+const topologyWsMaxRetryMs = 30000;
+function topologySetStatus(text) {
+  const status = document.getElementById('topology-status');
+  if (status) status.textContent = text;
+}
+function formatLoadFraction(x) {
+  const n = Number(x);
+  if (!isFinite(n)) return '-';
+  return (n * 100).toFixed(1) + '%';
+}
+function formatLatencyMs(latency) {
+  const n = Number(latency);
+  if (!isFinite(n)) return latency + ' ms';
+  return n.toFixed(2) + ' ms';
+}
+function formatTopologyTimestamp(iso) {
+  const s = iso == null ? '' : String(iso).trim();
+  if (!s) return '-';
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return '-';
+  const pad = (n) => String(n).padStart(2, '0');
+  return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate())
+    + ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds())
+    + ' UTC';
+}
+async function topologyFetchJson(url) {
+  const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return JSON.parse(text);
+}
+function topologyRenderStatsStrip(summary) {
+  const el = document.getElementById('topology-stats-strip');
+  if (!el) return;
+  el.innerHTML = '';
+  const table = document.createElement('table');
+  table.setAttribute('aria-label', 'Topology stats');
+  const body = document.createElement('tbody');
+  [
+    ['Nodes', String(summary.node_count || 0)],
+    ['Latency measurements', String(summary.latency_measurements || 0)],
+    ['Last updated', formatTopologyTimestamp(summary.last_updated || '')],
+  ].forEach((row) => {
+    const tr = document.createElement('tr');
+    tr.appendChild(wireCell('th', row[0]));
+    tr.appendChild(wireCell('td', row[1]));
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  el.appendChild(table);
+}
+function topologyRenderNodes() {
+  const tbody = document.getElementById('topology-nodes-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  const entries = Object.entries(topologyNodesCache);
+  if (!entries.length) {
+    const tr = document.createElement('tr');
+    const td = wireCell('td', 'No nodes found');
+    td.setAttribute('colspan', '5');
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  entries.forEach((entry) => {
+    const nodeId = entry[0];
+    const node = entry[1] || {};
+    const tr = document.createElement('tr');
+    tr.appendChild(wireCell('td', nodeId));
+    tr.appendChild(wireCell('td',
+      String(node.available_gpu_memory_mb ?? 0) + ' / ' + String(node.total_gpu_memory_mb ?? 0) + ' MB'));
+    tr.appendChild(wireCell('td',
+      String(node.available_cpu_cores ?? 0) + ' / ' + String(node.total_cpu_cores ?? 0)));
+    tr.appendChild(wireCell('td', formatLoadFraction(node.current_load)));
+    const actions = document.createElement('td');
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = 'View Details';
+    btn.setAttribute('data-topology-node', nodeId);
+    btn.setAttribute('aria-label', 'View Details ' + nodeId);
+    actions.appendChild(btn);
+    tr.appendChild(actions);
+    tbody.appendChild(tr);
+  });
+}
+function topologyRenderLatency() {
+  const tbody = document.getElementById('topology-latency-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  const entries = Object.entries(topologyLatencyCache);
+  if (!entries.length) {
+    const tr = document.createElement('tr');
+    const td = wireCell('td', 'No latency measurements available');
+    td.setAttribute('colspan', '3');
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  entries.forEach((entry) => {
+    const parts = entry[0].split(':');
+    const tr = document.createElement('tr');
+    tr.appendChild(wireCell('td', parts[0] || ''));
+    tr.appendChild(wireCell('td', parts[1] || ''));
+    tr.appendChild(wireCell('td', formatLatencyMs(entry[1])));
+    tbody.appendChild(tr);
+  });
+}
+function applyTopologyLiveUpdate(data) {
+  if (!data) return;
+  topologyRenderStatsStrip({
+    node_count: data.node_count || 0,
+    latency_measurements: data.latency_measurements || 0,
+    last_updated: data.last_updated || '',
+  });
+  topologyNodesCache = data.nodes || {};
+  topologyLatencyCache = data.latency_matrix || {};
+  topologyRenderNodes();
+  topologyRenderLatency();
+  renderTopologyVisualizations();
+}
+function topologyWsUrl() {
+  const token = localStorage.getItem('poolai_token');
+  if (!token) return null;
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return proto + '//' + location.host + '/api/v1/ws/metrics?token=' + encodeURIComponent(token);
+}
+function connectTopologyWebSocket() {
+  const url = topologyWsUrl();
+  if (!url) return;
+  if (topologyWs && (topologyWs.readyState === WebSocket.OPEN
+      || topologyWs.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  try {
+    topologyWs = new WebSocket(url);
+  } catch (err) {
+    console.warn('Topology WebSocket connect failed:', err);
+    scheduleTopologyWsReconnect();
+    return;
+  }
+  topologyWs.onopen = function () {
+    topologyWsRetryMs = 1000;
+    topologyWs.send(JSON.stringify({
+      message_type: 'subscribe_topology',
+      data: {},
+      timestamp: Math.floor(Date.now() / 1000),
+    }));
+  };
+  topologyWs.onmessage = function (event) {
+    try {
+      const msg = JSON.parse(event.data);
+      if (msg && msg.message_type === 'topology_update') {
+        applyTopologyLiveUpdate(msg.data);
+      }
+    } catch (err) {
+      console.warn('Topology WebSocket message parse error:', err);
+    }
+  };
+  topologyWs.onclose = function () {
+    topologyWs = null;
+    scheduleTopologyWsReconnect();
+  };
+  topologyWs.onerror = function () {
+    if (topologyWs) topologyWs.close();
+  };
+}
+function scheduleTopologyWsReconnect() {
+  setTimeout(function () {
+    connectTopologyWebSocket();
+  }, topologyWsRetryMs);
+  topologyWsRetryMs = Math.min(topologyWsMaxRetryMs, topologyWsRetryMs * 2);
+}
+async function loadTopology() {
+  try {
+    const data = await topologyFetchJson('/api/v1/topology');
+    topologyRenderStatsStrip({
+      node_count: data.node_count || 0,
+      latency_measurements: data.latency_measurements || 0,
+      last_updated: data.last_updated || '',
+    });
+    await loadTopologyNodes();
+    await loadLatencyMatrix();
+    renderTopologyVisualizations();
+  } catch (error) {
+    console.error('Error loading topology:', error);
+    topologySetStatus('Error loading topology: ' + error.message);
+  }
+}
+async function loadTopologyNodes() {
+  try {
+    const data = await topologyFetchJson('/api/v1/topology/nodes');
+    topologyNodesCache = data.nodes || {};
+    topologyRenderNodes();
+  } catch (error) {
+    console.error('Error loading nodes:', error);
+    const tbody = document.getElementById('topology-nodes-tbody');
+    if (tbody) {
+      tbody.innerHTML = '';
+      const tr = document.createElement('tr');
+      const td = wireCell('td', 'Error loading nodes');
+      td.setAttribute('colspan', '5');
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+  }
+}
+async function loadLatencyMatrix() {
+  try {
+    const data = await topologyFetchJson('/api/v1/topology/latency');
+    topologyLatencyCache = data.latency_matrix || {};
+    topologyRenderLatency();
+  } catch (error) {
+    console.error('Error loading latency matrix:', error);
+    const tbody = document.getElementById('topology-latency-tbody');
+    if (tbody) {
+      tbody.innerHTML = '';
+      const tr = document.createElement('tr');
+      const td = wireCell('td', 'Error loading latency matrix');
+      td.setAttribute('colspan', '3');
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+    }
+  }
+}
+async function fetchTopologyGraphLayout() {
+  const wrap = document.getElementById('topology-graph-wrap');
+  const width = wrap ? Math.max(320, wrap.clientWidth - 32) : 640;
+  return topologyFetchJson(
+    '/api/v1/topology/graph?width=' + encodeURIComponent(width) + '&height=360');
+}
+async function renderTopologyVisualizations() {
+  if (typeof PoolAiTopologyGraph === 'undefined') return;
+  const svg = document.getElementById('topology-graph-svg');
+  const heatmap = document.getElementById('topology-latency-heatmap');
+  try {
+    const layout = await fetchTopologyGraphLayout();
+    PoolAiTopologyGraph.renderLayout(svg, layout, {
+      graphTitle: 'Cluster topology graph',
+      emptyLabel: 'No nodes found',
+      onNodeClick: function (nodeId) { viewNodeResources(nodeId); },
+    });
+    if (layout.heatmap_html) {
+      // Server-rendered Rust HTML from the graph layout, as in legacy.
+      heatmap.innerHTML = layout.heatmap_html;
+    } else if (!Object.keys(topologyNodesCache).length) {
+      heatmap.innerHTML = '';
+      heatmap.appendChild(wireCell('p', 'No nodes found'));
+    } else {
+      heatmap.innerHTML = '';
+    }
+  } catch (error) {
+    console.error('Error rendering topology graph:', error);
+  }
+}
+async function viewNodeResources(nodeId) {
+  try {
+    const node = await topologyFetchJson(
+      '/api/v1/topology/nodes/' + encodeURIComponent(nodeId));
+    const el = document.getElementById('topology-node-detail');
+    if (!el) return;
+    el.innerHTML = '';
+    el.appendChild(wireCell('h3', 'Node Resources: ' + nodeId));
+    const table = document.createElement('table');
+    table.setAttribute('aria-label', 'Node resources');
+    const body = document.createElement('tbody');
+    [
+      ['GPU Memory:', String(node.available_gpu_memory_mb ?? 0)
+        + ' / ' + String(node.total_gpu_memory_mb ?? 0) + ' MB'],
+      ['CPU Cores:', String(node.available_cpu_cores ?? 0)
+        + ' / ' + String(node.total_cpu_cores ?? 0)],
+      ['System Memory:', String(node.available_memory_mb ?? 0)
+        + ' / ' + String(node.total_memory_mb ?? 0) + ' MB'],
+      ['Current Load:', formatLoadFraction(node.current_load)],
+    ].forEach((row) => {
+      const tr = document.createElement('tr');
+      tr.appendChild(wireCell('th', row[0]));
+      tr.appendChild(wireCell('td', row[1]));
+      body.appendChild(tr);
+    });
+    table.appendChild(body);
+    el.appendChild(table);
+  } catch (error) {
+    topologySetStatus('Error loading node resources: ' + error.message);
+  }
+}
+document.getElementById('topology-refresh').addEventListener('click', () => {
+  loadTopology();
+  topologySetStatus('Topology refresh initiated');
+});
+document.getElementById('topology-nodes-tbody').addEventListener('click', (event) => {
+  const target = event.target;
+  if (!target || typeof target.getAttribute !== 'function') return;
+  const nodeId = target.getAttribute('data-topology-node');
+  if (nodeId) viewNodeResources(nodeId);
+});
+"#,
+    );
+    // The repo-owned SVG paint, verbatim like the legacy page embedded it.
+    script.push_str(include_str!("topology_graph.js"));
+    script.push_str("\nloadTopology();\nconnectTopologyWebSocket();\n");
+    script
+}
+
+/// Admin topology (TC-9b): the legacy `/ui/admin/topology` page - network
+/// topology stats, cluster graph, nodes overview, latency heatmap and
+/// matrix, node resources detail and live WebSocket updates. Enterprise-
+/// gated like the legacy admin route; read-only, no permission bar, the
+/// reads keep the Bearer-if-present fetch exactly as axum.
+#[cfg(feature = "enterprise")]
+#[page("/admin/topology")]
+async fn admin_topology(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Topology")</title></head>
+            <body>
+                <h1>("Network Topology")</h1>
+                <p>("View network topology, latency matrix, and node resources.")</p>
+                <div id="topology-stats-strip" aria-live="polite"></div>
+                <h2>("Cluster Graph")</h2>
+                <button type="button" id="topology-refresh">("Refresh")</button>
+                <div id="topology-graph-wrap">
+                    <svg id="topology-graph-svg" role="img" aria-labelledby="topology-graph-title" xmlns="http://www.w3.org/2000/svg">
+                        <title id="topology-graph-title">("Cluster topology graph")</title>
+                    </svg>
+                    <div id="topology-graph-legend">
+                        ("Edge color: lower latency (greener) → higher (warmer). Node size: load.")
+                    </div>
+                </div>
+                <h2>("Topology Overview")</h2>
+                <div id="topology-nodes-list">
+                    <table aria-label="Topology overview">
+                        <thead>
+                            <tr>
+                                <th>("Node ID")</th>
+                                <th>("Available GPU Memory")</th>
+                                <th>("Available CPU Cores")</th>
+                                <th>("Current Load")</th>
+                                <th>("Actions")</th>
+                            </tr>
+                        </thead>
+                        <tbody id="topology-nodes-tbody">
+                            <tr><td colspan="5">("Loading…")</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div id="topology-node-detail"></div>
+                <h2>("Latency Heatmap")</h2>
+                <div id="topology-latency-heatmap">
+                    <p>("Loading…")</p>
+                </div>
+                <h2>("Latency Matrix")</h2>
+                <div id="topology-latency-matrix">
+                    <table aria-label="Latency matrix">
+                        <thead>
+                            <tr>
+                                <th>("From Node")</th>
+                                <th>("To Node")</th>
+                                <th>("Latency (ms)")</th>
+                            </tr>
+                        </thead>
+                        <tbody id="topology-latency-tbody">
+                            <tr><td colspan="3">("Loading…")</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p id="topology-status" role="status"></p>
+                <script>(RawScript(admin_topology_script()))</script>
+            </body>
+        </html>
+    })
+}
+
+/// Users glue (TC-9b): the legacy admin users page's table (Username / Role /
+/// Status / Created / Actions), create and edit forms (inline instead of the
+/// legacy modals) and delete confirm, loaded once and after every write like
+/// legacy - there is no polling interval. Create goes through the existing
+/// guarded `user_create` procedure (`admin:all`, the axum bar); there is no
+/// Topcoat update/delete procedure and none is invented here, so edit and
+/// delete keep calling the existing guarded axum endpoints
+/// (`PUT`/`DELETE /api/v1/users/{id}`, auth middleware + `admin:all` in the
+/// handler, exactly the legacy bar) with the Bearer token. Reads keep the
+/// legacy Bearer-if-present fetch (`GET /api/v1/users[/{id}]` is open in
+/// axum). The page mirrors the legacy `isAdmin()` gate role-aware
+/// (`poolai_role`), so a non-admin never sees active writes; the server bar
+/// stays in the procedure and the axum handlers. Cells render via
+/// `textContent` (D1 style), never `innerHTML` with wire data.
+#[cfg(feature = "enterprise")]
+fn admin_users_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function usersSetStatus(text) {
+  const status = document.getElementById('users-status');
+  if (status) status.textContent = text;
+}
+function usersIsAdmin() {
+  const role = String(localStorage.getItem('poolai_role') || '').toLowerCase();
+  return role === 'admin';
+}
+function usersWriteGuard() {
+  if (usersIsAdmin()) return true;
+  usersSetStatus('Insufficient permissions. Admin role required.');
+  return false;
+}
+function applyUsersRoleAwareness() {
+  const allowed = usersIsAdmin();
+  document.querySelectorAll('[data-users-write]').forEach((el) => {
+    el.disabled = !allowed;
+  });
+  const hint = document.getElementById('users-write-hint');
+  if (hint) {
+    hint.textContent = allowed
+      ? 'Signed in as admin: user writes allowed (admin:all).'
+      : 'Read-only: sign in as admin to create, edit or delete users.';
+  }
+}
+async function usersFetchJson(url, options) {
+  const opts = options || {};
+  opts.credentials = 'same-origin';
+  opts.headers = wireHeaders(opts.headers || {});
+  const response = await fetch(url, opts);
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return text ? JSON.parse(text) : null;
+}
+function usersRender(users) {
+  const tbody = document.getElementById('users-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  if (!users || !users.length) {
+    const tr = document.createElement('tr');
+    const td = wireCell('td', 'No users found');
+    td.setAttribute('colspan', '5');
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  users.forEach((user) => {
+    const tr = document.createElement('tr');
+    tr.appendChild(wireCell('td', user.username || user.id || ''));
+    tr.appendChild(wireCell('td', user.role || 'Viewer'));
+    tr.appendChild(wireCell('td', user.active !== false ? 'Active' : 'Inactive'));
+    tr.appendChild(wireCell('td',
+      user.created_at ? new Date(user.created_at).toLocaleDateString() : 'N/A'));
+    const actions = document.createElement('td');
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.textContent = 'Edit';
+    edit.setAttribute('data-user-edit', user.id || '');
+    edit.setAttribute('data-users-write', 'data-users-write');
+    edit.setAttribute('aria-label', 'Edit ' + (user.username || user.id || ''));
+    actions.appendChild(edit);
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.textContent = 'Delete';
+    del.setAttribute('data-user-delete', user.id || '');
+    del.setAttribute('data-users-write', 'data-users-write');
+    del.setAttribute('aria-label', 'Delete ' + (user.username || user.id || ''));
+    actions.appendChild(del);
+    tr.appendChild(actions);
+    tbody.appendChild(tr);
+  });
+  applyUsersRoleAwareness();
+}
+async function loadUsers() {
+  try {
+    const users = await usersFetchJson('/api/v1/users');
+    usersRender(users);
+  } catch (error) {
+    usersSetStatus('Error loading users: ' + error.message);
+  }
+}
+async function editUser(id) {
+  if (!usersWriteGuard()) return;
+  try {
+    const user = await usersFetchJson('/api/v1/users/' + encodeURIComponent(id));
+    document.getElementById('edit-user-id').value = user.id || '';
+    document.getElementById('edit-user-username').value = user.username || '';
+    document.getElementById('edit-user-role').value = user.role || 'Viewer';
+    document.getElementById('edit-user-active').checked = user.active !== false;
+    document.getElementById('edit-user-password').value = '';
+    usersSetStatus('Editing user ' + (user.username || user.id || '') + '.');
+  } catch (error) {
+    usersSetStatus('Error loading user for edit: ' + error.message);
+  }
+}
+async function deleteUser(id) {
+  if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
+    return;
+  }
+  if (!usersWriteGuard()) return;
+  try {
+    await usersFetchJson('/api/v1/users/' + encodeURIComponent(id), { method: 'DELETE' });
+    usersSetStatus('User deleted successfully');
+    loadUsers();
+  } catch (error) {
+    usersSetStatus('Error deleting user: ' + error.message);
+  }
+}
+document.getElementById('user-create-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!usersWriteGuard()) return;
+  const args = [
+    document.getElementById('user-username').value,
+    document.getElementById('user-password').value,
+    document.getElementById('user-role').value,
+  ];
+  try {
+    const response = await fetch('/api/topcoat/users/create', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: wireHeaders({ 'content-type': 'application/json' }),
+      body: JSON.stringify(args),
+    });
+    const text = await response.text();
+    if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+    usersSetStatus('User created successfully');
+    event.target.reset();
+    loadUsers();
+  } catch (error) {
+    usersSetStatus('Error: ' + error.message);
+  }
+});
+document.getElementById('user-edit-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!usersWriteGuard()) return;
+  const id = document.getElementById('edit-user-id').value;
+  if (!id) {
+    usersSetStatus('Pick a user with Edit first.');
+    return;
+  }
+  const payload = {
+    username: document.getElementById('edit-user-username').value,
+    role: document.getElementById('edit-user-role').value,
+    active: document.getElementById('edit-user-active').checked,
+  };
+  const password = document.getElementById('edit-user-password').value;
+  if (password) {
+    payload.password = password;
+  }
+  try {
+    await usersFetchJson('/api/v1/users/' + encodeURIComponent(id), {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    usersSetStatus('User updated successfully');
+    if (payload.username === 'admin' && password) {
+      try {
+        localStorage.removeItem('poolai_bootstrap_admin_show');
+        localStorage.setItem('poolai_bootstrap_admin_ack', '1');
+      } catch (e) {}
+      var bh = document.getElementById('poolai-bootstrap-banner-host');
+      if (bh) {
+        bh.setAttribute('hidden', '');
+        bh.innerHTML = '';
+      }
+    }
+    event.target.reset();
+    loadUsers();
+  } catch (error) {
+    usersSetStatus('Error: ' + error.message);
+  }
+});
+document.getElementById('users-tbody').addEventListener('click', (event) => {
+  const target = event.target;
+  if (!target || typeof target.getAttribute !== 'function') return;
+  const editId = target.getAttribute('data-user-edit');
+  if (editId) {
+    editUser(editId);
+    return;
+  }
+  const deleteId = target.getAttribute('data-user-delete');
+  if (deleteId) deleteUser(deleteId);
+});
+applyUsersRoleAwareness();
+loadUsers();
+"#,
+    );
+    script
+}
+
+/// Admin users (TC-9b): the legacy `/ui/admin/users` page - user table with
+/// role/status/created columns and Edit/Delete row actions, create form
+/// (username/password/role) and edit form (username, optional new password,
+/// role, active). Enterprise-gated like the legacy admin route; create uses
+/// the existing guarded `user_create` procedure, edit/delete keep the
+/// guarded axum endpoints (no new procedure invented).
+#[cfg(feature = "enterprise")]
+#[page("/admin/users")]
+async fn admin_users(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("User Management")</title></head>
+            <body>
+                <h1>("User Management")</h1>
+                <p id="users-write-hint" role="status"></p>
+                <h2>("Users")</h2>
+                <div id="users-list">
+                    <table aria-label="Users">
+                        <thead>
+                            <tr>
+                                <th>("Username")</th>
+                                <th>("Role")</th>
+                                <th>("Status")</th>
+                                <th>("Created")</th>
+                                <th>("Actions")</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-tbody">
+                            <tr><td colspan="5">("Loading users…")</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <form id="user-create-form">
+                    <h2>("Create New User")</h2>
+                    <label for="user-username">("Username")</label>
+                    <input id="user-username" type="text" required="required" autocomplete="username" placeholder="newuser">
+                    <label for="user-password">("Password")</label>
+                    <input id="user-password" type="password" required="required" autocomplete="new-password" placeholder="Enter password">
+                    <label for="user-role">("Role")</label>
+                    <select id="user-role" required="required">
+                        <option value="Admin">("Admin")</option>
+                        <option value="Operator">("Operator")</option>
+                        <option value="Viewer" selected="selected">("Viewer")</option>
+                    </select>
+                    <button type="submit" data-users-write="data-users-write">("Create User")</button>
+                </form>
+                <form id="user-edit-form">
+                    <h2>("Edit User")</h2>
+                    <input id="edit-user-id" type="hidden">
+                    <label for="edit-user-username">("Username")</label>
+                    <input id="edit-user-username" type="text" required="required" autocomplete="username">
+                    <label for="edit-user-password">("New Password (leave empty to keep current)")</label>
+                    <input id="edit-user-password" type="password" autocomplete="new-password" placeholder="Enter new password">
+                    <label for="edit-user-role">("Role")</label>
+                    <select id="edit-user-role" required="required">
+                        <option value="Admin">("Admin")</option>
+                        <option value="Operator">("Operator")</option>
+                        <option value="Viewer">("Viewer")</option>
+                    </select>
+                    <label for="edit-user-active">
+                        <input id="edit-user-active" type="checkbox">
+                        ("Active")
+                    </label>
+                    <button type="submit" data-users-write="data-users-write">("Save Changes")</button>
+                </form>
+                <p id="users-status" role="status"></p>
+                <script>(RawScript(admin_users_script()))</script>
+            </body>
+        </html>
+    })
+}
+
+/// Config glue (TC-9b): the legacy admin config page's six tabs (General /
+/// Performance / GPU / Security / Monitoring / Health), each loading
+/// `GET /api/v1/config` and rendering its form with the legacy field ids,
+/// names, defaults and ranges; there is no polling interval, like legacy.
+/// Save re-fetches the current config, merges the tab's fields into it
+/// exactly like legacy (including the `system.version` fallback and
+/// `cert_path`/`key_path` nulls) and writes the whole document back. There
+/// is no Topcoat config procedure and none is invented here, so the write
+/// keeps calling the existing guarded axum endpoint
+/// (`PUT /api/v1/config`, auth middleware + `admin:all` in the handler,
+/// exactly the legacy bar) with the Bearer <redacted> The read is open in
+/// axum, so it keeps the legacy Bearer-if-present fetch. The page mirrors
+/// the legacy admin gate role-aware (`poolai_role`), so a non-admin never
+/// sees active writes; the server bar stays in the axum handler. Form
+/// values are set as DOM properties and labels via `textContent` (D1
+/// style), never `innerHTML` with wire data.
+#[cfg(feature = "enterprise")]
+fn admin_config_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function configSetStatus(text) {
+  const status = document.getElementById('config-status');
+  if (status) status.textContent = text;
+}
+function configIsAdmin() {
+  const role = String(localStorage.getItem('poolai_role') || '').toLowerCase();
+  return role === 'admin';
+}
+function configWriteGuard() {
+  if (configIsAdmin()) return true;
+  configSetStatus('Insufficient permissions. Admin role required.');
+  return false;
+}
+function applyConfigRoleAwareness() {
+  const allowed = configIsAdmin();
+  document.querySelectorAll('[data-config-write]').forEach((el) => {
+    el.disabled = !allowed;
+  });
+  const hint = document.getElementById('config-write-hint');
+  if (hint) {
+    hint.textContent = allowed
+      ? 'Signed in as admin: configuration writes allowed (admin:all).'
+      : 'Read-only: sign in as admin to save configuration.';
+  }
+}
+async function configFetchJson(url, options) {
+  const opts = options || {};
+  opts.credentials = 'same-origin';
+  opts.headers = wireHeaders(opts.headers || {});
+  const response = await fetch(url, opts);
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return text ? JSON.parse(text) : null;
+}
+function configField(form, spec) {
+  const group = document.createElement('div');
+  group.className = 'form-group';
+  const label = document.createElement('label');
+  label.htmlFor = spec.id;
+  const input = document.createElement(spec.type === 'select' ? 'select' : 'input');
+  input.id = spec.id;
+  input.name = spec.name;
+  if (spec.type === 'select') {
+    spec.options.forEach((option) => {
+      const el = document.createElement('option');
+      el.value = option.value;
+      el.textContent = option.label;
+      if (option.value === spec.value) el.selected = true;
+      input.appendChild(el);
+    });
+  } else {
+    input.type = spec.type;
+    if (spec.type === 'checkbox') {
+      input.checked = !!spec.value;
+    } else {
+      input.value = spec.value;
+    }
+    if (spec.min !== undefined) input.min = spec.min;
+    if (spec.max !== undefined) input.max = spec.max;
+    if (spec.step !== undefined) input.step = spec.step;
+  }
+  if (spec.required) {
+    input.required = true;
+    input.setAttribute('aria-required', 'true');
+  }
+  if (spec.type === 'checkbox') {
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(' ' + spec.label));
+    group.appendChild(label);
+  } else {
+    label.textContent = spec.label;
+    group.appendChild(label);
+    group.appendChild(input);
+  }
+  if (spec.hint) {
+    const hint = document.createElement('small');
+    hint.className = 'form-hint';
+    hint.textContent = spec.hint;
+    group.appendChild(hint);
+  }
+  form.appendChild(group);
+}
+function configForm(tabName, formId, fields) {
+  const el = document.getElementById('config-content');
+  if (!el) return;
+  el.innerHTML = '';
+  const form = document.createElement('form');
+  form.id = formId;
+  form.addEventListener('submit', (event) => handleSaveConfig(event, tabName));
+  fields.forEach((spec) => configField(form, spec));
+  const button = document.createElement('button');
+  button.type = 'submit';
+  button.className = 'btn btn-primary';
+  button.setAttribute('data-config-write', 'data-config-write');
+  button.textContent = 'Save Configuration';
+  form.appendChild(button);
+  el.appendChild(form);
+  applyConfigRoleAwareness();
+}
+function renderGeneralConfig(config) {
+  configForm('general', 'generalConfigForm', [
+    { id: 'configName', name: 'name', label: 'System Name', type: 'text',
+      value: (config.system && config.system.name) || '', required: true },
+    { id: 'configLogLevel', name: 'log_level', label: 'Log Level', type: 'select',
+      value: (config.system && config.system.log_level) || 'info', required: true,
+      options: [
+        { value: 'trace', label: 'Trace' },
+        { value: 'debug', label: 'Debug' },
+        { value: 'info', label: 'Info' },
+        { value: 'warn', label: 'Warn' },
+        { value: 'error', label: 'Error' },
+      ] },
+    { id: 'configMaxWorkers', name: 'max_workers', label: 'Max Workers', type: 'number',
+      value: (config.system && config.system.max_workers) || 16, min: 1, max: 1024, required: true },
+    { id: 'configQueueSize', name: 'queue_size', label: 'Queue Size', type: 'number',
+      value: (config.system && config.system.queue_size) || 2000, min: 1, max: 100000, required: true },
+    { id: 'configMetricsInterval', name: 'metrics_interval', label: 'Metrics Interval (seconds)',
+      type: 'number', value: (config.system && config.system.metrics_interval) || 10,
+      min: 1, max: 3600, required: true },
+  ]);
+}
+function renderPerformanceConfig(config) {
+  configForm('performance', 'performanceConfigForm', [
+    { id: 'configPoolMaxWorkers', name: 'max_workers', label: 'Pool Max Workers', type: 'number',
+      value: (config.pool && config.pool.max_workers) || 16, min: 1, max: 1024, required: true },
+    { id: 'configPoolQueueSize', name: 'queue_size', label: 'Pool Queue Size', type: 'number',
+      value: (config.pool && config.pool.queue_size) || 2000, min: 1, max: 100000, required: true },
+    { id: 'configPoolAutoScaling', name: 'auto_scaling', label: 'Auto Scaling', type: 'checkbox',
+      value: !!(config.pool && config.pool.auto_scaling) },
+    { id: 'configPoolScalingThreshold', name: 'scaling_threshold', label: 'Scaling Threshold (0.0-1.0)',
+      type: 'number', value: (config.pool && config.pool.scaling_threshold) || 0.8,
+      min: 0, max: 1, step: 0.1, required: true },
+    { id: 'configPoolRequestTimeout', name: 'request_timeout', label: 'Request Timeout (seconds)',
+      type: 'number', value: (config.pool && config.pool.request_timeout) || 30,
+      min: 1, max: 3600, required: true },
+  ]);
+}
+function renderSecurityConfig(config) {
+  configForm('security', 'securityConfigForm', [
+    { id: 'configHttpsEnabled', name: 'enabled', label: 'Enable HTTPS', type: 'checkbox',
+      value: !!(config.https && config.https.enabled) },
+    { id: 'configHttpsCertPath', name: 'cert_path', label: 'Certificate Path', type: 'text',
+      value: (config.https && config.https.cert_path) || '' },
+    { id: 'configHttpsKeyPath', name: 'key_path', label: 'Key Path', type: 'text',
+      value: (config.https && config.https.key_path) || '' },
+  ]);
+}
+function renderMonitoringConfig(config) {
+  configForm('monitoring', 'monitoringConfigForm', [
+    { id: 'configMetricsIntervalMon', name: 'metrics_interval', label: 'Metrics Interval (seconds)',
+      type: 'number', value: (config.monitoring && config.monitoring.metrics_interval) || 10,
+      min: 1, max: 3600, required: true },
+    { id: 'configAlertThreshold', name: 'alert_threshold', label: 'Alert Threshold (0.0-1.0)',
+      type: 'number', value: (config.monitoring && config.monitoring.alert_threshold) || 0.8,
+      min: 0, max: 1, step: 0.1, required: true },
+    { id: 'configRetentionDays', name: 'retention_days', label: 'Retention Days', type: 'number',
+      value: (config.monitoring && config.monitoring.retention_days) || 30,
+      min: 1, max: 365, required: true },
+    { id: 'configDetailedLogging', name: 'detailed_logging', label: 'Detailed Logging',
+      type: 'checkbox', value: !!(config.monitoring && config.monitoring.detailed_logging) },
+  ]);
+}
+function renderGpuConfig(config) {
+  configForm('gpu', 'gpuConfigForm', [
+    { id: 'configGpuEnabled', name: 'enabled', label: 'Enable GPU', type: 'checkbox',
+      value: !!(config.gpu && config.gpu.enabled) },
+    { id: 'configGpuMemoryLimit', name: 'memory_limit', label: 'GPU Memory Limit (MB)',
+      type: 'number', value: (config.gpu && config.gpu.memory_limit) || 8192,
+      min: 256, max: 131072, required: true },
+    { id: 'configGpuTemperatureLimit', name: 'temperature_limit', label: 'Temperature Limit (°C)',
+      type: 'number', value: (config.gpu && config.gpu.temperature_limit) || 85,
+      min: 50, max: 120, required: true },
+    { id: 'configGpuPowerLimit', name: 'power_limit', label: 'Power Limit (Watts)',
+      type: 'number', value: (config.gpu && config.gpu.power_limit) || 200,
+      min: 50, max: 1000, required: true },
+    { id: 'configGpuCount', name: 'gpu_count', label: 'GPU Count', type: 'number',
+      value: (config.gpu && config.gpu.gpu_count) || 1, min: 1, max: 16, required: true },
+  ]);
+}
+function renderHealthConfig(config) {
+  configForm('health', 'healthConfigForm', [
+    { id: 'configExpectedWorkers', name: 'expected_workers', label: 'Expected Workers',
+      type: 'number', value: (config.health && config.health.expected_workers) || 8,
+      min: 1, max: 1024, required: true,
+      hint: 'Number of workers expected for health checks' },
+  ]);
+}
+function renderConfigTab(tabName, config) {
+  const el = document.getElementById('config-content');
+  if (!el) return;
+  switch (tabName) {
+    case 'general': renderGeneralConfig(config); break;
+    case 'performance': renderPerformanceConfig(config); break;
+    case 'security': renderSecurityConfig(config); break;
+    case 'monitoring': renderMonitoringConfig(config); break;
+    case 'gpu': renderGpuConfig(config); break;
+    case 'health': renderHealthConfig(config); break;
+    default:
+      el.innerHTML = '';
+      const muted = document.createElement('div');
+      muted.className = 'muted';
+      muted.textContent = 'Unknown tab: ' + tabName;
+      el.appendChild(muted);
+  }
+}
+async function loadConfigTab(tabName) {
+  const el = document.getElementById('config-content');
+  if (!el) return;
+  try {
+    el.textContent = 'Loading configuration…';
+    const config = await configFetchJson('/api/v1/config');
+    renderConfigTab(tabName, config);
+  } catch (error) {
+    el.textContent = 'Error loading configuration: ' + error.message;
+  }
+}
+function showTab(tabName) {
+  document.querySelectorAll('.tab').forEach((tab) => {
+    const active = tab.dataset.tab === tabName;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    tab.tabIndex = active ? 0 : -1;
+  });
+  const panel = document.getElementById('config-content');
+  if (panel) panel.setAttribute('aria-labelledby', 'config-tab-' + tabName);
+  loadConfigTab(tabName);
+}
+async function handleSaveConfig(event, tabName) {
+  event.preventDefault();
+  if (!configWriteGuard()) return;
+  const form = event.target;
+  const btn = form.querySelector('button[type="submit"]');
+  const originalText = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  try {
+    const currentConfig = await configFetchJson('/api/v1/config');
+    const updatedConfig = Object.assign({}, currentConfig);
+    if (tabName === 'general') {
+      updatedConfig.system = Object.assign({}, updatedConfig.system, {
+        name: document.getElementById('configName').value,
+        log_level: document.getElementById('configLogLevel').value,
+        max_workers: parseInt(document.getElementById('configMaxWorkers').value, 10),
+        queue_size: parseInt(document.getElementById('configQueueSize').value, 10),
+        metrics_interval: parseInt(document.getElementById('configMetricsInterval').value, 10),
+        version: (updatedConfig.system && updatedConfig.system.version) || '0.1.0',
+      });
+    } else if (tabName === 'performance') {
+      updatedConfig.pool = Object.assign({}, updatedConfig.pool, {
+        max_workers: parseInt(document.getElementById('configPoolMaxWorkers').value, 10),
+        queue_size: parseInt(document.getElementById('configPoolQueueSize').value, 10),
+        auto_scaling: document.getElementById('configPoolAutoScaling').checked,
+        scaling_threshold: parseFloat(document.getElementById('configPoolScalingThreshold').value),
+        request_timeout: parseInt(document.getElementById('configPoolRequestTimeout').value, 10),
+      });
+    } else if (tabName === 'security') {
+      updatedConfig.https = Object.assign({}, updatedConfig.https, {
+        enabled: document.getElementById('configHttpsEnabled').checked,
+        cert_path: document.getElementById('configHttpsCertPath').value || null,
+        key_path: document.getElementById('configHttpsKeyPath').value || null,
+      });
+    } else if (tabName === 'monitoring') {
+      updatedConfig.monitoring = Object.assign({}, updatedConfig.monitoring, {
+        metrics_interval: parseInt(document.getElementById('configMetricsIntervalMon').value, 10),
+        alert_threshold: parseFloat(document.getElementById('configAlertThreshold').value),
+        retention_days: parseInt(document.getElementById('configRetentionDays').value, 10),
+        detailed_logging: document.getElementById('configDetailedLogging').checked,
+      });
+    } else if (tabName === 'gpu') {
+      updatedConfig.gpu = Object.assign({}, updatedConfig.gpu, {
+        enabled: document.getElementById('configGpuEnabled').checked,
+        memory_limit: parseInt(document.getElementById('configGpuMemoryLimit').value, 10),
+        temperature_limit: parseInt(document.getElementById('configGpuTemperatureLimit').value, 10),
+        power_limit: parseInt(document.getElementById('configGpuPowerLimit').value, 10),
+        gpu_count: parseInt(document.getElementById('configGpuCount').value, 10),
+      });
+    } else if (tabName === 'health') {
+      updatedConfig.health = Object.assign({}, updatedConfig.health, {
+        expected_workers: parseInt(document.getElementById('configExpectedWorkers').value, 10),
+      });
+    }
+    await configFetchJson('/api/v1/config', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(updatedConfig),
+    });
+    configSetStatus('Configuration saved successfully');
+    loadConfigTab(tabName);
+  } catch (error) {
+    configSetStatus('Error saving configuration: ' + error.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = originalText;
+    applyConfigRoleAwareness();
+  }
+}
+document.querySelectorAll('.tab').forEach((tab) => {
+  tab.addEventListener('click', () => showTab(tab.dataset.tab));
+});
+applyConfigRoleAwareness();
+loadConfigTab('general');
+"#,
+    );
+    script
+}
+
+/// Admin config (TC-9b): the legacy `/ui/admin/config` page - six tabs
+/// (General / Performance / GPU / Security / Monitoring / Health) over
+/// `GET /api/v1/config`, each tab's form saved by merging into the freshly
+/// fetched document and writing it back through the guarded axum
+/// `PUT /api/v1/config` (no new procedure invented). Enterprise-gated like
+/// the legacy admin route.
+#[cfg(feature = "enterprise")]
+#[page("/admin/config")]
+async fn admin_config(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("System Configuration")</title></head>
+            <body>
+                <h1>("System Configuration")</h1>
+                <p id="config-write-hint" role="status"></p>
+                <div class="admin-section">
+                    <div class="admin-tabs" role="tablist" aria-label="System configuration">
+                        <button type="button" class="tab active" id="config-tab-general" role="tab" aria-selected="true" aria-controls="config-content" data-tab="general">("General")</button>
+                        <button type="button" class="tab" id="config-tab-performance" role="tab" aria-selected="false" aria-controls="config-content" tabindex="-1" data-tab="performance">("Performance")</button>
+                        <button type="button" class="tab" id="config-tab-gpu" role="tab" aria-selected="false" aria-controls="config-content" tabindex="-1" data-tab="gpu">("GPU")</button>
+                        <button type="button" class="tab" id="config-tab-security" role="tab" aria-selected="false" aria-controls="config-content" tabindex="-1" data-tab="security">("Security")</button>
+                        <button type="button" class="tab" id="config-tab-monitoring" role="tab" aria-selected="false" aria-controls="config-content" tabindex="-1" data-tab="monitoring">("Monitoring")</button>
+                        <button type="button" class="tab" id="config-tab-health" role="tab" aria-selected="false" aria-controls="config-content" tabindex="-1" data-tab="health">("Health")</button>
+                    </div>
+                    <div id="config-content" role="tabpanel" aria-labelledby="config-tab-general" tabindex="0">("Loading configuration…")</div>
+                </div>
+                <p id="config-status" role="status"></p>
+                <script>(RawScript(admin_config_script()))</script>
             </body>
         </html>
     })
@@ -2944,6 +5654,107 @@ async fn advisory_acknowledge(cx: &Cx, id: String) -> topcoat::Result<String> {
     Ok(format!("{id} acknowledged={acknowledged}"))
 }
 
+/// Acknowledge a monitoring alert (TC-9b).
+///
+/// Same service call as
+/// `POST /api/enterprise/monitoring/alerts/{id}/acknowledge`, whose handler
+/// checks `admin:all` or `write:monitoring`, so the guard requires either.
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/monitoring/alerts/acknowledge")]
+async fn monitoring_alert_acknowledge(cx: &Cx, id: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all", "write:monitoring"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    let alert_id = uuid::Uuid::parse_str(id.trim()).map_err(|_| {
+        topcoat::Error::msg(format!("invalid alert id (UUID expected): {}", id.trim()))
+    })?;
+    crate::services::enterprise_service::EnterpriseService::acknowledge_monitoring_alert(
+        &state, alert_id,
+    )
+    .await
+    .map_err(monitoring_error)?;
+    Ok(alert_id.to_string())
+}
+
+/// Create a monitoring dashboard (TC-9b).
+///
+/// Same service call and payload shape as
+/// `POST /api/enterprise/monitoring/dashboards` (`admin:all` or
+/// `write:monitoring`).
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/monitoring/dashboards/create")]
+async fn monitoring_dashboard_create(cx: &Cx, payload_json: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all", "write:monitoring"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    #[derive(serde::Deserialize)]
+    struct Payload {
+        name: String,
+        description: Option<String>,
+        metrics: Vec<String>,
+        layout: Option<String>,
+        is_public: Option<bool>,
+        tenant_id: Option<String>,
+    }
+    let payload: Payload = serde_json::from_str(&payload_json)
+        .map_err(|error| topcoat::Error::msg(format!("invalid dashboard payload: {error}")))?;
+    let input = crate::services::enterprise_service::DashboardCreateInput {
+        name: payload.name,
+        description: payload.description,
+        metrics: payload.metrics,
+        layout: payload.layout,
+        is_public: payload.is_public,
+        tenant_id: payload.tenant_id,
+    };
+    let dashboard =
+        crate::services::enterprise_service::EnterpriseService::create_monitoring_dashboard(
+            &state, input,
+        )
+        .await
+        .map_err(monitoring_error)?;
+    Ok(dashboard.id.to_string())
+}
+
+/// Create a monitoring alert rule (TC-9b).
+///
+/// Same service call and `AlertRule` payload as
+/// `POST /api/enterprise/monitoring/alert-rules` (`admin:all` or
+/// `write:monitoring`).
+#[cfg(feature = "enterprise")]
+#[procedure("/api/topcoat/monitoring/alert-rules/create")]
+async fn monitoring_alert_rule_create(cx: &Cx, payload_json: String) -> topcoat::Result<String> {
+    require_write(cx, &["admin:all", "write:monitoring"])?;
+    let state = try_context::<ApiContext>(cx)
+        .cloned()
+        .ok_or_else(|| topcoat::Error::msg("no ApiContext in context"))?;
+    let rule: crate::enterprise::monitoring::AlertRule = serde_json::from_str(&payload_json)
+        .map_err(|error| topcoat::Error::msg(format!("invalid alert rule payload: {error}")))?;
+    let rule_name = rule.name.clone();
+    crate::services::enterprise_service::EnterpriseService::create_monitoring_alert_rule(
+        &state, rule,
+    )
+    .await
+    .map_err(monitoring_error)?;
+    Ok(rule_name)
+}
+
+/// Monitoring service errors as procedure errors (the axum handlers map
+/// `Init` to 503 and `Operation` to 400/404/500 with the same messages).
+#[cfg(feature = "enterprise")]
+fn monitoring_error(
+    error: crate::services::enterprise_service::EnterpriseMonitoringError,
+) -> topcoat::Error {
+    use crate::services::enterprise_service::EnterpriseMonitoringError;
+    match error {
+        EnterpriseMonitoringError::Init(inner) => {
+            topcoat::Error::msg(format!("Monitoring manager not initialized: {inner}"))
+        }
+        EnterpriseMonitoringError::Operation(inner) => topcoat::Error::msg(inner.to_string()),
+    }
+}
+
 /// Register an OAuth2 provider (TC-9b D6b).
 ///
 /// Same service call as `POST /api/enterprise/security/oauth2/providers`,
@@ -3270,8 +6081,8 @@ mod tests {
             assert_eq!(r.status(), reqwest::StatusCode::OK, "{path}");
             let body = r.text().await.unwrap();
             // The poll pages render into a `data` div; the static help page
-            // has no wire to poll.
-            if *path != "/ui/help" {
+            // and the home/login pages have no wire to poll.
+            if !matches!(*path, "/ui/help" | "/ui" | "/ui/auth" | "/ui/login") {
                 assert!(body.contains("id=\"data\""), "{path} lost its data div");
             }
         }
@@ -3279,6 +6090,101 @@ mod tests {
         let r = client.get(format!("{base}/marker")).send().await.unwrap();
         assert_eq!(r.status(), reqwest::StatusCode::OK);
         assert_eq!(r.text().await.unwrap(), "axum-marker");
+    }
+
+    /// TC-9b script-escape repair: every ported page renders its inline
+    /// script verbatim through `RawScript`. Topcoat escapes dynamic text,
+    /// which corrupts JS inside a raw-text `<script>` element (`&&` becomes
+    /// `&amp;&amp;`, `=>` becomes `=&gt;`), so the rendered body must carry
+    /// the unescaped markers and none of the escaped forms.
+    #[tokio::test]
+    async fn ported_pages_render_scripts_unescaped() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        #[cfg_attr(not(feature = "enterprise"), allow(unused_mut))]
+        let mut paths: Vec<&str> = vec![
+            "/ui/status",
+            "/ui/health",
+            "/ui/metrics",
+            "/ui/jobs",
+            "/ui/memory",
+            "/ui/discovery",
+            "/ui/rewards",
+            "/ui/ops",
+            "/ui/instances",
+            "/ui/topology",
+            "/ui/grid",
+            "/ui/workers",
+            "/ui/libs",
+            "/ui/vm",
+            "/ui/raid",
+            "/admin/workers",
+            "/admin/instances",
+            "/admin",
+            "/admin/audit",
+        ];
+        #[cfg(feature = "enterprise")]
+        paths.extend([
+            "/admin/tenants",
+            "/admin/telegram-seats",
+            "/admin/seed-inventory",
+            "/admin/security",
+            "/admin/security-advisories",
+            "/admin/grid-verification",
+            "/admin/grid-replication-pricing",
+            "/admin/payout-batch",
+            "/admin/network-profiles",
+            "/admin/vm",
+        ]);
+        // The ai-ml script is empty without the `ml` feature (honest
+        // unavailable page), so it carries arrow markers only with `ml`.
+        #[cfg(all(feature = "enterprise", feature = "ml"))]
+        paths.push("/admin/ai-ml");
+        for path in paths {
+            let body = client
+                .get(format!("{base}{path}"))
+                .send()
+                .await
+                .unwrap_or_else(|e| panic!("{path}: {e}"))
+                .text()
+                .await
+                .unwrap();
+            assert!(
+                body.contains("=>"),
+                "{path} lost its unescaped arrow functions"
+            );
+            assert!(
+                !body.contains("=&gt;"),
+                "{path} renders escaped script text (=&gt;)"
+            );
+            assert!(
+                !body.contains("&amp;&amp;"),
+                "{path} renders escaped script text (&amp;&amp;)"
+            );
+        }
+        // Pages whose glue uses `&&` (wire renderer / security / tenants /
+        // instances / network profiles) must keep it verbatim, not only
+        // avoid the escaped form.
+        #[cfg_attr(not(feature = "enterprise"), allow(unused_mut))]
+        let mut and_paths: Vec<&str> = vec!["/admin/instances"];
+        #[cfg(feature = "enterprise")]
+        and_paths.extend([
+            "/admin/tenants",
+            "/admin/security",
+            "/admin/telegram-seats",
+            "/admin/network-profiles",
+        ]);
+        for path in and_paths {
+            let body = client
+                .get(format!("{base}{path}"))
+                .send()
+                .await
+                .unwrap_or_else(|e| panic!("{path}: {e}"))
+                .text()
+                .await
+                .unwrap();
+            assert!(body.contains("&&"), "{path} lost its unescaped &&");
+        }
     }
 
     /// TC-9b: the admin dashboard page polls every overview wire the legacy
@@ -5235,5 +8141,856 @@ mod tests {
             .find(|instance| instance.id.to_string() == id)
             .unwrap();
         assert!(matches!(found.status, VmStatus::Running));
+    }
+
+    /// TC-9b: the monitoring page keeps the legacy store badge, metric,
+    /// alert, dashboard and alert-rule wires plus both create forms, and
+    /// the three write procedures keep the axum `admin:all` /
+    /// `write:monitoring` bar (401 without a token, 403 for viewer, admin
+    /// creates and acknowledges a real triggered alert).
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_monitoring_page_and_procedures_keep_the_axum_bars() {
+        use crate::core::user_manager::UserRole;
+        use crate::network::auth::generate_token;
+        use std::sync::Arc;
+
+        let state: ApiContext = Arc::new(crate::core::state::AppState::new());
+        let base = serve(Some(state.clone())).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/monitoring"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "monitoring-store-badge",
+            "/api/enterprise/monitoring/store",
+            "/api/enterprise/monitoring/metrics?metric=",
+            "/api/enterprise/monitoring/alerts?acknowledged=false&limit=20",
+            "wire && wire.mode",
+            "/api/enterprise/monitoring/dashboards",
+            "/api/enterprise/monitoring/alert-rules",
+            "/api/enterprise/ai-ml/pipeline/demo",
+            "/api/topcoat/monitoring/alerts/acknowledge",
+            "/api/topcoat/monitoring/dashboards/create",
+            "/api/topcoat/monitoring/alert-rules/create",
+            "createDashboardForm",
+            "createAlertRuleForm",
+            "ml-demo-btn",
+            "data-alert-ack",
+        ] {
+            assert!(body.contains(marker), "monitoring page lost {marker}");
+        }
+
+        let viewer = generate_token("viewer", UserRole::Viewer).unwrap();
+        let admin = generate_token("admin", UserRole::Admin).unwrap();
+        let suffix = std::process::id();
+        let dashboard_name = format!("tc9b-dashboard-{suffix}");
+        let rule_name = format!("tc9b-rule-{suffix}");
+        let metric = format!("tc9b_metric_{suffix}");
+
+        // Dashboard create: 401 / 403 / admin ok with the legacy payload.
+        let dashboard_url = format!("{base}/api/topcoat/monitoring/dashboards/create");
+        let dashboard_payload = serde_json::json!({
+            "name": dashboard_name,
+            "description": "TC-9b dashboard",
+            "metrics": ["cpu_usage", "memory_usage"],
+            "layout": null,
+            "is_public": true
+        });
+        let dashboard_args = serde_json::json!([dashboard_payload.to_string()]).to_string();
+        let response = client
+            .post(&dashboard_url)
+            .header("content-type", "application/json")
+            .body(dashboard_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+        let response = client
+            .post(&dashboard_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(dashboard_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+        let response = client
+            .post(&dashboard_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(dashboard_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let dashboards = state
+            .enterprise_monitoring_manager
+            .list_dashboards(None)
+            .await
+            .unwrap();
+        let stored = dashboards
+            .iter()
+            .find(|dashboard| dashboard.name == dashboard_name)
+            .expect("created dashboard stored");
+        assert_eq!(stored.metrics, vec!["cpu_usage", "memory_usage"]);
+        assert!(stored.is_public);
+
+        // Alert rule create: viewer 403, admin ok with the legacy payload.
+        let rule_url = format!("{base}/api/topcoat/monitoring/alert-rules/create");
+        let rule_payload = serde_json::json!({
+            "name": rule_name,
+            "metric": metric,
+            "threshold": 1.0,
+            "operator": ">",
+            "severity": "Warning",
+            "enabled": true
+        });
+        let rule_args = serde_json::json!([rule_payload.to_string()]).to_string();
+        let response = client
+            .post(&rule_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(rule_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+        let response = client
+            .post(&rule_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(rule_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let rules = state
+            .enterprise_monitoring_manager
+            .list_alert_rules()
+            .await
+            .unwrap();
+        assert!(rules.iter().any(|rule| rule.name == rule_name));
+
+        // Trigger a real alert through the manager, then acknowledge it:
+        // viewer 403, admin ok, acknowledged state stored.
+        state
+            .enterprise_monitoring_manager
+            .record_metric(crate::enterprise::monitoring::MetricDataPoint {
+                timestamp: crate::core::time::now(),
+                metric: metric.clone(),
+                value: 99.0,
+                tags: std::collections::HashMap::new(),
+                tenant_id: None,
+            })
+            .await
+            .unwrap();
+        let alerts = state
+            .enterprise_monitoring_manager
+            .get_active_alerts(None, None, Some(false))
+            .await
+            .unwrap();
+        let alert = alerts
+            .iter()
+            .find(|alert| alert.metric == metric)
+            .expect("rule triggered an alert");
+        let ack_url = format!("{base}/api/topcoat/monitoring/alerts/acknowledge");
+        let ack_args = serde_json::json!([alert.id.to_string()]).to_string();
+        let response = client
+            .post(&ack_url)
+            .header("content-type", "application/json")
+            .body(ack_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::UNAUTHORIZED);
+        let response = client
+            .post(&ack_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {viewer}"))
+            .body(ack_args.clone())
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
+        let response = client
+            .post(&ack_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(ack_args)
+            .send()
+            .await
+            .unwrap();
+        let code = response.status();
+        let body = response.text().await.unwrap();
+        assert_eq!(code, reqwest::StatusCode::OK, "body: {body}");
+        let alerts = state
+            .enterprise_monitoring_manager
+            .get_active_alerts(None, None, Some(true))
+            .await
+            .unwrap();
+        assert!(alerts
+            .iter()
+            .any(|alert| alert.metric == metric && alert.acknowledged));
+
+        // Invalid alert id is rejected, not acknowledged.
+        let bad_args = serde_json::json!(["not-a-uuid"]).to_string();
+        let response = client
+            .post(&ack_url)
+            .header("content-type", "application/json")
+            .header("authorization", format!("Bearer {admin}"))
+            .body(bad_args)
+            .send()
+            .await
+            .unwrap();
+        assert!(!response.status().is_success());
+    }
+
+    /// TC-9b: the admin jobs page keeps the legacy store badge, lease
+    /// columns, role-aware write gate and row actions, writes through the
+    /// guarded jobs procedures (never the legacy write APIs), and renders
+    /// its script unescaped through `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_jobs_page_keeps_legacy_wires_and_write_gate() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/jobs"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "/api/v1/jobs",
+            "store_backend",
+            "jobs-store-badge",
+            "jobs-list",
+            "jobs-write-hint",
+            "job-create-form",
+            "job-create-kind",
+            "job-lease-owner",
+            "job-patch-form",
+            "data-jobs-write",
+            "data-job-lease",
+            "data-job-renew",
+            "data-job-patch",
+            "canWriteJobs",
+            "poolai_role",
+            "Read-only: sign in as operator or admin to write jobs.",
+            "Lease owner",
+            "Lease epoch",
+            "Lease state",
+            "lease_expires_at",
+            "Migrating",
+            "/api/topcoat/jobs/create",
+            "/api/topcoat/jobs/schedule",
+            "/api/topcoat/jobs/lease",
+            "/api/topcoat/jobs/lease/renew",
+            "/api/topcoat/jobs/patch",
+            "setInterval(loadJobs, 10000)",
+        ] {
+            assert!(body.contains(marker), "admin jobs page lost {marker}");
+        }
+        // Writes go through the guarded procedures, not the legacy APIs.
+        assert!(!body.contains("'/api/v1/jobs/schedule'"));
+        assert!(!body.contains("method: 'PATCH'"));
+        // RawScript: inline JS renders verbatim, never HTML-escaped.
+        assert!(body.contains("=>"), "jobs script lost unescaped =>");
+        assert!(body.contains("&&"), "jobs script lost unescaped &&");
+        assert!(!body.contains("=&gt;"), "jobs script is HTML-escaped");
+        assert!(!body.contains("&amp;&amp;"), "jobs script is HTML-escaped");
+    }
+
+    /// TC-9b: the grid pricing page keeps the legacy snapshot form and
+    /// defaults, the real pricing wire fields with the L1 freshness rows,
+    /// the fee-split strip reconciled with `/metrics`, no wasm glue, and
+    /// renders its script unescaped through `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_grid_pricing_page_keeps_legacy_form_and_wires() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/grid-pricing"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "grid-pricing-form",
+            "grid-pricing-task",
+            "grid-pricing-model",
+            "grid-pricing-unit",
+            "grid-pricing-fetch-btn",
+            "grid-pricing-panel",
+            "grid-pricing-fee-split-strip",
+            "inference:text",
+            "inference_blended_token",
+            "inference_input_token",
+            "inference_output_token",
+            "gpu_second",
+            "job_flat",
+            "POOLAI_GALAXY_PRICING_FALLBACK_JSON",
+            "/api/v1/grid/pricing?",
+            "task_profile",
+            "model_profile",
+            "unit_key",
+            "market_min_usd_micro",
+            "poolai_quote_usd_micro",
+            "provider_id_at_min",
+            "cached_at_secs",
+            "cache_age_secs",
+            "cache_ttl_secs",
+            "cache_fresh_until_secs",
+            "cache_stale_until_secs",
+            "formatUsdMicro",
+            "formatUnixSecs",
+            "/api/v1/grid/fee-split-metrics",
+            "fee_split_applied_total",
+            "primary_dev_fee_bps",
+            "secondary_admin_fee_min_bps",
+            "secondary_admin_fee_max_bps",
+            "galaxy_fee_split_applied_total",
+            "loadGridPricingSnapshot",
+            "loadGridPricingFeeSplitStrip",
+        ] {
+            assert!(body.contains(marker), "grid pricing page lost {marker}");
+        }
+        // The wasm formatters are gone (TC-6); no legacy write surface.
+        assert!(!body.contains("poolaiUiWasm"));
+        assert!(!body.contains("/ui/wasm/"));
+        assert!(!body.contains("method: 'POST'"));
+        assert!(!body.contains("method: 'PUT'"));
+        assert!(!body.contains("method: 'PATCH'"));
+        assert!(!body.contains("method: 'DELETE'"));
+        // RawScript: inline JS renders verbatim, never HTML-escaped.
+        assert!(body.contains("=>"), "grid pricing script lost unescaped =>");
+        assert!(body.contains("&&"), "grid pricing script lost unescaped &&");
+        assert!(
+            !body.contains("=&gt;"),
+            "grid pricing script is HTML-escaped"
+        );
+        assert!(
+            !body.contains("&amp;&amp;"),
+            "grid pricing script is HTML-escaped"
+        );
+    }
+
+    /// TC-9b: the updates-compat page keeps the legacy server-rendered
+    /// protocol/policy/capability blocks, the four metrics strips
+    /// reconciled with `/metrics`, the verify-release quickstart and the
+    /// matrix link, no wasm glue, and renders its script unescaped
+    /// through `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_updates_compat_page_keeps_legacy_blocks_and_strips() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/updates-compat"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "updates-compat-panel",
+            "updates-compat-coordinator-protocol",
+            "updates-compat-negotiation-status",
+            "updates-compat-policy-mode",
+            "updates-compat-manifest-url",
+            "updates-compat-capability-pk",
+            "updates-compat-edge-verification-strip",
+            "updates-compat-prefetch-strip",
+            "updates-compat-locality-strip",
+            "updates-compat-governance-strip",
+            "updates-compat-verify-cmd",
+            "POOLAI_COORDINATOR_PROTOCOL_VERSION",
+            "POOLAI_UPDATE_POLICY",
+            "POOLAI_RELEASE_MANIFEST_URL",
+            "POOLAI_GALAXY_CAPABILITY_VERIFY_PK_HEX",
+            "POOLAI_CAPABILITY_VERIFY_KEY",
+            "galaxy_capability_unsigned_rejected_total",
+            "poolai-verify-release",
+            "SECURITY_HARDENING.md",
+            "RELEASE_MANIFEST_SAMPLE.md",
+            "/api/v1/grid/edge-verification-metrics",
+            "/api/v1/grid/prefetch-metrics",
+            "/api/v1/grid/locality-metrics",
+            "/api/v1/grid/governance-metrics",
+            "/api/v1/grid/update-policy",
+            "galaxy_fraud_proof_pending_total",
+            "galaxy_prefetch_pull_bytes_total",
+            "galaxy_hot_promote_total",
+            "poolai_advisory_acknowledged_total",
+            "loadUpdatesCompatEdgeVerificationStrip",
+            "loadUpdatesCompatPrefetchStrip",
+            "loadUpdatesCompatLocalityStrip",
+            "loadUpdatesCompatGovernanceStrip",
+        ] {
+            assert!(body.contains(marker), "updates-compat page lost {marker}");
+        }
+        // The wasm strip renderers are gone (TC-6); no legacy write surface.
+        assert!(!body.contains("poolaiUiWasm"));
+        assert!(!body.contains("/ui/wasm/"));
+        assert!(!body.contains("method: 'POST'"));
+        assert!(!body.contains("method: 'PUT'"));
+        assert!(!body.contains("method: 'PATCH'"));
+        assert!(!body.contains("method: 'DELETE'"));
+        // RawScript: inline JS renders verbatim, never HTML-escaped.
+        assert!(
+            body.contains("=>"),
+            "updates-compat script lost unescaped =>"
+        );
+        assert!(
+            body.contains("&&"),
+            "updates-compat script lost unescaped &&"
+        );
+        assert!(
+            !body.contains("=&gt;"),
+            "updates-compat script is HTML-escaped"
+        );
+        assert!(
+            !body.contains("&amp;&amp;"),
+            "updates-compat script is HTML-escaped"
+        );
+    }
+
+    /// TC-9b: the admin topology page keeps the legacy stats strip, cluster
+    /// graph, nodes overview, latency heatmap/matrix, node detail and live
+    /// WebSocket wires, stays read-only (no write methods, no invented
+    /// permission bar), and renders its script unescaped through
+    /// `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_topology_page_keeps_legacy_blocks_and_wires() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/topology"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "Network Topology",
+            "View network topology, latency matrix, and node resources.",
+            "topology-stats-strip",
+            "Cluster Graph",
+            "topology-refresh",
+            "topology-graph-wrap",
+            "topology-graph-svg",
+            "topology-graph-title",
+            "Cluster topology graph",
+            "Edge color: lower latency (greener)",
+            "Topology Overview",
+            "topology-nodes-list",
+            "topology-nodes-tbody",
+            "Node ID",
+            "Available GPU Memory",
+            "Available CPU Cores",
+            "Current Load",
+            "data-topology-node",
+            "View Details",
+            "topology-node-detail",
+            "Node Resources",
+            "Latency Heatmap",
+            "topology-latency-heatmap",
+            "Latency Matrix",
+            "topology-latency-matrix",
+            "topology-latency-tbody",
+            "From Node",
+            "To Node",
+            "Latency (ms)",
+            "No nodes found",
+            "No latency measurements available",
+            "topology-status",
+            "/api/v1/topology'",
+            "/api/v1/topology/nodes'",
+            "/api/v1/topology/latency",
+            "/api/v1/topology/graph?width=",
+            "/api/v1/topology/nodes/' + encodeURIComponent(nodeId)",
+            "/api/v1/ws/metrics?token=",
+            "subscribe_topology",
+            "topology_update",
+            "connectTopologyWebSocket",
+            "PoolAiTopologyGraph",
+            "renderTopologyVisualizations",
+            "fetchTopologyGraphLayout",
+            "heatmap_html",
+            "node_count",
+            "latency_measurements",
+            "last_updated",
+            "available_gpu_memory_mb",
+            "available_memory_mb",
+            "current_load",
+            "formatLoadFraction",
+            "formatLatencyMs",
+            "formatTopologyTimestamp",
+            "loadTopology();",
+        ] {
+            assert!(body.contains(marker), "admin topology page lost {marker}");
+        }
+        // Read-only like legacy: no writes and no wasm glue.
+        assert!(!body.contains("method: 'POST'"));
+        assert!(!body.contains("method: 'PUT'"));
+        assert!(!body.contains("method: 'PATCH'"));
+        assert!(!body.contains("method: 'DELETE'"));
+        assert!(!body.contains("poolaiUiWasm"));
+        assert!(!body.contains("poolaiRenderTopologyStatsStrip"));
+        // RawScript: inline JS renders verbatim, never HTML-escaped.
+        assert!(body.contains("=>"), "topology script lost unescaped =>");
+        assert!(body.contains("&&"), "topology script lost unescaped &&");
+        assert!(!body.contains("=&gt;"), "topology script is HTML-escaped");
+        assert!(
+            !body.contains("&amp;&amp;"),
+            "topology script is HTML-escaped"
+        );
+    }
+
+    /// TC-9b: the admin users page keeps the legacy table, create/edit forms
+    /// and delete confirm, writes create through the existing guarded
+    /// procedure and edit/delete through the guarded axum endpoints (no new
+    /// procedure), mirrors the legacy admin role gate, and renders its
+    /// script unescaped through `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_users_page_keeps_legacy_blocks_wires_and_write_gate() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/users"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "User Management",
+            "users-write-hint",
+            "users-list",
+            "users-tbody",
+            "Username",
+            "Role",
+            "Status",
+            "Created",
+            "Actions",
+            "Loading users",
+            "No users found",
+            "data-user-edit",
+            "data-user-delete",
+            "data-users-write",
+            "user-create-form",
+            "Create New User",
+            "user-username",
+            "user-password",
+            "user-role",
+            "Create User",
+            "user-edit-form",
+            "Edit User",
+            "edit-user-id",
+            "edit-user-username",
+            "edit-user-password",
+            "New Password (leave empty to keep current)",
+            "edit-user-role",
+            "edit-user-active",
+            "Save Changes",
+            "users-status",
+            "Admin",
+            "Operator",
+            "Viewer",
+            "Active",
+            "Inactive",
+            "poolai_role",
+            "Insufficient permissions. Admin role required.",
+            "Read-only: sign in as admin to create, edit or delete users.",
+            "Signed in as admin: user writes allowed (admin:all).",
+            "/api/v1/users'",
+            "/api/v1/users/' + encodeURIComponent(id)",
+            "/api/topcoat/users/create",
+            "method: 'PUT'",
+            "method: 'DELETE'",
+            "Are you sure you want to delete this user?",
+            "User created successfully",
+            "User updated successfully",
+            "User deleted successfully",
+            "Error loading users: ",
+            "Error loading user for edit: ",
+            "Error deleting user: ",
+            "poolai_bootstrap_admin_ack",
+            "loadUsers();",
+        ] {
+            assert!(body.contains(marker), "admin users page lost {marker}");
+        }
+        // Create never bypasses the guarded procedure with a direct POST to
+        // the legacy collection, and no wasm glue survives.
+        assert!(!body.contains("fetchJson('/api/v1/users', {"));
+        assert!(!body.contains("poolaiUiWasm"));
+        // RawScript: inline JS renders verbatim, never HTML-escaped.
+        assert!(body.contains("=>"), "users script lost unescaped =>");
+        assert!(body.contains("&&"), "users script lost unescaped &&");
+        assert!(!body.contains("=&gt;"), "users script is HTML-escaped");
+        assert!(!body.contains("&amp;&amp;"), "users script is HTML-escaped");
+    }
+
+    /// TC-9b: the admin config page keeps the legacy six tabs and forms,
+    /// reads `GET /api/v1/config`, saves by merging into the freshly
+    /// fetched document through the guarded axum `PUT /api/v1/config`
+    /// (no new procedure), mirrors the legacy admin role gate, and
+    /// renders its script unescaped through `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_config_page_keeps_legacy_tabs_wires_and_write_gate() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let body = client
+            .get(format!("{base}/admin/config"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "System Configuration",
+            "config-write-hint",
+            "config-content",
+            "config-status",
+            "config-tab-general",
+            "config-tab-performance",
+            "config-tab-gpu",
+            "config-tab-security",
+            "config-tab-monitoring",
+            "config-tab-health",
+            "data-tab=\"general\"",
+            "data-tab=\"performance\"",
+            "data-tab=\"gpu\"",
+            "data-tab=\"security\"",
+            "data-tab=\"monitoring\"",
+            "data-tab=\"health\"",
+            "General",
+            "Performance",
+            "GPU",
+            "Security",
+            "Monitoring",
+            "Health",
+            "Loading configuration",
+            "generalConfigForm",
+            "performanceConfigForm",
+            "securityConfigForm",
+            "monitoringConfigForm",
+            "gpuConfigForm",
+            "healthConfigForm",
+            "configName",
+            "System Name",
+            "configLogLevel",
+            "Log Level",
+            "configMaxWorkers",
+            "Max Workers",
+            "configQueueSize",
+            "Queue Size",
+            "configMetricsInterval",
+            "configPoolMaxWorkers",
+            "Pool Max Workers",
+            "configPoolQueueSize",
+            "Pool Queue Size",
+            "configPoolAutoScaling",
+            "Auto Scaling",
+            "configPoolScalingThreshold",
+            "Scaling Threshold (0.0-1.0)",
+            "configPoolRequestTimeout",
+            "Request Timeout (seconds)",
+            "configHttpsEnabled",
+            "Enable HTTPS",
+            "configHttpsCertPath",
+            "Certificate Path",
+            "configHttpsKeyPath",
+            "Key Path",
+            "configMetricsIntervalMon",
+            "configAlertThreshold",
+            "Alert Threshold (0.0-1.0)",
+            "configRetentionDays",
+            "Retention Days",
+            "configDetailedLogging",
+            "Detailed Logging",
+            "configGpuEnabled",
+            "Enable GPU",
+            "configGpuMemoryLimit",
+            "GPU Memory Limit (MB)",
+            "configGpuTemperatureLimit",
+            "configGpuPowerLimit",
+            "Power Limit (Watts)",
+            "configGpuCount",
+            "GPU Count",
+            "configExpectedWorkers",
+            "Expected Workers",
+            "Number of workers expected for health checks",
+            "Save Configuration",
+            "data-config-write",
+            "poolai_role",
+            "Insufficient permissions. Admin role required.",
+            "Read-only: sign in as admin to save configuration.",
+            "Signed in as admin: configuration writes allowed (admin:all).",
+            "configFetchJson('/api/v1/config')",
+            "method: 'PUT'",
+            "Configuration saved successfully",
+            "Error saving configuration: ",
+            "Error loading configuration: ",
+            "Unknown tab: ",
+            "loadConfigTab('general');",
+        ] {
+            assert!(body.contains(marker), "admin config page lost {marker}");
+        }
+        // No invented Topcoat procedure and no wasm glue survives.
+        assert!(!body.contains("/api/topcoat/config"));
+        assert!(!body.contains("poolaiUiWasm"));
+        // RawScript: inline JS renders verbatim, never HTML-escaped.
+        assert!(body.contains("=>"), "config script lost unescaped =>");
+        assert!(body.contains("&&"), "config script lost unescaped &&");
+        assert!(!body.contains("=&gt;"), "config script is HTML-escaped");
+        assert!(
+            !body.contains("&amp;&amp;"),
+            "config script is HTML-escaped"
+        );
+    }
+
+    /// TC-9b: the home and login pages (the last legacy pages) keep their
+    /// legacy blocks, client auth gate, power/login/OAuth2 wires and
+    /// localStorage keys, invent no Topcoat procedure, and render their
+    /// scripts unescaped through `RawScript`.
+    #[tokio::test]
+    async fn home_and_login_pages_keep_legacy_blocks_wires_and_auth_gate() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let home_body = client
+            .get(format!("{base}/ui"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "Home - PoolAI",
+            "Base:",
+            "/api/v1/status",
+            "Pages under",
+            "Open read-only dashboard",
+            "PoolAI power",
+            "Dev-stand shutdown/reboot (no host reboot).",
+            "home-power-shutdown",
+            "home-power-reboot",
+            "home-power-status",
+            "Quick links",
+            "/ui/metrics",
+            "/ui/workers",
+            "/ui/libs",
+            "/ui/vm",
+            "/ui/raid",
+            "home-admin-quick",
+            "Notes",
+            "Write operations are available for authenticated users with appropriate permissions.",
+            "homeRequireAuth",
+            "window.location.href = '/ui/auth'",
+            "fetch('/api/v1/refresh'",
+            "'authorization': 'Bearer ' + token",
+            "fetch('/api/v1/ops/power'",
+            "poolai.home.lastPower",
+            "poolai.home.lastLaunch",
+            "Power action failed",
+        ] {
+            assert!(home_body.contains(marker), "home page lost {marker}");
+        }
+        // The Admin quick link is enterprise-only, like legacy.
+        if cfg!(feature = "enterprise") {
+            assert!(home_body.contains("const homeEnterprise = true"));
+            assert!(home_body.contains("link.href = '/ui/admin'"));
+        } else {
+            assert!(home_body.contains("const homeEnterprise = false"));
+        }
+        assert!(!home_body.contains("/api/topcoat/"));
+        assert!(!home_body.contains("poolaiUiWasm"));
+        assert!(home_body.contains("=>"), "home script lost unescaped =>");
+        assert!(home_body.contains("&&"), "home script lost unescaped &&");
+        assert!(!home_body.contains("=&gt;"), "home script is HTML-escaped");
+        assert!(
+            !home_body.contains("&amp;&amp;"),
+            "home script is HTML-escaped"
+        );
+
+        // Both legacy login routes serve the same page.
+        for path in ["/ui/auth", "/ui/login"] {
+            let body = client
+                .get(format!("{base}{path}"))
+                .send()
+                .await
+                .unwrap()
+                .text()
+                .await
+                .unwrap();
+            for marker in [
+                "Login - PoolAI",
+                "Skip to main content",
+                "auth_main",
+                "loginForm",
+                "username",
+                "password",
+                "loginBtn",
+                "autocomplete=\"username\"",
+                "autocomplete=\"current-password\"",
+                "oauth2-providers",
+                "Test accounts:",
+                "Admin: admin / admin123",
+                "Operator: operator / op123",
+                "Viewer: viewer / view123",
+                "fetch('/api/v1/login'",
+                "poolai_token",
+                "poolai_user",
+                "poolai_role",
+                "poolai_token_exp",
+                "poolai_bootstrap_admin_show",
+                "bootstrap_default_admin",
+                "expires_in",
+                "Logging in…",
+                "Login failed",
+                "checkOAuth2Callback",
+                "OAuth2 authentication failed: ",
+                "Failed to process OAuth2 token: ",
+                "fetch('/api/enterprise/security/oauth2/providers')",
+                "'/api/enterprise/auth/' + provider",
+                "Or sign in with:",
+                "Sign in with ' + label",
+                "window.location.href = '/ui'",
+            ] {
+                assert!(body.contains(marker), "{path} lost {marker}");
+            }
+            assert!(!body.contains("/api/topcoat/"));
+            assert!(!body.contains("poolaiUiWasm"));
+            assert!(body.contains("=>"), "{path} script lost unescaped =>");
+            assert!(body.contains("&&"), "{path} script lost unescaped &&");
+            assert!(!body.contains("=&gt;"), "{path} script is HTML-escaped");
+            assert!(
+                !body.contains("&amp;&amp;"),
+                "{path} script is HTML-escaped"
+            );
+        }
     }
 }
