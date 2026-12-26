@@ -120,3 +120,87 @@ fn e2e_visual_axe_parity_ph_s1055() {
 
     assert!(Path::new("crates/poolai-ui-core/src/e2e_visual_axe_depth.rs").is_file());
 }
+
+/// TC-9d: Playwright selectors target the Topcoat DOM. Every `#id` used by
+/// the browser specs must exist in the Topcoat render source
+/// (`src/ui/topcoat_ui.rs`, static view or its inline scripts), and the
+/// legacy `/ui/admin/*` shell selectors must not come back.
+#[test]
+fn e2e_selectors_target_topcoat_dom_tc9d() {
+    let topcoat = include_str!("../src/ui/topcoat_ui.rs");
+    let specs: [(&str, &str); 5] = [
+        ("admin.spec.ts", include_str!("../e2e/tests/admin.spec.ts")),
+        ("a11y.spec.ts", include_str!("../e2e/tests/a11y.spec.ts")),
+        (
+            "visual.spec.ts",
+            include_str!("../e2e/tests/visual.spec.ts"),
+        ),
+        ("smoke.spec.ts", include_str!("../e2e/tests/smoke.spec.ts")),
+        ("helpers.ts", include_str!("../e2e/tests/helpers.ts")),
+    ];
+    // Vision map page is not a Topcoat page; its axe excludes stay legacy.
+    const NON_TOPCOAT_IDS: &[&str] = &["map-starfield"];
+    const LEGACY_SELECTORS: &[&str] = &[
+        ".admin-table",
+        ".admin-main",
+        ".admin-fetch-error",
+        ".admin-empty-state",
+        ".admin-stats-grid",
+        ".lease-owner-cell",
+        ".lease-epoch-cell",
+        "#admin_main_content",
+        "#system-overview",
+        "#tenants-list",
+        "#workers-list",
+        "#vm-instances",
+        "#monitoring-content",
+        "#audit-events",
+        "#instances-list",
+        "#createUserModal",
+        "#createVmModal",
+        "data-i18n=",
+        "poolaiUiWasm",
+        "poolaiApplyTheme",
+    ];
+
+    for (name, spec) in specs {
+        for legacy in LEGACY_SELECTORS {
+            assert!(
+                !spec.contains(legacy),
+                "{name} still targets legacy selector {legacy} (TC-9d)"
+            );
+        }
+        let bytes = spec.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            if bytes[i] == b'#' && i + 1 < bytes.len() && bytes[i + 1].is_ascii_alphabetic() {
+                let start = i + 1;
+                let mut end = start;
+                while end < bytes.len()
+                    && (bytes[end].is_ascii_alphanumeric()
+                        || bytes[end] == b'-'
+                        || bytes[end] == b'_')
+                {
+                    end += 1;
+                }
+                let id = &spec[start..end];
+                if !NON_TOPCOAT_IDS.contains(&id) {
+                    assert!(
+                        topcoat.contains(id),
+                        "{name} selector #{id} not in Topcoat DOM source (TC-9d)"
+                    );
+                }
+                i = end;
+            } else {
+                i += 1;
+            }
+        }
+    }
+
+    // Axe html-has-lang: every Topcoat page renders lang="en".
+    assert!(
+        !topcoat.contains("<html>"),
+        "Topcoat page without lang attribute (axe html-has-lang)"
+    );
+    assert!(topcoat.contains("<html lang=\"en\">"));
+}

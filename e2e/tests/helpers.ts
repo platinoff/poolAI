@@ -77,54 +77,48 @@ export async function expectVisualLang(
   page: Page,
   lang: VisualLang,
 ): Promise<void> {
-  await expect(page.locator("html")).toHaveAttribute(
-    "lang",
-    lang === "uk" ? "uk" : "en",
+  // TC-9d: Topcoat pages render a fixed lang="en" and have no theme/i18n
+  // switch yet (legacy poolai_ui_lang is not read), so every matrix variant
+  // currently renders English. The primed preference is kept so the matrix
+  // starts asserting the real locale again once Topcoat gains i18n.
+  void lang;
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+}
+
+/**
+ * TC-9d Topcoat settled predicate: the region rendered its wire result.
+ * Topcoat admin pages render plain tables / <pre> wire dumps / cards /
+ * forms via textContent, or a bare text node for empty and error states
+ * ("No tenants found", "fetch error: …"); the initial state is empty or a
+ * "Loading …" placeholder. Settled = non-empty text with no Loading
+ * placeholder left anywhere in the region.
+ */
+async function waitForTopcoatRegionSettled(
+  page: Page,
+  contentSelector: string,
+  timeoutMs: number,
+): Promise<void> {
+  const content = page.locator(contentSelector);
+  await content.waitFor({ state: "attached", timeout: 20_000 });
+  await page.waitForFunction(
+    (selector: string) => {
+      const region = document.querySelector(selector);
+      if (!region) return false;
+      const text = (region.textContent ?? "").trim();
+      return text.length > 0 && !/loading/i.test(text);
+    },
+    contentSelector,
+    { timeout: timeoutMs },
   );
 }
 
-/** Wait until admin region finished loading and danger buttons have stable contrast. */
+/** Wait until the Topcoat admin region finished loading (axe-ready). */
 export async function waitForAdminAxeReady(
   page: Page,
   contentSelector: string,
 ): Promise<void> {
-  const root = contentSelector.startsWith("#")
-    ? contentSelector.slice(1)
-    : contentSelector;
   await page.evaluate(() => document.fonts?.ready);
-  await page.waitForFunction(
-    (regionId: string) => {
-      const region = document.getElementById(regionId);
-      if (!region) return false;
-      const section = region.closest(".admin-section") ?? region.parentElement;
-      const settled =
-        region.querySelector(".admin-table tbody tr") ||
-        region.querySelector("#audit-events-table") ||
-        region.querySelector(".admin-fetch-error") ||
-        region.querySelector(".admin-card") ||
-        region.querySelector(".admin-form") ||
-        region.querySelector("form") ||
-        (region.querySelector(".muted") &&
-          !/loading/i.test(region.textContent ?? "")) ||
-        (section?.querySelector(".admin-filters input, .admin-filters select") &&
-          region.querySelector(".admin-table-container, .admin-table"));
-      if (!settled) return false;
-      const buttons = region.querySelectorAll<HTMLButtonElement>(
-        "button.btn.btn-danger",
-      );
-      if (!buttons.length) return true;
-      return Array.from(buttons).every((el) => {
-        const s = getComputedStyle(el);
-        return (
-          s.color === "rgb(255, 255, 255)" &&
-          s.webkitTextFillColor === "rgb(255, 255, 255)" &&
-          Number(s.opacity) === 1
-        );
-      });
-    },
-    root,
-    { timeout: 20_000 },
-  );
+  await waitForTopcoatRegionSettled(page, contentSelector, 20_000);
   await page.evaluate(
     () =>
       new Promise<void>((resolve) => {
@@ -133,21 +127,12 @@ export async function waitForAdminAxeReady(
   );
 }
 
-/** Wait until admin shell and primary content region are ready (table, empty, or error). */
+/** Wait until the Topcoat admin content region rendered (table, empty, or error). */
 export async function waitForAdminContentReady(
   page: Page,
   contentSelector: string,
 ): Promise<void> {
-  const content = page.locator(contentSelector);
-  await content.waitFor({ state: "attached", timeout: 20_000 });
-  await expect(
-    content
-      .locator(
-        ".admin-table, .admin-fetch-error, .admin-card, .admin-form, form, .stat-item, .admin-panel-body",
-      )
-      .first()
-      .or(content.locator(".muted").filter({ hasNot: page.locator("#dash-refreshed-at") }).first()),
-  ).toBeVisible({ timeout: 30_000 });
+  await waitForTopcoatRegionSettled(page, contentSelector, 30_000);
   await page.evaluate(() => document.fonts?.ready);
 }
 
@@ -201,7 +186,7 @@ export const TOPOLOGY_VISUAL_MASKS = [
   "#topology-latency-heatmap",
   "#topology-nodes-tbody",
   "#topology-latency-tbody",
-  ".admin-stats-grid",
+  "#topology-stats-strip",
 ] as const;
 
 /** Mask live charts / dynamic regions before visual snapshots (PH-S11 / PH-S13). */

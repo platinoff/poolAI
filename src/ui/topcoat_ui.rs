@@ -196,7 +196,7 @@ fn page_doc<'a>(cx: &'a Cx, title: &'a str, script: String) -> impl View + 'a {
     let _ = cx;
     view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>(title)</title></head>
             <body>
                 <div id="data"></div>
@@ -288,7 +288,7 @@ async fn memory(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Memory")</title></head>
             <body>
                 <div id="data"></div>
@@ -296,10 +296,10 @@ async fn memory(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <div id="data3"></div>
                 <form id="memory-register">
                     <h2>("Register shard")</h2>
-                    <input id="memory-artifact-id" placeholder="artifact_id" required="required">
-                    <input id="memory-version" placeholder="version" required="required">
-                    <input id="memory-shard-id" placeholder="shard_id (optional)">
-                    <input id="memory-raid-name" placeholder="raid_logical_name (optional)">
+                    <input id="memory-artifact-id" placeholder="artifact_id" aria-label="artifact_id" required="required">
+                    <input id="memory-version" placeholder="version" aria-label="version" required="required">
+                    <input id="memory-shard-id" placeholder="shard_id (optional)" aria-label="shard_id (optional)">
+                    <input id="memory-raid-name" placeholder="raid_logical_name (optional)" aria-label="raid_logical_name (optional)">
                     <button type="submit">("Register")</button>
                     <p id="memory-register-status" role="status"></p>
                 </form>
@@ -436,21 +436,21 @@ async fn workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Workers")</title></head>
             <body>
                 <div id="data"></div>
                 <form id="worker-create">
                     <h2>("Create worker")</h2>
-                    <input id="worker-id" placeholder="worker_id" required="required">
-                    <input id="worker-max-concurrent" placeholder="max_concurrent_requests (default 10)">
-                    <input id="worker-timeout" placeholder="request_timeout_ms (default 5000)">
+                    <input id="worker-id" placeholder="worker_id" aria-label="worker_id" required="required">
+                    <input id="worker-max-concurrent" placeholder="max_concurrent_requests (default 10)" aria-label="max_concurrent_requests (default 10)">
+                    <input id="worker-timeout" placeholder="request_timeout_ms (default 5000)" aria-label="request_timeout_ms (default 5000)">
                     <button type="submit">("Create")</button>
                     <p id="worker-create-status" role="status"></p>
                 </form>
                 <form id="worker-delete">
                     <h2>("Delete worker")</h2>
-                    <input id="worker-delete-id" placeholder="worker_id" required="required">
+                    <input id="worker-delete-id" placeholder="worker_id" aria-label="worker_id" required="required">
                     <button type="submit">("Delete")</button>
                     <p id="worker-delete-status" role="status"></p>
                 </form>
@@ -496,14 +496,14 @@ async fn libs(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Libraries")</title></head>
             <body>
                 <div id="data"></div>
                 <form id="lib-install">
                     <h2>("Install library")</h2>
-                    <input id="lib-name" placeholder="name" required="required">
-                    <input id="lib-version" placeholder="version (default latest)">
+                    <input id="lib-name" placeholder="name" aria-label="name" required="required">
+                    <input id="lib-version" placeholder="version (default latest)" aria-label="version (default latest)">
                     <button type="submit">("Install")</button>
                     <p id="lib-install-status" role="status"></p>
                 </form>
@@ -559,14 +559,14 @@ async fn vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("VM Instances")</title></head>
             <body>
                 <div id="data"></div>
                 <form id="vm-create">
                     <h2>("Create VM instance")</h2>
-                    <input id="vm-name" placeholder="name" required="required">
-                    <select id="vm-isolation">
+                    <input id="vm-name" placeholder="name" aria-label="name" required="required">
+                    <select id="vm-isolation" aria-label="isolation">
                         <option value="ProcessSandbox">"ProcessSandbox"</option>
                         <option value="HardwareVm">"HardwareVm"</option>
                     </select>
@@ -575,14 +575,14 @@ async fn vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 </form>
                 <form id="vm-delete">
                     <h2>("Delete VM instance")</h2>
-                    <input id="vm-delete-id" placeholder="instance id (uuid)" required="required">
+                    <input id="vm-delete-id" placeholder="instance id (uuid)" aria-label="instance id (uuid)" required="required">
                     <button type="submit">("Delete")</button>
                     <p id="vm-delete-status" role="status"></p>
                 </form>
                 <form id="vm-action">
                     <h2>("VM action")</h2>
-                    <input id="vm-action-id" placeholder="instance id (uuid)" required="required">
-                    <select id="vm-action-op">
+                    <input id="vm-action-id" placeholder="instance id (uuid)" aria-label="instance id (uuid)" required="required">
+                    <select id="vm-action-op" aria-label="action">
                         <option value="start">"start"</option>
                         <option value="stop">"stop"</option>
                         <option value="restart">"restart"</option>
@@ -637,20 +637,20 @@ async fn raid(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("RAID Artifacts")</title></head>
             <body>
                 <div id="data"></div>
                 <form id="raid-create">
                     <h2>("Store artifact")</h2>
-                    <input id="raid-name" placeholder="name" required="required">
-                    <textarea id="raid-data" placeholder="base64 data" required="required"></textarea>
+                    <input id="raid-name" placeholder="name" aria-label="name" required="required">
+                    <textarea id="raid-data" placeholder="base64 data" aria-label="base64 data" required="required"></textarea>
                     <button type="submit">("Store")</button>
                     <p id="raid-create-status" role="status"></p>
                 </form>
                 <form id="raid-delete">
                     <h2>("Delete artifact")</h2>
-                    <input id="raid-delete-id" placeholder="artifact id (uuid)" required="required">
+                    <input id="raid-delete-id" placeholder="artifact id (uuid)" aria-label="artifact id (uuid)" required="required">
                     <button type="submit">("Delete")</button>
                     <p id="raid-delete-status" role="status"></p>
                 </form>
@@ -668,7 +668,7 @@ async fn help(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Help")</title></head>
             <body>
                 <h1>("Help")</h1>
@@ -856,7 +856,7 @@ async fn home(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Home - PoolAI")</title></head>
             <body>
                 <h1>("Home")</h1>
@@ -1082,7 +1082,7 @@ fn login_view(cx: &Cx) -> impl View + '_ {
     let _ = cx;
     view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Login - PoolAI")</title></head>
             <body>
                 <a href="#auth_main" class="skip_link">("Skip to main content")</a>
@@ -1194,7 +1194,7 @@ async fn admin_workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Worker Management")</title></head>
             <body>
                 <h1>("Worker Management")</h1>
@@ -1202,15 +1202,15 @@ async fn admin_workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <div id="data"></div>
                 <form id="aw-create">
                     <h3>("Create worker")</h3>
-                    <input id="aw-worker-id" placeholder="worker_id (alphanumeric, - and _)" required="required">
-                    <input id="aw-max-concurrent" placeholder="max_concurrent_requests (default 10)">
-                    <input id="aw-timeout" placeholder="request_timeout_ms (default 5000)">
+                    <input id="aw-worker-id" placeholder="worker_id (alphanumeric, - and _)" aria-label="worker_id (alphanumeric, - and _)" required="required">
+                    <input id="aw-max-concurrent" placeholder="max_concurrent_requests (default 10)" aria-label="max_concurrent_requests (default 10)">
+                    <input id="aw-timeout" placeholder="request_timeout_ms (default 5000)" aria-label="request_timeout_ms (default 5000)">
                     <button type="submit">("Create")</button>
                     <p id="aw-create-status" role="status"></p>
                 </form>
                 <form id="aw-delete">
                     <h3>("Delete worker")</h3>
-                    <input id="aw-delete-id" placeholder="worker_id" required="required">
+                    <input id="aw-delete-id" placeholder="worker_id" aria-label="worker_id" required="required">
                     <button type="submit">("Delete")</button>
                     <p id="aw-delete-status" role="status"></p>
                 </form>
@@ -1407,7 +1407,7 @@ async fn admin_instances(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Model Instances")</title></head>
             <body>
                 <h1>("Model Instances")</h1>
@@ -1500,7 +1500,7 @@ async fn admin_dashboard(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Admin Dashboard")</title></head>
             <body>
                 <h1>("Admin Dashboard")</h1>
@@ -1595,7 +1595,7 @@ async fn admin_audit(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Audit Logs")</title></head>
             <body>
                 <h1>("Audit Logs")</h1>
@@ -1813,7 +1813,7 @@ async fn admin_tenants(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Tenant Management")</title></head>
             <body>
                 <h1>("Tenant Management")</h1>
@@ -1822,25 +1822,25 @@ async fn admin_tenants(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 <div id="data"></div>
                 <h2>("Create tenant")</h2>
                 <form id="tenant-create-form">
-                    <input id="tenant-create-name" placeholder="tenant name" required="required">
-                    <input id="tenant-create-max-workers" type="number" min="0" placeholder="max workers">
-                    <input id="tenant-create-max-memory" type="number" min="0" placeholder="max memory (MB)">
-                    <input id="tenant-create-max-cpu" type="number" min="0" placeholder="max CPU cores">
-                    <input id="tenant-create-max-storage" type="number" min="0" placeholder="max storage (MB)">
-                    <input id="tenant-create-max-vm" type="number" min="0" placeholder="max VM instances">
+                    <input id="tenant-create-name" placeholder="tenant name" aria-label="tenant name" required="required">
+                    <input id="tenant-create-max-workers" type="number" min="0" placeholder="max workers" aria-label="max workers">
+                    <input id="tenant-create-max-memory" type="number" min="0" placeholder="max memory (MB)" aria-label="max memory (MB)">
+                    <input id="tenant-create-max-cpu" type="number" min="0" placeholder="max CPU cores" aria-label="max CPU cores">
+                    <input id="tenant-create-max-storage" type="number" min="0" placeholder="max storage (MB)" aria-label="max storage (MB)">
+                    <input id="tenant-create-max-vm" type="number" min="0" placeholder="max VM instances" aria-label="max VM instances">
                     <label><input id="tenant-create-active" type="checkbox">("Active")</label>
                     <button type="submit">("Create")</button>
                     <p id="tenant-create-status" role="status"></p>
                 </form>
                 <h2>("Edit tenant")</h2>
                 <form id="tenant-edit-form">
-                    <input id="tenant-edit-id" placeholder="tenant id (UUID)" required="required">
+                    <input id="tenant-edit-id" placeholder="tenant id (UUID)" aria-label="tenant id (UUID)" required="required">
                     <button type="button" id="tenant-edit-load">("Load")</button>
-                    <input id="tenant-edit-max-workers" type="number" min="0" placeholder="max workers">
-                    <input id="tenant-edit-max-memory" type="number" min="0" placeholder="max memory (MB)">
-                    <input id="tenant-edit-max-cpu" type="number" min="0" placeholder="max CPU cores">
-                    <input id="tenant-edit-max-storage" type="number" min="0" placeholder="max storage (MB)">
-                    <input id="tenant-edit-max-vm" type="number" min="0" placeholder="max VM instances">
+                    <input id="tenant-edit-max-workers" type="number" min="0" placeholder="max workers" aria-label="max workers">
+                    <input id="tenant-edit-max-memory" type="number" min="0" placeholder="max memory (MB)" aria-label="max memory (MB)">
+                    <input id="tenant-edit-max-cpu" type="number" min="0" placeholder="max CPU cores" aria-label="max CPU cores">
+                    <input id="tenant-edit-max-storage" type="number" min="0" placeholder="max storage (MB)" aria-label="max storage (MB)">
+                    <input id="tenant-edit-max-vm" type="number" min="0" placeholder="max VM instances" aria-label="max VM instances">
                     <label><input id="tenant-edit-active" type="checkbox">("Active")</label>
                     <button type="submit">("Update")</button>
                     <p id="tenant-edit-status" role="status"></p>
@@ -1914,7 +1914,7 @@ async fn admin_ai_ml(cx: &Cx) -> topcoat::Result<impl View + '_> {
     };
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("AI / ML")</title></head>
             <body>
                 <h1>("AI / ML")</h1>
@@ -1933,7 +1933,7 @@ async fn admin_telegram_seats(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Telegram seats")</title></head>
             <body>
                 <h1>("Telegram seats")</h1>
@@ -2082,7 +2082,7 @@ async fn admin_seed_inventory(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Seed inventory")</title></head>
             <body>
                 <h1>("Seed inventory")</h1>
@@ -2580,7 +2580,7 @@ async fn admin_security(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Security Management")</title></head>
             <body>
                 <h1>("Security Management")</h1>
@@ -2674,14 +2674,14 @@ async fn admin_security_advisories(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Security advisories")</title></head>
             <body>
                 <h1>("Security advisories")</h1>
                 <p>("Galaxy §9.6 advisory stub list; acknowledge records audit metric (PH-S573).")</p>
                 <div id="data"></div>
                 <form id="advisory-ack-form">
-                    <input id="advisory-ack-id" placeholder="advisory id (e.g. CVE-2026-0001)" required="required">
+                    <input id="advisory-ack-id" placeholder="advisory id (e.g. CVE-2026-0001)" aria-label="advisory id (e.g. CVE-2026-0001)" required="required">
                     <button type="submit">("Acknowledge")</button>
                     <p id="advisory-ack-status" role="status"></p>
                 </form>
@@ -2698,7 +2698,7 @@ async fn admin_grid_verification(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Grid verification")</title></head>
             <body>
                 <h1>("Grid verification")</h1>
@@ -2720,7 +2720,7 @@ async fn admin_grid_replication_pricing(cx: &Cx) -> topcoat::Result<impl View + 
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Grid replication/pricing")</title></head>
             <body>
                 <h1>("Grid replication/pricing")</h1>
@@ -2743,7 +2743,7 @@ async fn admin_payout_batch(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Payout batch")</title></head>
             <body>
                 <h1>("Payout batch")</h1>
@@ -2840,7 +2840,7 @@ async fn admin_network_profiles(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Network profiles")</title></head>
             <body>
                 <h1>("Network profiles")</h1>
@@ -2880,15 +2880,15 @@ async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("VM Management")</title></head>
             <body>
                 <h1>("VM Management")</h1>
                 <div id="data"></div>
                 <form id="vm-create">
                     <h2>("Create VM instance")</h2>
-                    <input id="vm-name" placeholder="name" required="required">
-                    <select id="vm-isolation">
+                    <input id="vm-name" placeholder="name" aria-label="name" required="required">
+                    <select id="vm-isolation" aria-label="isolation">
                         <option value="ProcessSandbox">"ProcessSandbox"</option>
                         <option value="HardwareVm">"HardwareVm"</option>
                     </select>
@@ -2897,14 +2897,14 @@ async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
                 </form>
                 <form id="vm-delete">
                     <h2>("Delete VM instance")</h2>
-                    <input id="vm-delete-id" placeholder="instance id (uuid)" required="required">
+                    <input id="vm-delete-id" placeholder="instance id (uuid)" aria-label="instance id (uuid)" required="required">
                     <button type="submit">("Delete")</button>
                     <p id="vm-delete-status" role="status"></p>
                 </form>
                 <form id="vm-action">
                     <h2>("VM action")</h2>
-                    <input id="vm-action-id" placeholder="instance id (uuid)" required="required">
-                    <select id="vm-action-op">
+                    <input id="vm-action-id" placeholder="instance id (uuid)" aria-label="instance id (uuid)" required="required">
+                    <select id="vm-action-op" aria-label="action">
                         <option value="start">"start"</option>
                         <option value="stop">"stop"</option>
                         <option value="restart">"restart"</option>
@@ -3197,7 +3197,7 @@ async fn admin_monitoring(cx: &Cx) -> topcoat::Result<impl View + '_> {
     };
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Monitoring Dashboard")</title></head>
             <body>
                 <h1>("Monitoring Dashboard")</h1>
@@ -3572,7 +3572,7 @@ async fn admin_jobs(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Jobs")</title></head>
             <body>
                 <h1>("Jobs")</h1>
@@ -3783,7 +3783,7 @@ async fn admin_grid_pricing(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Grid pricing")</title></head>
             <body>
                 <h1>("Grid pricing")</h1>
@@ -3950,7 +3950,7 @@ async fn admin_updates_compat(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let manifest_url = release_manifest_url_from_env().unwrap_or_else(|| "—".to_string());
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Updates & compatibility")</title></head>
             <body>
                 <div id="updates-compat-panel">
@@ -4462,7 +4462,7 @@ async fn admin_topology(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Topology")</title></head>
             <body>
                 <h1>("Network Topology")</h1>
@@ -4744,7 +4744,7 @@ async fn admin_users(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("User Management")</title></head>
             <body>
                 <h1>("User Management")</h1>
@@ -5145,7 +5145,7 @@ async fn admin_config(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("System Configuration")</title></head>
             <body>
                 <h1>("System Configuration")</h1>
@@ -5375,7 +5375,7 @@ async fn admin_libs_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("Library Management")</title></head>
             <body>
                 <h1>("Library Management")</h1>
@@ -5730,7 +5730,7 @@ async fn admin_raid_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     let _ = cx;
     Ok(view! {
         <!DOCTYPE html>
-        <html>
+        <html lang="en">
             <head><title>("RAID Management")</title></head>
             <body>
                 <h1>("RAID Management")</h1>

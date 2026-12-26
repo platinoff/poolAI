@@ -7,8 +7,7 @@ test.describe("PoolAI UI smoke (S23)", () => {
 
     await page.goto("/admin/users");
     await expect(page.locator("#users-list")).toBeVisible({ timeout: 20_000 });
-    await expect(
-      page.locator(".admin-table, #users-list .muted"),
-    ).toBeVisible();
+    // Topcoat users page renders a plain table (TC-9d), no legacy shell.
+    await expect(page.locator("#users-list table")).toBeVisible();
   });
 });

@@ -14,19 +14,19 @@ const AXE_TAGS = [
   "wcag22aa",
 ];
 
-/** FM-031: admin shell routes (aligned with `bin/pa11y-ci.sh` ADMIN_URLS). */
+/** FM-031: Topcoat admin routes (aligned with `bin/pa11y-ci.sh` ADMIN_URLS); waitFor = Topcoat content region (TC-9d). */
 const ADMIN_AXE_PAGES: { path: string; waitFor: string }[] = [
   { path: "/admin/users", waitFor: "#users-list" },
   { path: "/admin/security", waitFor: "#security-content" },
   { path: "/admin/config", waitFor: "#config-content" },
-  { path: "/admin/tenants", waitFor: "#tenants-list" },
+  { path: "/admin/tenants", waitFor: "#data" },
   /** PH-S45: audit filters + table enhance; settled via `waitForAdminAxeReady`. */
-  { path: "/admin/audit", waitFor: "#audit-events" },
-  { path: "/admin/monitoring", waitFor: "#monitoring-content" },
-  { path: "/admin/instances", waitFor: "#instances-list" },
+  { path: "/admin/audit", waitFor: "#data" },
+  { path: "/admin/monitoring", waitFor: "#monitoring-dashboards" },
+  { path: "/admin/instances", waitFor: "#data" },
   { path: "/admin/topology", waitFor: "#topology-nodes-list" },
-  { path: "/admin/vm", waitFor: "#vm-instances" },
-  { path: "/admin/workers", waitFor: "#workers-list" },
+  { path: "/admin/vm", waitFor: "#data" },
+  { path: "/admin/workers", waitFor: "#data" },
   { path: "/admin/jobs", waitFor: "#jobs-list" },
   {
     path: "/admin/updates-compat",
@@ -34,19 +34,19 @@ const ADMIN_AXE_PAGES: { path: string; waitFor: string }[] = [
   },
   {
     path: "/admin/network-profiles",
-    waitFor: "#network-profiles-panel",
+    waitFor: "#data",
   },
   {
     path: "/admin/seed-inventory",
-    waitFor: "#seed-inventory-panel",
+    waitFor: "#data",
   },
   {
     path: "/admin/security-advisories",
-    waitFor: "#security-advisories-panel",
+    waitFor: "#data",
   },
   {
     path: "/admin/payout-batch",
-    waitFor: "#payout-batch-panel",
+    waitFor: "#data",
   },
   { path: "/admin/libs", waitFor: "#libraries-list" },
   { path: "/admin/raid", waitFor: "#raid-admin" },
@@ -60,10 +60,10 @@ const HC_AXE_PAGES: {
 }[] = [
   { path: "/ui/login", waitFor: "#loginForm", auth: false },
   { path: "/admin/users", waitFor: "#users-list", auth: true },
-  { path: "/admin/monitoring", waitFor: "#monitoring-content", auth: true },
+  { path: "/admin/monitoring", waitFor: "#monitoring-dashboards", auth: true },
   { path: "/admin/config", waitFor: "#config-content", auth: true },
   { path: "/admin/jobs", waitFor: "#jobs-list", auth: true },
-  { path: "/admin/tenants", waitFor: "#tenants-list", auth: true },
+  { path: "/admin/tenants", waitFor: "#data", auth: true },
 ];
 
 test.describe("axe accessibility (S33, FM-031)", () => {
@@ -81,7 +81,7 @@ test.describe("axe accessibility (S33, FM-031)", () => {
       await waitForAdminAxeReady(page, waitFor);
       const results = await new AxeBuilder({ page })
         .withTags(AXE_TAGS)
-        .exclude('.modal[aria-hidden="true"], #poolai-bootstrap-banner-host[hidden]')
+        .exclude('#poolai-bootstrap-banner-host[hidden]')
         .analyze();
       expect(criticalAndSerious(results.violations)).toEqual([]);
     });
@@ -100,20 +100,15 @@ test.describe("axe high-contrast color-contrast (PH-S14)", () => {
       await page.goto(path);
       await page.locator(waitFor).waitFor({ state: "visible", timeout: 20_000 });
       if (auth) {
-        await page.evaluate(() => {
-          const w = window as Window & {
-            poolaiApplyTheme?: (t: string) => void;
-          };
-          w.poolaiApplyTheme?.("high-contrast");
-        });
+        // TC-9d: Topcoat pages have no theme switch yet; the primed
+        // high-contrast preference is not read, contrast is checked on the
+        // rendered (unstyled) Topcoat DOM as-is.
         await waitForAdminAxeReady(page, waitFor);
       }
       const results = await new AxeBuilder({ page })
         .withTags(AXE_TAGS)
         .withRules(["color-contrast"])
-        .exclude(
-          '.modal[aria-hidden="true"], #poolai-bootstrap-banner-host[hidden]',
-        )
+        .exclude('#poolai-bootstrap-banner-host[hidden]')
         .analyze();
       expect(criticalAndSerious(results.violations)).toEqual([]);
     });
