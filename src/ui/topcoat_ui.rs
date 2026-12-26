@@ -50,9 +50,11 @@ impl topcoat::view::NodeViewParts for RawScript {
 /// chrome restores the same keys, the same token values (generated
 /// from the legacy `Theme` constants, so they cannot drift) and the
 /// same toggle ids (`poolai-lang-toggle`), plus a theme toggle.
-/// Per-page body strings stay English fallback for now; the chrome
-/// labels translate and any `[data-i18n]` node with a known key is
-/// applied on switch, like the legacy `i18n_core.js`.
+/// Chrome labels translate, any `[data-i18n]` node with a known key
+/// is applied on switch like the legacy `i18n_core.js`, and static
+/// page titles/headings translate from `PAGE_HEADINGS_UK`. Other
+/// body strings (buttons, labels, dynamic rows) stay English
+/// fallback until the next i18n slice.
 fn theme_vars(selector: &str, theme: &crate::ui::Theme) -> String {
     format!(
         "{selector} {{\n  --bg: {};\n  --surface: {};\n  --surface-secondary: {};\n  --text: {};\n  --text-muted: {};\n  --border: {};\n  --primary: {};\n  --primary-hover: {};\n  --danger: {};\n  --danger-hover: {};\n  --secondary: {};\n  --secondary-hover: {};\n  --success: {};\n  --warning: {};\n  --info: {};\n  --link: {};\n  --link-hover: {};\n}}\n",
@@ -108,9 +110,180 @@ fn chrome_css() -> String {
     css
 }
 
+/// TC-9d body i18n, first slice: every static page title and
+/// `h1`/`h2`/`h3` heading on the Topcoat pages, EN -> UK. The chrome
+/// script is generated from this table (single source, no JS copy to
+/// drift) and rewrites only the first text node of a heading, so
+/// nested count spans survive. Identifier headings (`PoolAI`,
+/// metric names) map to themselves. Buttons, labels, table headers
+/// and dynamic strings are the next i18n ticket.
+const PAGE_HEADINGS_UK: &[(&str, &str)] = &[
+    ("AI / ML", "ШІ / ML"),
+    ("Active Alerts", "Активні сповіщення"),
+    ("Admin Dashboard", "Панель адміністратора"),
+    ("Alert Rules", "Правила сповіщень"),
+    ("Audit Events", "Події аудиту"),
+    ("Audit Logs", "Журнал аудиту"),
+    ("Checker tasks", "Завдання перевірки"),
+    ("Cluster Graph", "Граф кластера"),
+    ("Create Alert Rule", "Створити правило сповіщень"),
+    ("Create Dashboard", "Створити панель"),
+    ("Create New User", "Створити нового користувача"),
+    ("Create VM instance", "Створити інстанс VM"),
+    ("Create instance", "Створити інстанс"),
+    ("Create tenant", "Створити орендаря"),
+    ("Create worker", "Створити воркера"),
+    ("Dashboards", "Панелі"),
+    ("Delete VM instance", "Видалити інстанс VM"),
+    ("Delete artifact", "Видалити артефакт"),
+    ("Delete worker", "Видалити воркера"),
+    ("Discovery", "Виявлення"),
+    ("Edge verification metrics", "Метрики перевірки edge"),
+    ("Edit User", "Редагувати користувача"),
+    ("Edit tenant", "Редагувати орендаря"),
+    ("Fee split (Galaxy §1.2)", "Розподіл комісії (Galaxy §1.2)"),
+    ("First run in 3 steps", "Перший запуск за 3 кроки"),
+    ("GPU Limits (Phase H)", "Ліміти GPU (фаза H)"),
+    (
+        "GPU Limits Migration (Phase H)",
+        "Міграція лімітів GPU (фаза H)",
+    ),
+    ("Galaxy virtual nodes", "Віртуальні вузли Galaxy"),
+    ("Getting started", "Початок роботи"),
+    ("Governance ops metrics", "Метрики операцій керування"),
+    ("Grid", "Сітка"),
+    ("Grid pricing", "Ціни сітки"),
+    ("Grid replication/pricing", "Реплікація/ціни сітки"),
+    ("Grid verification", "Перевірка сітки"),
+    ("Health", "Стан"),
+    ("Help", "Допомога"),
+    ("History (last 5)", "Історія (останні 5)"),
+    ("Home", "Головна"),
+    ("Home - PoolAI", "Головна - PoolAI"),
+    ("Install library", "Встановити бібліотеку"),
+    ("Instance details", "Деталі інстанса"),
+    ("Instances", "Інстанси"),
+    ("Jobs", "Завдання"),
+    ("Latency Heatmap", "Теплова карта затримки"),
+    ("Latency Matrix", "Матриця затримки"),
+    ("Latest batch", "Останній пакет"),
+    ("Libraries", "Бібліотеки"),
+    ("Library Management", "Керування бібліотеками"),
+    (
+        "Locality / hot-tier metrics",
+        "Метрики локальності / гарячого рівня",
+    ),
+    ("Login", "Вхід"),
+    ("Login - PoolAI", "Вхід - PoolAI"),
+    ("ML Pipeline Step Metrics", "Метрики кроків ML-конвеєра"),
+    ("Memory", "Пам'ять"),
+    ("Metrics", "Метрики"),
+    (
+        "Metrics Overview (Last Hour)",
+        "Огляд метрик (остання година)",
+    ),
+    (
+        "Metrics Visualization (Last 24 Hours)",
+        "Візуалізація метрик (останні 24 години)",
+    ),
+    ("Model Instances", "Інстанси моделей"),
+    ("Monitoring Dashboard", "Панель моніторингу"),
+    ("Network Topology", "Топологія мережі"),
+    ("Network profiles", "Мережеві профілі"),
+    ("OAuth2 provider", "Провайдер OAuth2"),
+    ("Ops", "Операції"),
+    ("Pages", "Сторінки"),
+    ("Payout batch", "Пакет виплат"),
+    ("Placement preview", "Попередній перегляд розміщення"),
+    ("PoolAI", "PoolAI"),
+    (
+        "Prefetch live pull metrics",
+        "Метрики живого prefetch-отримання",
+    ),
+    ("Pricing metrics", "Метрики цін"),
+    (
+        "Protocol compatibility matrix",
+        "Матриця сумісності протоколу",
+    ),
+    ("Protocol version", "Версія протоколу"),
+    ("Quick Stats", "Швидка статистика"),
+    ("RAID Artifacts", "Артефакти RAID"),
+    ("RAID Management", "Керування RAID"),
+    ("Recent Activity", "Нещодавня активність"),
+    ("Register shard", "Зареєструвати шард"),
+    ("Replication metrics", "Метрики реплікації"),
+    ("Rewards", "Винагороди"),
+    ("Rust Ratio (Phase F)", "Частка Rust (фаза F)"),
+    ("SAML provider", "Провайдер SAML"),
+    ("Security Management", "Керування безпекою"),
+    ("Security advisories", "Сповіщення безпеки"),
+    ("Security policy", "Політика безпеки"),
+    ("Seed inventory", "Інвентар seed"),
+    ("Settlement metrics", "Метрики розрахунків"),
+    (
+        "Signed capability documents",
+        "Підписані документи можливостей",
+    ),
+    ("Status", "Статус"),
+    ("Store artifact", "Зберегти артефакт"),
+    ("System Configuration", "Конфігурація системи"),
+    ("System Overview", "Огляд системи"),
+    ("Telegram seats", "Місця Telegram"),
+    ("Tenant Management", "Керування орендарями"),
+    ("Tenants", "Орендарі"),
+    ("Topology", "Топологія"),
+    ("Topology Overview", "Огляд топології"),
+    ("Trust metrics", "Метрики довіри"),
+    ("Update job status", "Оновити статус завдання"),
+    ("Update policy", "Політика оновлень"),
+    ("Updates & compatibility", "Оновлення та сумісність"),
+    ("Upload Artifact", "Завантажити артефакт"),
+    ("Upload Library", "Завантажити бібліотеку"),
+    ("User Management", "Керування користувачами"),
+    ("Users", "Користувачі"),
+    ("VM Instances", "Інстанси VM"),
+    ("VM Management", "Керування VM"),
+    ("VM action", "Дія VM"),
+    ("Verification metrics", "Метрики перевірки"),
+    ("Verify signed release", "Перевірити підписаний реліз"),
+    ("Worker Management", "Керування воркерами"),
+    ("Workers", "Воркери"),
+    ("cpu_usage", "cpu_usage"),
+    ("memory_usage", "memory_usage"),
+    ("request_rate", "request_rate"),
+];
+
+fn js_string(value: &str) -> String {
+    let mut out = String::with_capacity(value.len() + 2);
+    out.push('"');
+    for ch in value.chars() {
+        match ch {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '<' => out.push_str("\\u003c"),
+            _ => out.push(ch),
+        }
+    }
+    out.push('"');
+    out
+}
+
+fn page_headings_js() -> String {
+    let mut out = String::from("{");
+    for (en, uk) in PAGE_HEADINGS_UK {
+        out.push_str(&js_string(en));
+        out.push(':');
+        out.push_str(&js_string(uk));
+        out.push(',');
+    }
+    out.push('}');
+    out
+}
+
 const CHROME_SCRIPT: &str = r#"
 (function () {
   'use strict';
+  var PAGE_UK = __PAGE_UK__;
   var STRINGS = {
     en: {
       'chrome.theme': 'Theme',
@@ -151,6 +324,17 @@ const CHROME_SCRIPT: &str = r#"
     var lang = getLang();
     document.documentElement.dataset.poolaiTheme = theme;
     document.documentElement.lang = lang;
+    document.querySelectorAll('h1, h2, h3, title').forEach(function (el) {
+      var node = null;
+      for (var i = 0; i < el.childNodes.length; i++) {
+        if (el.childNodes[i].nodeType === 3 && el.childNodes[i].textContent.trim()) { node = el.childNodes[i]; break; }
+      }
+      if (!node) return;
+      if (!el.dataset.poolaiI18nOrig) el.dataset.poolaiI18nOrig = node.textContent.trim();
+      var orig = el.dataset.poolaiI18nOrig;
+      var suffix = /\s$/.test(node.textContent) ? ' ' : '';
+      node.textContent = ((lang === 'uk' && PAGE_UK[orig]) ? PAGE_UK[orig] : orig) + suffix;
+    });
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
       var key = el.getAttribute('data-i18n');
       if (key && STRINGS.en[key]) el.textContent = t(key);
@@ -203,7 +387,7 @@ fn chrome_head() -> RawScript {
     RawScript(format!(
         "<style>{}</style><script>{}</script>",
         chrome_css(),
-        CHROME_SCRIPT
+        CHROME_SCRIPT.replace("__PAGE_UK__", &page_headings_js())
     ))
 }
 
@@ -7118,6 +7302,44 @@ mod tests {
                 assert!(body.contains(marker), "{path} lost chrome {marker}");
             }
         }
+    }
+
+    /// TC-9d body i18n slice 1: every static title/heading literal in
+    /// this file has a UK row, the table is sorted and unique, and
+    /// the generated chrome script carries the table plus the
+    /// first-text-node rewrite (nested count spans survive).
+    #[test]
+    fn page_headings_i18n_table_is_complete_tc9d() {
+        assert_eq!(PAGE_HEADINGS_UK.len(), 112);
+        for pair in PAGE_HEADINGS_UK.windows(2) {
+            assert!(
+                pair[0].0 < pair[1].0,
+                "table not sorted/unique at {}",
+                pair[0].0
+            );
+        }
+        for (en, uk) in PAGE_HEADINGS_UK {
+            assert!(!uk.is_empty(), "{en} has empty UK");
+        }
+        let source = include_str!("topcoat_ui.rs");
+        let body = source.split("#[cfg(test)]").next().unwrap();
+        let mut checked = 0usize;
+        for marker in ["<h1>(\"", "<h2>(\"", "<h3>(\"", "<title>(\""] {
+            for rest in body.split(marker).skip(1) {
+                let literal = rest.split('"').next().unwrap();
+                assert!(
+                    PAGE_HEADINGS_UK.iter().any(|(en, _)| *en == literal),
+                    "heading {literal:?} missing from PAGE_HEADINGS_UK"
+                );
+                checked += 1;
+            }
+        }
+        assert!(checked >= 130, "only {checked} heading literals scanned");
+        let head = chrome_head().0;
+        assert!(head.contains("var PAGE_UK = {"));
+        assert!(head.contains("\"Admin Dashboard\":\"Панель адміністратора\""));
+        assert!(head.contains("poolaiI18nOrig"));
+        assert!(!head.contains("__PAGE_UK__"));
     }
 
     /// TC-9b: the admin dashboard page polls every overview wire the legacy
