@@ -1,5 +1,6 @@
 //! FM-016++: Telegram bot coordinator bridge (no teloxide / no bot token).
 
+#![allow(clippy::await_holding_lock)]
 use axum::body::to_bytes;
 use axum::http::{Request, StatusCode};
 use axum::{body::Body, Router};
@@ -10,10 +11,23 @@ use poolai::tgbot::coordinator::{
     fetch_telegram_seats, format_seats_reply, format_unbind_reply, forward_payload,
     message_to_webhook_payload, unbind_telegram, CoordinatorConfig,
 };
+use std::sync::Mutex;
 use tower::ServiceExt;
+
+/// `VirtualNodeTelegramBindingService` is a process-global store and the
+/// tests below `clear_all()` it, so they must not run concurrently: under
+/// the default parallel test threads the webhook test's `clear_all()` wipes
+/// the unbind test's binding before its unbind call lands, which made the
+/// ubuntu CI leg fail deterministically (`result.ok == false`) while
+/// `--test-threads=1` stayed green. Same pattern as
+/// `virtual_node_telegram_binding_integration`.
+static TELEGRAM_BINDING_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 #[tokio::test]
 async fn webhook_accepts_bot_shaped_payload() {
+    let _guard = TELEGRAM_BINDING_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let peer = "tgbot-bridge-peer";
     VirtualNodeTelegramBindingService::clear_all();
     VirtualNodeTelegramBindingService::bind("88001", None, peer);
@@ -66,6 +80,9 @@ async fn forward_payload_posts_json_to_coordinator() {
 
 #[tokio::test]
 async fn fetch_telegram_seats_matches_api_ph_s514() {
+    let _guard = TELEGRAM_BINDING_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     let ctx = ApiContext::default();
     let app = Router::new()
         .nest("/api/v1", create_api_routes())
@@ -89,6 +106,9 @@ async fn fetch_telegram_seats_matches_api_ph_s514() {
 
 #[tokio::test]
 async fn unbind_telegram_via_coordinator_ph_s515() {
+    let _guard = TELEGRAM_BINDING_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     VirtualNodeTelegramBindingService::clear_all();
     VirtualNodeTelegramBindingService::bind("99001", None, "stop-peer");
 
