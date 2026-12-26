@@ -880,6 +880,9 @@ prometheus = ["dep:prometheus"]
 [profile.dev]
 incremental = false
 debug = 1
+# CI ubuntu disk-full 2026-12-26: strip symbols from the many feature-set
+# binaries this workspace builds into one target/; line tables stay.
+strip = "symbols"
 
 [profile.bench]
 inherits = "release"
@@ -890,4 +893,5 @@ opt-level = 0
 # trigger LINK LNK1318 (Unexpected PDB error; LIMIT). Line tables only keeps PDBs small enough (FM-011).
 [profile.test]
 debug = 1
+strip = "symbols"
 
