@@ -11,7 +11,7 @@ fn pa11y_ci_script_has_admin_strict_auth_actions() {
     assert!(script.contains("validate_pa11y_standard"));
     assert!(script.contains("PA11Y_WCAG22"));
     assert!(script.contains("wcag22aa"));
-    assert!(script.contains("${BASE}/ui/admin/config"));
+    assert!(script.contains("${BASE}/admin/config"));
     let admin_urls = script
         .split("ADMIN_URLS=(")
         .nth(1)
@@ -23,22 +23,22 @@ fn pa11y_ci_script_has_admin_strict_auth_actions() {
         "/ui/status",
         "/ui/health",
         "/ui/metrics",
-        "/ui/admin",
-        "/ui/admin/users",
-        "/ui/admin/security",
-        "/ui/admin/config",
-        "/ui/admin/tenants",
-        "/ui/admin/audit",
-        "/ui/admin/monitoring",
-        "/ui/admin/instances",
-        "/ui/admin/topology",
-        "/ui/admin/vm",
-        "/ui/admin/workers",
+        "/admin",
+        "/admin/users",
+        "/admin/security",
+        "/admin/config",
+        "/admin/tenants",
+        "/admin/audit",
+        "/admin/monitoring",
+        "/admin/instances",
+        "/admin/topology",
+        "/admin/vm",
+        "/admin/workers",
         "/ui/admin/libs",
         "/ui/admin/raid",
-        "/ui/admin/network-profiles",
-        "/ui/admin/seed-inventory",
-        "/ui/admin/security-advisories",
+        "/admin/network-profiles",
+        "/admin/seed-inventory",
+        "/admin/security-advisories",
         "/ui/workers",
         "/ui/libs",
         "/ui/vm",

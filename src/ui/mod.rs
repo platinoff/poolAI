@@ -32,7 +32,12 @@ pub use components::get_component_styles;
 mod themes;
 pub use themes::{get_all_themes, get_theme, Theme, DARK_THEME, HIGH_CONTRAST_THEME, LIGHT_THEME};
 
+// TC-9d: in the default Topcoat build the ported legacy admin page
+// handlers are unreachable (their URLs redirect to `/admin/*`); they stay
+// compiled for `topcoat-ui`-less builds and their contract tests until a
+// later TC-9d band deletes the legacy modules.
 #[cfg(feature = "enterprise")]
+#[cfg_attr(feature = "topcoat-ui", allow(dead_code))]
 mod admin;
 #[cfg(feature = "enterprise")]
 pub use admin::create_admin_routes;
@@ -6056,11 +6061,18 @@ mod uix5_kv_help_tests {
             "/themes",
         ] {
             let (status, html) = get(app.clone(), uri).await;
-            assert_eq!(status, StatusCode::OK, "{uri} must not 404");
+            // TC-9d: ported admin pages permanently redirect to Topcoat
+            // `/admin/*` in the default build; fallbacks still render 200.
             assert!(
-                html.contains("Back to PoolAI UI") || html.contains("/ui/admin"),
-                "{uri} fallback"
+                status == StatusCode::OK || status == StatusCode::PERMANENT_REDIRECT,
+                "{uri} must not 404, got {status}"
             );
+            if status == StatusCode::OK {
+                assert!(
+                    html.contains("Back to PoolAI UI") || html.contains("/ui/admin"),
+                    "{uri} fallback"
+                );
+            }
         }
     }
 

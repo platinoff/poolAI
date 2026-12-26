@@ -5,13 +5,13 @@ use std::path::Path;
 
 /// Tier-1 visual routes added in PH-S1049 (also covered by axe).
 const VISUAL_PARITY_TIER1: &[(&str, &str)] =
-    &[("/ui/admin/config", "config"), ("/ui/admin/jobs", "jobs")];
+    &[("/admin/config", "config"), ("/admin/jobs", "jobs")];
 
 /// Tier-2 grid panel visual routes (PH-S1050).
 const VISUAL_PARITY_TIER2: &[(&str, &str)] = &[
-    ("/ui/admin/updates-compat", "updates-compat"),
-    ("/ui/admin/seed-inventory", "seed-inventory"),
-    ("/ui/admin/security-advisories", "security-advisories"),
+    ("/admin/updates-compat", "updates-compat"),
+    ("/admin/seed-inventory", "seed-inventory"),
+    ("/admin/security-advisories", "security-advisories"),
 ];
 
 const RUST_WIRE_CANON: &[(&str, &str)] = &[
