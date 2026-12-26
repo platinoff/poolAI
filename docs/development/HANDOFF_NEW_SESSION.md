@@ -1,5 +1,12 @@
 # Передача контексту новій сесії (PoolAI)
 
+## 2026-12-26 (Muse Linux): CI ubuntu disk-full — strip symbols, гілка `band/ci-disk-strip` поверх main `3faf6f2`
+
+- Reality-first: remote `main` = `3faf6f2` (Pa11y фікс), стара `band/ci-ubuntu-disk` `21616f3` окремо, strip у main ще не було. Причина: CI ubuntu на `2fd2cea` впав `No space left on device` раннера, не на тестах; T1 вердикт досі чекає зеленого ubuntu.
+- Фікс: `strip = "symbols"` у `[profile.dev]` і `[profile.test]`, line tables (`debug = 1`) лишаються — багато feature-set бінарників в одному `target/` менші, диск раннера легший. Workflow частина (звільнення диска, target геть з кешу) snapshot-push не доставляється: GitHub App без workflows permission, 403, блокер доступу записано раніше.
+- Гейт Linux цифрами: `cargo gate --test-ci` **PASS 920.6s** — fmt 3.5 · ratio 4.1 **95.92%** · deny 5.5 обидва графи · clippy 157.1 · test 750.4 **2474/0/7**. Windows/MSYS2 не перевірялось.
+- Далі: CI на новому main = вердикт T1, Playwright і Pa11y; visual baselines, фізичне видалення легасі за рішенням власника. RS27-5 без змін, owner-gate не чіпались.
+
 ## 2026-12-26 (Muse Linux): TC-9d Pa11y 45-хв timeout — корінь і фікс, гілка `band/tc9d-pa11y-timeout` поверх main `1f4fe4a`
 
 - Reality-first: remote `main` = `1f4fe4a` (parent `59330ee`, Playwright селектори Topcoat DOM). Цілі Pa11y уже канонічні: 1 strict `/ui/login` + 24 auth URL (`/ui*` + Topcoat `/admin/*`, login actions, `PA11Y_ADMIN_STRICT=1`, `PA11Y_WCAG22=1`). Корінь 45-хв cancel (run `51879691951` і раніше, job `Pa11y WCAG 2.2` cancelled на `timeout-minutes: 45`): scan-фаза була необмежена і серіальна — кожен з 25 URL свіжим `npx --yes pa11y@9` (25 резолвів пакета, puppeteer Chrome download схований у першому) + свіжий Chrome + login, без outer cap: зависший Chrome/pa11y не вбивався нічим (pa11y config timeout лише reject-ить promise, CLI може жити далі), а pa11y default timeout 30000мс на весь прогін (Chrome init + login actions + axe) на навантаженому раннері давав timeout-и здоровим сторінкам. Плюс debug-build `enterprise,cloud,test-utils` з `CARGO_BUILD_JOBS=1` у workflow. Лог job-а з доступних інструментів не видно (GitHub MCP без Actions), тож розбивка build vs scan по фазах до цього фікса не виміряна — тепер скрипт логує таймінги фаз, наступний CI run покаже цифрами.
