@@ -41,7 +41,7 @@ cargo test -p poolai --features enterprise ui::admin --lib
 
 ## 3. pa11y (локально + CI)
 
-**Скрипт:** `bin/pa11y-ci.sh` — strict: `/ui/login`; з `PA11Y_ADMIN_STRICT=1` (CI default) — **21** auth URLs після login actions (`admin` / `admin123`, див. `DEFAULT_DEV_ADMIN_*` у `user_manager.rs`). Див. §3.1.
+**Скрипт:** `bin/pa11y-ci.sh` — strict: `/ui/login`; з `PA11Y_ADMIN_STRICT=1` (CI default) — **24** auth URLs після login actions (`admin` / `admin123`, див. `DEFAULT_DEV_ADMIN_*` у `user_manager.rs`), цілі канонічні Topcoat `/admin/*` + `/ui*` близнюки (TC-9d; таблиця §3.1 історична, канон — `ADMIN_URLS` у скрипті і контракт `tests/pa11y_ci_script.rs`).
 
 ### 3.1 Матриця URL (strict / planned)
 
@@ -95,10 +95,12 @@ bash bin/pa11y-ci.sh --start
 
 | Job (workflow **CI**) | Коли | Що перевіряє |
 |------------------------|------|----------------|
-| **`pa11y-contract`** | Кожен push/PR на `main` | `cargo test --test pa11y_ci_script` — **21** `ADMIN_URLS` + `PA11Y_WCAG22` / login fixture у `bin/pa11y-ci.sh` |
-| **`pa11y-wcag22`** | PR/push, якщо змінились `src/ui/**`, `bin/pa11y-ci.sh`, workflows, `tests/pa11y_ci_script.rs` | Reusable [`.github/workflows/a11y.yml`](../../.github/workflows/a11y.yml): `PA11Y_WCAG22=1`, `PA11Y_ADMIN_STRICT=1`, **0 errors** на login + 21 auth URLs |
+| **`pa11y-contract`** | Кожен push/PR на `main` | `cargo test --test pa11y_ci_script` — **24** `ADMIN_URLS` + `PA11Y_WCAG22` / login fixture у `bin/pa11y-ci.sh` |
+| **`pa11y-wcag22`** | PR/push, якщо змінились `src/ui/**`, `bin/pa11y-ci.sh`, workflows, `tests/pa11y_ci_script.rs` | Reusable [`.github/workflows/a11y.yml`](../../.github/workflows/a11y.yml): `PA11Y_WCAG22=1`, `PA11Y_ADMIN_STRICT=1`, **0 errors** на login + 24 auth URLs |
 
 Ручний повний прогін: `workflow_dispatch` у workflow **A11y (pa11y)**.
+
+**Бюджет часу (TC-9d, фікс 45-хв timeout):** job скасовувався на `timeout-minutes: 45` — скани йшли серіально, кожен URL свіжим `npx pa11y@9` + Chrome + login, без outer cap: зависший Chrome не вбивався нічим, а pa11y default timeout 30с на весь прогін (Chrome init + login + axe) на навантаженому раннері давав timeout-и здоровим сторінкам. Тепер у скрипті: pa11y ставиться один раз (`npm install --prefix`), скани — пул `PA11Y_JOBS=4`, явний `timeout: 45000` + `wait: 1000` у конфігу, hard cap `timeout -k` 75с/URL (`PA11Y_URL_TIMEOUT`), таймінги фаз (build/install/scan) у лозі. Стеля scan-фази: ceil(25/4)×75с ≈ 7.5 хв. WCAG покриття не звужувалось: ті самі 25 URL, `WCAG2AA`+`wcag22aa`, threshold 0. Якщо job знову вперється в 45 хв, лог фаз покаже, що саме їсть час (build `CARGO_BUILD_JOBS=1` у workflow — наступний кандидат, але workflow snapshot-push не доставляє, потрібен власник/git-приймальник).
 
 **Branch protection (рекомендація):** required checks `Pa11y script contract` + `Pa11y WCAG 2.2` (коли UI paths змінені).
 
