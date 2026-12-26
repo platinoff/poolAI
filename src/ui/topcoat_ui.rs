@@ -140,6 +140,8 @@ pub fn topcoat_router(app: axum::Router, state: Option<ApiContext>) -> Router {
         .page(admin_topology)
         .page(admin_users)
         .page(admin_config)
+        .page(admin_libs_page)
+        .page(admin_raid_page)
         .route(tenant_create)
         .route(tenant_update)
         .route(tenant_delete)
@@ -5166,6 +5168,602 @@ async fn admin_config(cx: &Cx) -> topcoat::Result<impl View + '_> {
     })
 }
 
+/// Library management glue (TC-9d): the legacy `/ui/admin/libs` list with
+/// install/uninstall/update row actions and the upload form, over the same
+/// `/api/v1/libraries*` wires. Writes go through the guarded axum handlers
+/// (`auth_middleware` + `write:all`/`write:libs` on uninstall/update/upload;
+/// install is auth-only today), so no new procedure is invented; the client
+/// mirrors the legacy Admin/Operator role gate. Cells render via
+/// `textContent`, never `innerHTML` from wire data.
+#[cfg(feature = "enterprise")]
+fn admin_libs_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function libsSetStatus(text) {
+  const status = document.getElementById('libs-status');
+  if (status) status.textContent = text;
+}
+function libsCanWrite() {
+  const role = String(localStorage.getItem('poolai_role') || '').toLowerCase();
+  return role === 'admin' || role === 'operator';
+}
+function libsWriteGuard() {
+  if (libsCanWrite()) return true;
+  libsSetStatus('Insufficient permissions. Admin or Operator role required.');
+  return false;
+}
+function applyLibsRoleAwareness() {
+  const allowed = libsCanWrite();
+  document.querySelectorAll('[data-libs-write]').forEach((el) => {
+    el.disabled = !allowed;
+  });
+  const hint = document.getElementById('libs-write-hint');
+  if (hint) {
+    hint.textContent = allowed
+      ? 'Signed in as admin/operator: library writes allowed.'
+      : 'Read-only: sign in as admin or operator to manage libraries.';
+  }
+}
+async function libsFetchJson(url, options) {
+  const opts = options || {};
+  opts.credentials = 'same-origin';
+  opts.headers = wireHeaders(opts.headers || {});
+  const response = await fetch(url, opts);
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return text ? JSON.parse(text) : null;
+}
+function libraryInstalled(lib) {
+  if (lib && lib.installed === true) return true;
+  return !!(lib && lib.metadata && lib.metadata.installed_at);
+}
+function renderLibraries(libs) {
+  const el = document.getElementById('libraries-list');
+  if (!el) return;
+  el.innerHTML = '';
+  const list = Array.isArray(libs) ? libs : [];
+  if (!list.length) {
+    el.appendChild(wireCell('p', 'No libraries found'));
+    return;
+  }
+  const table = document.createElement('table');
+  table.setAttribute('aria-label', 'Libraries');
+  const head = document.createElement('thead');
+  const headRow = document.createElement('tr');
+  ['Library Name', 'Version', 'Status', 'Actions'].forEach((label) => {
+    headRow.appendChild(wireCell('th', label));
+  });
+  head.appendChild(headRow);
+  table.appendChild(head);
+  const body = document.createElement('tbody');
+  list.forEach((lib) => {
+    const name = String((lib && (lib.name || lib.id)) || 'unknown');
+    const version = String((lib && (lib.version || lib.installed_version)) || 'N/A');
+    const installed = libraryInstalled(lib);
+    const tr = document.createElement('tr');
+    tr.appendChild(wireCell('td', name));
+    tr.appendChild(wireCell('td', version));
+    tr.appendChild(wireCell('td', installed ? 'Installed' : 'Not Installed'));
+    const actions = document.createElement('td');
+    const specs = installed
+      ? [['uninstall', 'Uninstall'], ['update', 'Update']]
+      : [['install', 'Install']];
+    specs.forEach((spec) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = spec[1];
+      button.setAttribute('data-lib-name', name);
+      button.setAttribute('data-lib-action', spec[0]);
+      button.setAttribute('data-libs-write', '');
+      button.disabled = !libsCanWrite();
+      actions.appendChild(button);
+    });
+    tr.appendChild(actions);
+    body.appendChild(tr);
+  });
+  table.appendChild(body);
+  el.appendChild(table);
+}
+async function loadLibraries() {
+  try {
+    renderLibraries(await libsFetchJson('/api/v1/libraries'));
+  } catch (error) {
+    libsSetStatus('Error loading libraries: ' + error.message);
+  }
+}
+async function installLibrary(name) {
+  if (!libsWriteGuard()) return;
+  const version = window.prompt('Enter version to install (leave empty for latest):');
+  if (version === null) return;
+  try {
+    const payload = version ? { version: version } : {};
+    await libsFetchJson('/api/v1/libraries/' + encodeURIComponent(name) + '/install', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    libsSetStatus('Library installation started');
+    setTimeout(loadLibraries, 1000);
+  } catch (error) {
+    libsSetStatus('Error installing library: ' + error.message);
+  }
+}
+async function uninstallLibrary(name) {
+  if (!window.confirm('Uninstall library "' + name + '"? This action cannot be undone.')) return;
+  if (!libsWriteGuard()) return;
+  try {
+    await libsFetchJson('/api/v1/libraries/' + encodeURIComponent(name) + '/uninstall', {
+      method: 'POST',
+    });
+    libsSetStatus('Library uninstalled successfully');
+    loadLibraries();
+  } catch (error) {
+    libsSetStatus('Error: ' + error.message);
+  }
+}
+async function updateLibrary(name) {
+  if (!libsWriteGuard()) return;
+  const version = window.prompt('Enter version to update to (leave empty for latest):');
+  if (version === null) return;
+  try {
+    const payload = version ? { version: version } : {};
+    await libsFetchJson('/api/v1/libraries/' + encodeURIComponent(name) + '/update', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    libsSetStatus('Library update started');
+    setTimeout(loadLibraries, 1000);
+  } catch (error) {
+    libsSetStatus('Error updating library: ' + error.message);
+  }
+}
+document.getElementById('libraries-list').addEventListener('click', (event) => {
+  const target = event.target;
+  if (!target || typeof target.getAttribute !== 'function') return;
+  const name = target.getAttribute('data-lib-name');
+  const action = target.getAttribute('data-lib-action');
+  if (!name || !action) return;
+  if (action === 'install') installLibrary(name);
+  else if (action === 'uninstall') uninstallLibrary(name);
+  else if (action === 'update') updateLibrary(name);
+});
+document.getElementById('uploadLibraryForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!libsWriteGuard()) return;
+  const form = event.target;
+  const name = document.getElementById('libraryUploadName').value;
+  const version = document.getElementById('libraryUploadVersion').value;
+  const file = document.getElementById('libraryUploadFile').files[0];
+  if (!name || !version || !file) {
+    libsSetStatus('Name, version, and file are required');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      await libsFetchJson('/api/v1/libraries/upload', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: name, version: version, data: btoa(reader.result) }),
+      });
+      libsSetStatus('Library uploaded successfully');
+      form.reset();
+      loadLibraries();
+    } catch (error) {
+      libsSetStatus('Error uploading library: ' + error.message);
+    }
+  };
+  reader.onerror = () => libsSetStatus('Error reading file');
+  reader.readAsBinaryString(file);
+});
+applyLibsRoleAwareness();
+loadLibraries();
+setInterval(loadLibraries, 10000);
+"#,
+    );
+    script
+}
+
+/// Admin library management (TC-9d): the legacy `/ui/admin/libs` page in
+/// Topcoat - library table with row actions and the upload form.
+/// Enterprise-gated like the legacy admin route.
+#[cfg(feature = "enterprise")]
+#[page("/admin/libs")]
+async fn admin_libs_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("Library Management")</title></head>
+            <body>
+                <h1>("Library Management")</h1>
+                <p id="libs-write-hint" role="status"></p>
+                <section>
+                    <h2>("Libraries")</h2>
+                    <div id="libraries-list"></div>
+                    <p id="libs-status" role="status"></p>
+                </section>
+                <section>
+                    <h2>("Upload Library")</h2>
+                    <form id="uploadLibraryForm">
+                        <label for="libraryUploadName">("Library Name")</label>
+                        <input id="libraryUploadName" type="text" required="required" placeholder="my-model-lib">
+                        <label for="libraryUploadVersion">("Version")</label>
+                        <input id="libraryUploadVersion" type="text" required="required" placeholder="1.0.0">
+                        <label for="libraryUploadFile">("Library File (e.g., .zip, .tar.gz)")</label>
+                        <input id="libraryUploadFile" type="file" required="required">
+                        <button type="submit" data-libs-write="">("Upload")</button>
+                    </form>
+                </section>
+                <script>(RawScript(admin_libs_script()))</script>
+            </body>
+        </html>
+    })
+}
+
+/// RAID management glue (TC-9d): the legacy `/ui/admin/raid` cluster,
+/// strategy, BurstRAID and SmallWorld cards, artifact table with snapshot
+/// card, and the upload/snapshot/sync/GC/rebalance actions, over the same
+/// `/api/v1/raid*` wires. Writes go through the guarded axum handlers
+/// (`auth_middleware` + their permission bars), so no new procedure is
+/// invented; the client mirrors the legacy Admin/Operator role gate. Cells
+/// render via `textContent`, never `innerHTML` from wire data.
+#[cfg(feature = "enterprise")]
+fn admin_raid_script() -> String {
+    let mut script = wire_renderer_script().to_string();
+    script.push_str(
+        r#"
+function raidSetStatus(text) {
+  const status = document.getElementById('raid-status');
+  if (status) status.textContent = text;
+}
+function raidCanWrite() {
+  const role = String(localStorage.getItem('poolai_role') || '').toLowerCase();
+  return role === 'admin' || role === 'operator';
+}
+function raidWriteGuard() {
+  if (raidCanWrite()) return true;
+  raidSetStatus('Insufficient permissions. Admin or Operator role required.');
+  return false;
+}
+function applyRaidRoleAwareness() {
+  const allowed = raidCanWrite();
+  document.querySelectorAll('[data-raid-write]').forEach((el) => {
+    el.disabled = !allowed;
+  });
+  const hint = document.getElementById('raid-write-hint');
+  if (hint) {
+    hint.textContent = allowed
+      ? 'Signed in as admin/operator: RAID writes allowed.'
+      : 'Read-only: sign in as admin or operator to manage RAID.';
+  }
+}
+async function raidFetchJson(url, options) {
+  const opts = options || {};
+  opts.credentials = 'same-origin';
+  opts.headers = wireHeaders(opts.headers || {});
+  const response = await fetch(url, opts);
+  const text = await response.text();
+  if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + text);
+  return text ? JSON.parse(text) : null;
+}
+function raidCard(id, title) {
+  const card = document.createElement('div');
+  card.className = 'admin-card';
+  if (id) card.id = id;
+  card.appendChild(wireCell('h3', title));
+  return card;
+}
+function raidStat(card, label, value) {
+  const row = document.createElement('div');
+  row.className = 'stat-item';
+  const name = wireCell('span', label);
+  name.className = 'stat-label';
+  const val = wireCell('span', value === null || value === undefined ? 'N/A' : String(value));
+  val.className = 'stat-value';
+  row.appendChild(name);
+  row.appendChild(val);
+  card.appendChild(row);
+}
+function raidYesNo(value) {
+  return value ? 'Yes' : 'No';
+}
+function renderRaidAdmin(status, cluster, burstMetrics, smallworldMetrics) {
+  const el = document.getElementById('raid-admin');
+  if (!el) return;
+  el.innerHTML = '';
+  if (cluster && typeof cluster === 'object') {
+    const card = raidCard('raid-cluster-status', 'Cluster status');
+    const storage = cluster.storage || {};
+    raidStat(card, 'Cluster:', cluster.cluster_status || 'Unknown');
+    raidStat(card, 'Mode:', cluster.mode || 'Unknown');
+    raidStat(card, 'Nodes:', cluster.node_count ?? 0);
+    raidStat(card, 'Artifacts:', cluster.artifact_count ?? 0);
+    raidStat(card, 'Storage used:', storage.usage_percent != null
+      ? Number(storage.usage_percent).toFixed(1) + '%' : 'N/A');
+    if (cluster.replication_status) {
+      raidStat(card, 'Replication:', cluster.replication_status);
+    }
+    card.appendChild(wireCell('h4', 'Raft consensus'));
+    const raft = cluster.raft_status;
+    if (raft && typeof raft === 'object') {
+      raidStat(card, 'Role:', raft.role || 'Unknown');
+      raidStat(card, 'Term:', raft.term ?? 0);
+      raidStat(card, 'Leader ID:', raft.leader_id != null ? String(raft.leader_id) : 'N/A');
+    } else {
+      card.appendChild(wireCell('p',
+        'Raft not attached (build without consensus or node not initialized).'));
+    }
+    el.appendChild(card);
+  }
+  if (status && typeof status === 'object') {
+    const card = raidCard('', 'RAID Strategy Status');
+    raidStat(card, 'Mode:', status.mode || 'Unknown');
+    raidStat(card, 'Initialized:', raidYesNo(status.initialized));
+    raidStat(card, 'Active:', raidYesNo(status.active));
+    raidStat(card, 'Rebalancing Enabled:', raidYesNo(status.rebalancing_enabled));
+    el.appendChild(card);
+  }
+  const burst = raidCard('raid-burst-metrics', 'BurstRAID Metrics');
+  if (!burstMetrics) {
+    burst.appendChild(wireCell('p', 'BurstRAID strategy not active on this node.'));
+  } else {
+    const total = burstMetrics.total_artifacts ?? 0;
+    const inBurst = burstMetrics.artifacts_in_burst ?? 0;
+    const burstPct = total > 0 ? (inBurst / total) * 100 : 0;
+    raidStat(burst, 'Total Artifacts:', total);
+    raidStat(burst, 'Artifacts in Burst:', inBurst + ' (' + burstPct.toFixed(1) + '%)');
+    raidStat(burst, 'Total Requests:', burstMetrics.total_requests ?? 0);
+    raidStat(burst, 'Burst threshold (RPS):',
+      Number(burstMetrics.burst_threshold_rps ?? 0).toFixed(2));
+    raidStat(burst, 'Replication (base / max):',
+      (burstMetrics.base_replication_factor ?? 0) + ' / ' +
+      (burstMetrics.max_replication_factor ?? 0));
+  }
+  el.appendChild(burst);
+  const smallworld = raidCard('raid-smallworld-metrics', 'SmallWorld Network Metrics');
+  if (!smallworldMetrics) {
+    smallworld.appendChild(wireCell('p', 'SmallWorld strategy not active on this node.'));
+  } else {
+    raidStat(smallworld, 'Total Artifacts:', smallworldMetrics.total_artifacts ?? 0);
+    raidStat(smallworld, 'Total Nodes:', smallworldMetrics.total_nodes ?? 0);
+    raidStat(smallworld, 'Avg Clustering Coefficient:',
+      Number(smallworldMetrics.avg_clustering_coefficient ?? 0).toFixed(3));
+    raidStat(smallworld, 'Target Clustering:',
+      Number(smallworldMetrics.target_clustering_coefficient ?? 0).toFixed(3));
+    raidStat(smallworld, 'Base replication:',
+      smallworldMetrics.base_replication_factor ?? 0);
+  }
+  el.appendChild(smallworld);
+}
+function raidFormatBytes(bytes) {
+  const n = Number(bytes) || 0;
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KiB';
+  if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + ' MiB';
+  return (n / (1024 * 1024 * 1024)).toFixed(1) + ' GiB';
+}
+function renderRaidArtifacts(artifacts, snapshot) {
+  const el = document.getElementById('raid-artifacts');
+  if (!el) return;
+  el.innerHTML = '';
+  const list = Array.isArray(artifacts) ? artifacts : [];
+  const card = raidCard('', 'Artifacts (' + list.length + ')');
+  if (!list.length) {
+    card.appendChild(wireCell('p', 'No artifacts found'));
+  } else {
+    const table = document.createElement('table');
+    table.setAttribute('aria-label', 'Artifacts');
+    const head = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    ['ID', 'Name', 'Size', 'Actions'].forEach((label) => {
+      headRow.appendChild(wireCell('th', label));
+    });
+    head.appendChild(headRow);
+    table.appendChild(head);
+    const body = document.createElement('tbody');
+    list.forEach((artifact) => {
+      const id = String((artifact && (artifact.id || artifact.artifact_id)) || 'unknown');
+      const tr = document.createElement('tr');
+      tr.appendChild(wireCell('td', id));
+      tr.appendChild(wireCell('td', String((artifact && artifact.name) || 'unnamed')));
+      tr.appendChild(wireCell('td', raidFormatBytes(artifact && artifact.size)));
+      const actions = document.createElement('td');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = 'Delete';
+      button.setAttribute('data-artifact-delete', id);
+      button.setAttribute('data-raid-write', '');
+      button.disabled = !raidCanWrite();
+      actions.appendChild(button);
+      tr.appendChild(actions);
+      body.appendChild(tr);
+    });
+    table.appendChild(body);
+    card.appendChild(table);
+  }
+  el.appendChild(card);
+  const snap = raidCard('', 'Current Snapshot');
+  if (snapshot && typeof snapshot === 'object') {
+    raidStat(snap, 'Sequence:', snapshot.sequence != null ? snapshot.sequence : 'N/A');
+    raidStat(snap, 'Created:', snapshot.timestamp
+      ? new Date(snapshot.timestamp).toLocaleString() : 'N/A');
+    const restore = document.createElement('button');
+    restore.type = 'button';
+    restore.textContent = 'Restore from Snapshot';
+    restore.setAttribute('data-raid-action', 'restore');
+    restore.setAttribute('data-raid-write', '');
+    restore.disabled = !raidCanWrite();
+    snap.appendChild(restore);
+  } else {
+    snap.appendChild(wireCell('p', 'No snapshot available'));
+  }
+  el.appendChild(snap);
+}
+async function loadRaidData() {
+  try {
+    const results = await Promise.all([
+      raidFetchJson('/api/v1/raid/artifacts'),
+      raidFetchJson('/api/v1/raid/snapshot').catch(() => null),
+      raidFetchJson('/api/v1/raid/admin/status').catch(() => null),
+      raidFetchJson('/api/v1/raid/status').catch(() => null),
+      raidFetchJson('/api/v1/raid/admin/metrics/burst').catch(() => null),
+      raidFetchJson('/api/v1/raid/admin/metrics/smallworld').catch(() => null),
+    ]);
+    const statusRaw = results[2];
+    const burstRaw = results[4];
+    const smallworldRaw = results[5];
+    const status = statusRaw && statusRaw.status != null ? statusRaw.status : statusRaw;
+    const burst = burstRaw && burstRaw.metrics != null ? burstRaw.metrics : burstRaw;
+    const smallworld = smallworldRaw && smallworldRaw.metrics != null
+      ? smallworldRaw.metrics : smallworldRaw;
+    renderRaidArtifacts(results[0], results[1]);
+    renderRaidAdmin(status, results[3], burst, smallworld);
+  } catch (error) {
+    raidSetStatus('Error loading RAID data: ' + error.message);
+  }
+}
+async function raidAction(url, okText, confirmText, body) {
+  if (!raidWriteGuard()) return;
+  if (confirmText && !window.confirm(confirmText)) return;
+  try {
+    const options = { method: 'POST' };
+    if (body !== undefined) {
+      options.headers = { 'content-type': 'application/json' };
+      options.body = JSON.stringify(body);
+    }
+    const result = await raidFetchJson(url, options);
+    raidSetStatus(typeof okText === 'function' ? okText(result) : okText);
+    loadRaidData();
+  } catch (error) {
+    raidSetStatus('Error: ' + error.message);
+  }
+}
+async function deleteArtifact(id) {
+  if (!window.confirm('Delete artifact "' + id + '"? This action cannot be undone.')) return;
+  if (!raidWriteGuard()) return;
+  try {
+    await raidFetchJson('/api/v1/raid/artifacts/' + encodeURIComponent(id), {
+      method: 'DELETE',
+    });
+    raidSetStatus('Artifact deleted successfully');
+    loadRaidData();
+  } catch (error) {
+    raidSetStatus('Error: ' + error.message);
+  }
+}
+document.getElementById('raid-artifacts').addEventListener('click', (event) => {
+  const target = event.target;
+  if (!target || typeof target.getAttribute !== 'function') return;
+  const deleteId = target.getAttribute('data-artifact-delete');
+  if (deleteId) deleteArtifact(deleteId);
+  if (target.getAttribute('data-raid-action') === 'restore') {
+    raidAction('/api/v1/raid/snapshot/restore', 'Restored from snapshot successfully',
+      'Restore from snapshot? This will restore the RAID state from the latest snapshot. This action cannot be undone.');
+  }
+});
+document.getElementById('raid-actions').addEventListener('click', (event) => {
+  const target = event.target;
+  if (!target || typeof target.getAttribute !== 'function') return;
+  const action = target.getAttribute('data-raid-action');
+  if (action === 'snapshot') {
+    raidAction('/api/v1/raid/snapshot/create', 'Snapshot created successfully',
+      'Create a new snapshot? This will capture the current state of all artifacts.');
+  } else if (action === 'sync') {
+    raidAction('/api/v1/raid/distributed/artifacts/sync', 'Artifacts sync started', null, {
+      type: 'sync_artifacts',
+      id: (typeof crypto !== 'undefined' && crypto.randomUUID)
+        ? crypto.randomUUID() : String(Date.now()),
+      timestamp: new Date().toISOString(),
+      node_id: 'ui-admin',
+      payload: { direction: 'bidirectional' },
+    });
+  } else if (action === 'gc') {
+    raidAction('/api/v1/raid/gc',
+      (result) => 'Garbage collection completed. Removed ' +
+        ((result && result.removed_count) || 0) + ' artifacts.',
+      'Run garbage collection? This will remove old artifacts that are no longer referenced.');
+  } else if (action === 'rebalance') {
+    raidAction('/api/v1/raid/admin/rebalance', 'Rebalancing triggered successfully',
+      'Are you sure you want to trigger RAID rebalancing? This may impact system performance.');
+  }
+});
+document.getElementById('uploadArtifactForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!raidWriteGuard()) return;
+  const form = event.target;
+  const name = document.getElementById('artifactName').value;
+  const data = document.getElementById('artifactData').value;
+  if (!name || !data) {
+    raidSetStatus('Name and data are required');
+    return;
+  }
+  try {
+    await raidFetchJson('/api/v1/raid/artifacts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: name, data: data }),
+    });
+    raidSetStatus('Artifact uploaded successfully');
+    form.reset();
+    loadRaidData();
+  } catch (error) {
+    raidSetStatus('Error uploading artifact: ' + error.message);
+  }
+});
+applyRaidRoleAwareness();
+loadRaidData();
+setInterval(loadRaidData, 10000);
+"#,
+    );
+    script
+}
+
+/// Admin RAID management (TC-9d): the legacy `/ui/admin/raid` page in
+/// Topcoat - cluster/strategy/metrics cards, artifact table, snapshot card
+/// and the upload form. Enterprise-gated like the legacy admin route.
+#[cfg(feature = "enterprise")]
+#[page("/admin/raid")]
+async fn admin_raid_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
+    let _ = cx;
+    Ok(view! {
+        <!DOCTYPE html>
+        <html>
+            <head><title>("RAID Management")</title></head>
+            <body>
+                <h1>("RAID Management")</h1>
+                <p id="raid-write-hint" role="status"></p>
+                <section>
+                    <h2>("RAID Artifacts")</h2>
+                    <div id="raid-actions">
+                        <button type="button" data-raid-action="snapshot" data-raid-write="">("Create Snapshot")</button>
+                        <button type="button" data-raid-action="sync" data-raid-write="">("Sync Artifacts")</button>
+                        <button type="button" data-raid-action="gc" data-raid-write="">("Run GC")</button>
+                        <button type="button" data-raid-action="rebalance" data-raid-write="">("Rebalance")</button>
+                    </div>
+                    <div id="raid-admin"></div>
+                    <div id="raid-artifacts"></div>
+                    <p id="raid-status" role="status"></p>
+                </section>
+                <section>
+                    <h2>("Upload Artifact")</h2>
+                    <form id="uploadArtifactForm">
+                        <label for="artifactName">("Artifact Name")</label>
+                        <input id="artifactName" type="text" required="required" placeholder="my-artifact">
+                        <label for="artifactData">("Artifact Data (Base64)")</label>
+                        <textarea id="artifactData" rows="10" required="required" placeholder="Paste base64-encoded data here"></textarea>
+                        <small>("Paste base64-encoded artifact data")</small>
+                        <button type="submit" data-raid-write="">("Upload")</button>
+                    </form>
+                </section>
+                <script>(RawScript(admin_raid_script()))</script>
+            </body>
+        </html>
+    })
+}
+
 /// TC-9b: authenticate a Topcoat write with the same auth module the API
 /// middleware uses (design: `TOPCOAT_WRITE_PAGES_AUTH_DESIGN_2026-12-15`).
 ///
@@ -6135,6 +6733,8 @@ mod tests {
             "/admin/payout-batch",
             "/admin/network-profiles",
             "/admin/vm",
+            "/admin/libs",
+            "/admin/raid",
         ]);
         // The ai-ml script is empty without the `ml` feature (honest
         // unavailable page), so it carries arrow markers only with `ml`.
@@ -8869,6 +9469,125 @@ mod tests {
         assert!(
             !body.contains("&amp;&amp;"),
             "config script is HTML-escaped"
+        );
+    }
+
+    /// TC-9d: the admin libs and raid pages (the last legacy admin pages)
+    /// keep their legacy tables, cards, forms and actions, read and write
+    /// through the existing guarded axum `/api/v1/libraries*` and
+    /// `/api/v1/raid*` wires (no new procedure), mirror the legacy
+    /// Admin/Operator client gate, render cells via `textContent`, and
+    /// render their scripts unescaped through `RawScript`.
+    #[cfg(feature = "enterprise")]
+    #[tokio::test]
+    async fn admin_libs_and_raid_pages_keep_legacy_wires_and_write_gate() {
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        let libs_body = client
+            .get(format!("{base}/admin/libs"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "Library Management",
+            "libraries-list",
+            "libs-status",
+            "libs-write-hint",
+            "uploadLibraryForm",
+            "libraryUploadName",
+            "libraryUploadVersion",
+            "libraryUploadFile",
+            "Upload Library",
+            "data-libs-write",
+            "poolai_role",
+            "Insufficient permissions. Admin or Operator role required.",
+            "Read-only: sign in as admin or operator to manage libraries.",
+            "libsFetchJson('/api/v1/libraries')",
+            "'/api/v1/libraries/' + encodeURIComponent(name) + '/install'",
+            "'/api/v1/libraries/' + encodeURIComponent(name) + '/uninstall'",
+            "'/api/v1/libraries/' + encodeURIComponent(name) + '/update'",
+            "libsFetchJson('/api/v1/libraries/upload'",
+            "data-lib-name",
+            "data-lib-action",
+            "No libraries found",
+            "Not Installed",
+            "setInterval(loadLibraries, 10000)",
+        ] {
+            assert!(libs_body.contains(marker), "admin libs page lost {marker}");
+        }
+        assert!(!libs_body.contains("/api/topcoat/libs"));
+        assert!(!libs_body.contains("poolaiRenderLibsPanel"));
+        assert!(libs_body.contains("=>"), "libs script lost unescaped =>");
+        assert!(libs_body.contains("&&"), "libs script lost unescaped &&");
+        assert!(!libs_body.contains("=&gt;"), "libs script is HTML-escaped");
+        assert!(
+            !libs_body.contains("&amp;&amp;"),
+            "libs script is HTML-escaped"
+        );
+
+        let raid_body = client
+            .get(format!("{base}/admin/raid"))
+            .send()
+            .await
+            .unwrap()
+            .text()
+            .await
+            .unwrap();
+        for marker in [
+            "RAID Management",
+            "raid-admin",
+            "raid-artifacts",
+            "raid-status",
+            "raid-write-hint",
+            "raid-actions",
+            "raid-cluster-status",
+            "raid-burst-metrics",
+            "raid-smallworld-metrics",
+            "uploadArtifactForm",
+            "artifactName",
+            "artifactData",
+            "Upload Artifact",
+            "Create Snapshot",
+            "Sync Artifacts",
+            "Run GC",
+            "Rebalance",
+            "data-raid-write",
+            "poolai_role",
+            "Insufficient permissions. Admin or Operator role required.",
+            "Read-only: sign in as admin or operator to manage RAID.",
+            "raidFetchJson('/api/v1/raid/artifacts')",
+            "raidFetchJson('/api/v1/raid/snapshot')",
+            "raidFetchJson('/api/v1/raid/admin/status')",
+            "raidFetchJson('/api/v1/raid/status')",
+            "raidFetchJson('/api/v1/raid/admin/metrics/burst')",
+            "raidFetchJson('/api/v1/raid/admin/metrics/smallworld')",
+            "'/api/v1/raid/artifacts/' + encodeURIComponent(id)",
+            "raidAction('/api/v1/raid/snapshot/create'",
+            "raidAction('/api/v1/raid/snapshot/restore'",
+            "raidAction('/api/v1/raid/distributed/artifacts/sync'",
+            "raidAction('/api/v1/raid/gc'",
+            "raidAction('/api/v1/raid/admin/rebalance'",
+            "data-artifact-delete",
+            "No artifacts found",
+            "No snapshot available",
+            "BurstRAID Metrics",
+            "SmallWorld Network Metrics",
+            "Raft consensus",
+            "setInterval(loadRaidData, 10000)",
+        ] {
+            assert!(raid_body.contains(marker), "admin raid page lost {marker}");
+        }
+        assert!(!raid_body.contains("/api/topcoat/raid"));
+        assert!(!raid_body.contains("poolaiUiWasm"));
+        assert!(raid_body.contains("=>"), "raid script lost unescaped =>");
+        assert!(raid_body.contains("&&"), "raid script lost unescaped &&");
+        assert!(!raid_body.contains("=&gt;"), "raid script is HTML-escaped");
+        assert!(
+            !raid_body.contains("&amp;&amp;"),
+            "raid script is HTML-escaped"
         );
     }
 

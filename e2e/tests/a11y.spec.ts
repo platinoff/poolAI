@@ -48,8 +48,8 @@ const ADMIN_AXE_PAGES: { path: string; waitFor: string }[] = [
     path: "/admin/payout-batch",
     waitFor: "#payout-batch-panel",
   },
-  { path: "/ui/admin/libs", waitFor: "#libraries-list" },
-  { path: "/ui/admin/raid", waitFor: "#raid-admin" },
+  { path: "/admin/libs", waitFor: "#libraries-list" },
+  { path: "/admin/raid", waitFor: "#raid-admin" },
 ];
 
 /** PH-S14: representative pages for high-contrast axe (login + admin shell). */

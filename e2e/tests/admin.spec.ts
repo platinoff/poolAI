@@ -71,7 +71,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("raid page loads admin and artifacts panels", async ({ page }) => {
-    await page.goto("/ui/admin/raid");
+    await page.goto("/admin/raid");
     const admin = page.locator("#raid-admin");
     const artifacts = page.locator("#raid-artifacts");
     await expect(admin).toBeVisible({ timeout: 20_000 });
@@ -87,7 +87,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   test("raid page shows cluster and raft status card (PH-S05)", async ({
     page,
   }) => {
-    await page.goto("/ui/admin/raid");
+    await page.goto("/admin/raid");
     const cluster = page.locator("#raid-cluster-status");
     await expect(cluster).toBeVisible({ timeout: 20_000 });
     await expect(
@@ -421,7 +421,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("libs page loads libraries list", async ({ page }) => {
-    await gotoAdminReady(page, "/ui/admin/libs", "#libraries-list");
+    await gotoAdminReady(page, "/admin/libs", "#libraries-list");
     await expect(page.locator('[data-i18n="admin.lib.uploadBtn"]')).toBeVisible({
       timeout: 15_000,
     });
