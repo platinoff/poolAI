@@ -1,5 +1,11 @@
 # Передача контексту новій сесії (PoolAI)
 
+## 2026-12-26 (Muse Linux): TC-9d змерджено в main `6b3bca1`; банда CI ubuntu disk-full
+
+- TC-9d перший зріз (`band/tc9d-legacy-removal` `fe33171`) змерджено snapshot-ом у main одним комітом, новий main `6b3bca1`, parent `2fd2cea`, верифіковано list_commits.
+- Ця банда: strip symbols у profile.dev/test (line tables лишаються) зменшує target/ у CI. Workflow частина (звільнення диска раннера, target/ геть з кешу Test Suite, ключ v2) готова локально в `.github/workflows/ci.yml`, але snapshot-push дав 403: GitHub App нема workflows permission, тож у remote вона не доставлена, це блокер доступу, не коду. Причина: main `2fd2cea` CI ubuntu впав `No space left on device`, T1 вердикт досі чекає зеленого ubuntu.
+- Далі: CI на новому main = вердикт T1 і disk-фікса; потім libs/raid Topcoat порт, видалення легасі модулів після soak, Playwright селектори, Pa11y timeout.
+
 ## 2026-12-26 (Muse Linux): TC-9d перша безпечна банда — legacy `/ui/admin/*` редиректи на Topcoat, гілка `band/tc9d-legacy-removal` поверх main `2fd2cea`
 
 - Reality-first: remote `main` = `2fd2cea` (parent `c3127f7`, інтеграція TC-9b+T1 уже в main). CI run 51879691951 на `2fd2cea`: **failure**, 16 job-ів. Succeeded: Test Suite windows (1г52м20с), Check (no features), Detect UI/pa11y/E2E, OpenAPI gap audit, Vision manifest drift, Rust diagnostics, Rust LOC ratio, Pa11y script contract, Check Features jwt і jwt,https (https/raft/cloud,cloud-sdk — continue-on-error, окремо не верифіковано). **Failed: Test Suite ubuntu 26м34с — причина `No space left on device` раннера (інфраструктура, не тест), тож T1 telegram-фікс CI не спростовано і не підтверджено зеленим; Playwright admin E2E failed 22м44с; Pa11y WCAG 2.2 cancelled на 45м timeout.** Наступний CI run на main/цій гілці — справжній вердикт T1.
