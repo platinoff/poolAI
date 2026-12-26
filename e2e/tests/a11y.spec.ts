@@ -16,36 +16,36 @@ const AXE_TAGS = [
 
 /** FM-031: admin shell routes (aligned with `bin/pa11y-ci.sh` ADMIN_URLS). */
 const ADMIN_AXE_PAGES: { path: string; waitFor: string }[] = [
-  { path: "/ui/admin/users", waitFor: "#users-list" },
-  { path: "/ui/admin/security", waitFor: "#security-content" },
-  { path: "/ui/admin/config", waitFor: "#config-content" },
-  { path: "/ui/admin/tenants", waitFor: "#tenants-list" },
+  { path: "/admin/users", waitFor: "#users-list" },
+  { path: "/admin/security", waitFor: "#security-content" },
+  { path: "/admin/config", waitFor: "#config-content" },
+  { path: "/admin/tenants", waitFor: "#tenants-list" },
   /** PH-S45: audit filters + table enhance; settled via `waitForAdminAxeReady`. */
-  { path: "/ui/admin/audit", waitFor: "#audit-events" },
-  { path: "/ui/admin/monitoring", waitFor: "#monitoring-content" },
-  { path: "/ui/admin/instances", waitFor: "#instances-list" },
-  { path: "/ui/admin/topology", waitFor: "#topology-nodes-list" },
-  { path: "/ui/admin/vm", waitFor: "#vm-instances" },
-  { path: "/ui/admin/workers", waitFor: "#workers-list" },
-  { path: "/ui/admin/jobs", waitFor: "#jobs-list" },
+  { path: "/admin/audit", waitFor: "#audit-events" },
+  { path: "/admin/monitoring", waitFor: "#monitoring-content" },
+  { path: "/admin/instances", waitFor: "#instances-list" },
+  { path: "/admin/topology", waitFor: "#topology-nodes-list" },
+  { path: "/admin/vm", waitFor: "#vm-instances" },
+  { path: "/admin/workers", waitFor: "#workers-list" },
+  { path: "/admin/jobs", waitFor: "#jobs-list" },
   {
-    path: "/ui/admin/updates-compat",
+    path: "/admin/updates-compat",
     waitFor: "#updates-compat-panel",
   },
   {
-    path: "/ui/admin/network-profiles",
+    path: "/admin/network-profiles",
     waitFor: "#network-profiles-panel",
   },
   {
-    path: "/ui/admin/seed-inventory",
+    path: "/admin/seed-inventory",
     waitFor: "#seed-inventory-panel",
   },
   {
-    path: "/ui/admin/security-advisories",
+    path: "/admin/security-advisories",
     waitFor: "#security-advisories-panel",
   },
   {
-    path: "/ui/admin/payout-batch",
+    path: "/admin/payout-batch",
     waitFor: "#payout-batch-panel",
   },
   { path: "/ui/admin/libs", waitFor: "#libraries-list" },
@@ -59,11 +59,11 @@ const HC_AXE_PAGES: {
   auth?: boolean;
 }[] = [
   { path: "/ui/login", waitFor: "#loginForm", auth: false },
-  { path: "/ui/admin/users", waitFor: "#users-list", auth: true },
-  { path: "/ui/admin/monitoring", waitFor: "#monitoring-content", auth: true },
-  { path: "/ui/admin/config", waitFor: "#config-content", auth: true },
-  { path: "/ui/admin/jobs", waitFor: "#jobs-list", auth: true },
-  { path: "/ui/admin/tenants", waitFor: "#tenants-list", auth: true },
+  { path: "/admin/users", waitFor: "#users-list", auth: true },
+  { path: "/admin/monitoring", waitFor: "#monitoring-content", auth: true },
+  { path: "/admin/config", waitFor: "#config-content", auth: true },
+  { path: "/admin/jobs", waitFor: "#jobs-list", auth: true },
+  { path: "/admin/tenants", waitFor: "#tenants-list", auth: true },
 ];
 
 test.describe("axe accessibility (S33, FM-031)", () => {

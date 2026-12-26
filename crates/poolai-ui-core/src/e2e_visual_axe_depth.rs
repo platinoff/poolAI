@@ -30,11 +30,11 @@ pub const E2E_VISUAL_AXE_BAND41_ROWS: &[&str] = &[
 
 /// Admin routes with visual snapshot coverage (PH-S1049/S1050).
 pub const VISUAL_ADMIN_ROUTES: &[&str] = &[
-    "/ui/admin/config",
-    "/ui/admin/jobs",
-    "/ui/admin/updates-compat",
-    "/ui/admin/seed-inventory",
-    "/ui/admin/security-advisories",
+    "/admin/config",
+    "/admin/jobs",
+    "/admin/updates-compat",
+    "/admin/seed-inventory",
+    "/admin/security-advisories",
 ];
 
 pub fn e2e_visual_axe_depth_stub(features: Option<&Value>) -> E2eVisualAxeDepth {

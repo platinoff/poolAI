@@ -60,10 +60,71 @@ pub mod vm;
 pub mod workers;
 
 use crate::core::state::ApiContext;
+#[cfg(feature = "topcoat-ui")]
+use axum::response::Redirect;
 use axum::{response::Html, routing::get, Router};
 
-/// Admin panel routes
+/// TC-9d (first safe slice): legacy `/ui/admin/*` pages that TC-9b ported to
+/// Topcoat under `/admin/*`. In a `topcoat-ui` build (the default since
+/// TC-9c) the legacy URLs permanently redirect to the Topcoat pages instead
+/// of rendering the old axum HTML. `/ui/admin/libs` and `/ui/admin/raid`
+/// have no `/admin/*` Topcoat page yet, so they keep serving legacy HTML;
+/// a `topcoat-ui`-less build keeps every legacy page. The axum API surface
+/// is untouched. Deleting the legacy page modules is a later TC-9d band.
+#[cfg(feature = "topcoat-ui")]
+pub const LEGACY_ADMIN_REDIRECTS: &[(&str, &str)] = &[
+    ("/admin", "/admin"),
+    ("/admin/tenants", "/admin/tenants"),
+    ("/admin/security", "/admin/security"),
+    ("/admin/audit", "/admin/audit"),
+    ("/admin/monitoring", "/admin/monitoring"),
+    ("/admin/ai-ml", "/admin/ai-ml"),
+    ("/admin/vm", "/admin/vm"),
+    ("/admin/workers", "/admin/workers"),
+    ("/admin/jobs", "/admin/jobs"),
+    ("/admin/grid-pricing", "/admin/grid-pricing"),
+    ("/admin/grid-verification", "/admin/grid-verification"),
+    (
+        "/admin/grid-replication-pricing",
+        "/admin/grid-replication-pricing",
+    ),
+    ("/admin/telegram-seats", "/admin/telegram-seats"),
+    ("/admin/network-profiles", "/admin/network-profiles"),
+    ("/admin/seed-inventory", "/admin/seed-inventory"),
+    ("/admin/security-advisories", "/admin/security-advisories"),
+    ("/admin/updates-compat", "/admin/updates-compat"),
+    ("/admin/payout-batch", "/admin/payout-batch"),
+    ("/admin/instances", "/admin/instances"),
+    ("/admin/topology", "/admin/topology"),
+    ("/admin/users", "/admin/users"),
+    ("/admin/config", "/admin/config"),
+];
+
+/// Admin panel routes (nested under `/ui` by `create_ui_routes`).
 pub fn create_admin_routes() -> Router<ApiContext> {
+    // TC-9d: ported pages redirect to Topcoat; libs/raid stay legacy.
+    #[cfg(feature = "topcoat-ui")]
+    {
+        let mut router = Router::new()
+            .route("/admin/libs", get(libs::admin_libs))
+            .route("/admin/raid", get(raid::admin_raid));
+        for (legacy, topcoat) in LEGACY_ADMIN_REDIRECTS {
+            router = router.route(
+                legacy,
+                get(move || async move { Redirect::permanent(topcoat) }),
+            );
+        }
+        router
+    }
+    #[cfg(not(feature = "topcoat-ui"))]
+    {
+        legacy_admin_routes()
+    }
+}
+
+/// Every legacy admin page, for builds without the Topcoat UI.
+#[cfg(not(feature = "topcoat-ui"))]
+fn legacy_admin_routes() -> Router<ApiContext> {
     Router::new()
         .route("/admin", get(dashboard::admin_dashboard))
         .route("/admin/tenants", get(tenants::admin_tenants))
@@ -1705,7 +1766,13 @@ mod a11y_tests {
                 .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
                 .await
                 .unwrap();
-            assert_eq!(res.status(), StatusCode::OK, "{uri} must not 404");
+            // TC-9d: ported pages redirect (308) to Topcoat `/admin/*` in
+            // the default build; unported libs/raid still render 200.
+            assert!(
+                res.status() == StatusCode::OK || res.status() == StatusCode::PERMANENT_REDIRECT,
+                "{uri} must not 404, got {}",
+                res.status()
+            );
         }
     }
 
@@ -1785,5 +1852,50 @@ mod a11y_tests {
         let html = admin_jobs().await.0;
         assert!(html.contains("admin-table-container"));
         assert!(html.contains("aria-label="));
+    }
+}
+
+/// TC-9d contract: ported legacy admin URLs redirect to Topcoat `/admin/*`
+/// in the default (`topcoat-ui`) build; libs/raid keep legacy HTML.
+#[cfg(all(test, feature = "topcoat-ui"))]
+mod tc9d_legacy_redirect_tests {
+    use super::{create_admin_routes, LEGACY_ADMIN_REDIRECTS};
+    use crate::core::state::ApiContext;
+    use axum::body::Body;
+    use axum::http::{header, Request, StatusCode};
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn ported_legacy_admin_pages_redirect_to_topcoat() {
+        assert_eq!(LEGACY_ADMIN_REDIRECTS.len(), 22);
+        for (legacy, topcoat) in LEGACY_ADMIN_REDIRECTS {
+            let app = create_admin_routes().with_state(ApiContext::default());
+            let res = app
+                .oneshot(Request::builder().uri(*legacy).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(
+                res.status(),
+                StatusCode::PERMANENT_REDIRECT,
+                "{legacy} must redirect, not render legacy HTML"
+            );
+            assert_eq!(
+                res.headers().get(header::LOCATION).unwrap(),
+                *topcoat,
+                "{legacy} redirect target"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn unported_libs_and_raid_stay_legacy() {
+        for path in ["/admin/libs", "/admin/raid"] {
+            let app = create_admin_routes().with_state(ApiContext::default());
+            let res = app
+                .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(res.status(), StatusCode::OK, "{path} stays legacy");
+        }
     }
 }

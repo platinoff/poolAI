@@ -11,7 +11,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("tenants page loads list container", async ({ page }) => {
-    await page.goto("/ui/admin/tenants");
+    await page.goto("/admin/tenants");
     const list = page.locator("#tenants-list");
     await expect(list).toBeVisible({ timeout: 20_000 });
     await expect(
@@ -22,14 +22,14 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   test("monitoring page loads dashboards section (PH-S43/PH-S45)", async ({
     page,
   }) => {
-    await gotoAdminReady(page, "/ui/admin/monitoring", "#monitoring-content");
+    await gotoAdminReady(page, "/admin/monitoring", "#monitoring-content");
     await expect(
       page.getByRole("button", { name: /create dashboard/i }),
     ).toBeVisible({ timeout: 15_000 });
   });
 
   test("security page loads secret rotation tab (PH-S27)", async ({ page }) => {
-    await page.goto("/ui/admin/security");
+    await page.goto("/admin/security");
     await page.locator("#security-tab-rotation").click();
     const content = page.locator("#security-content");
     await expect(content).toBeVisible({ timeout: 20_000 });
@@ -40,7 +40,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("security page loads OAuth2 tab panel", async ({ page }) => {
-    await page.goto("/ui/admin/security");
+    await page.goto("/admin/security");
     const content = page.locator("#security-content");
     await expect(content).toBeVisible({ timeout: 20_000 });
     await expect(
@@ -59,7 +59,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("audit page loads events container", async ({ page }) => {
-    await page.goto("/ui/admin/audit");
+    await page.goto("/admin/audit");
     const events = page.locator("#audit-events");
     await expect(events).toBeVisible({ timeout: 20_000 });
     await expect(
@@ -101,7 +101,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("topology page loads stats, graph, and nodes table", async ({ page }) => {
-    await page.goto("/ui/admin/topology");
+    await page.goto("/admin/topology");
     await expect(page.locator("#topology-node-count")).toBeVisible({
       timeout: 20_000,
     });
@@ -114,14 +114,14 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("workers page loads list container", async ({ page }) => {
-    await gotoAdminReady(page, "/ui/admin/workers", "#workers-list");
+    await gotoAdminReady(page, "/admin/workers", "#workers-list");
     await expect(page.locator('[data-i18n="admin.wrk.createBtn"]')).toBeVisible({
       timeout: 15_000,
     });
   });
 
   test("jobs page loads list and store badge (PH-S53)", async ({ page }) => {
-    await gotoAdminReady(page, "/ui/admin/jobs", "#jobs-list");
+    await gotoAdminReady(page, "/admin/jobs", "#jobs-list");
     await expect(page.locator("#jobs-store-badge")).toBeVisible({
       timeout: 15_000,
     });
@@ -145,7 +145,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
     });
     expect(createRes.status()).toBe(201);
 
-    await gotoAdminReady(page, "/ui/admin/jobs", "#jobs-list");
+    await gotoAdminReady(page, "/admin/jobs", "#jobs-list");
     await expect(
       page.getByRole("columnheader", { name: /lease owner/i }),
     ).toBeVisible({ timeout: 15_000 });
@@ -197,7 +197,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
     });
     expect(createRes.status()).toBe(201);
 
-    await gotoAdminReady(page, "/ui/admin/jobs", "#jobs-list");
+    await gotoAdminReady(page, "/admin/jobs", "#jobs-list");
     await expect(page.locator("#jobs-list")).toContainText("e2e-lease-expired");
     await expect(page.locator("#jobs-list")).toContainText("Expired");
   });
@@ -223,7 +223,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
     });
     expect(patchRes.status()).toBe(200);
 
-    await gotoAdminReady(page, "/ui/admin/jobs", "#jobs-list");
+    await gotoAdminReady(page, "/admin/jobs", "#jobs-list");
     const row = page.locator("#jobs-list").getByRole("row").filter({
       hasText: created.id,
     });
@@ -239,7 +239,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   }) => {
     await gotoAdminReady(
       page,
-      "/ui/admin/updates-compat",
+      "/admin/updates-compat",
       "#updates-compat-panel",
     );
     await expect(page.locator("#updates-compat-protocol")).toBeVisible({
@@ -271,7 +271,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   test("grid pricing page fetches snapshot query (PH-S82, PH-S151/PH-S152 wasm)", async ({
     page,
   }) => {
-    await gotoAdminReady(page, "/ui/admin/grid-pricing", "#grid-pricing-panel");
+    await gotoAdminReady(page, "/admin/grid-pricing", "#grid-pricing-panel");
     await expect(page.locator("#grid-pricing-form")).toBeVisible({
       timeout: 15_000,
     });
@@ -310,14 +310,14 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("payout batch panel loads (PH-S564)", async ({ page }) => {
-    await gotoAdminReady(page, "/ui/admin/payout-batch", "#payout-batch-panel");
+    await gotoAdminReady(page, "/admin/payout-batch", "#payout-batch-panel");
     await expect(page.locator("#payout-batch-panel .admin-card, #payout-batch-panel .admin-fetch-error")).toBeVisible({
       timeout: 15_000,
     });
   });
 
   test("network profiles panel loads (PH-S582)", async ({ page }) => {
-    await gotoAdminReady(page, "/ui/admin/network-profiles", "#network-profiles-panel");
+    await gotoAdminReady(page, "/admin/network-profiles", "#network-profiles-panel");
     await expect(
       page.locator("#network-profiles-panel .admin-table, #network-profiles-panel .muted, #network-profiles-panel .admin-fetch-error"),
     ).toBeVisible({ timeout: 15_000 });
@@ -325,7 +325,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
 
   test("network profiles upsert PUT round-trip (PH-S596)", async ({ page }) => {
     const peerId = `e2e-np-${Date.now()}`;
-    await gotoAdminReady(page, "/ui/admin/network-profiles", "#network-profile-upsert-form");
+    await gotoAdminReady(page, "/admin/network-profiles", "#network-profile-upsert-form");
     await page.locator("#network-profile-peer").fill(peerId);
     await page.locator("#network-profile-region").fill("eu-west");
     await page.locator("#network-profile-latency").fill("22");
@@ -346,14 +346,14 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("seed inventory panel loads (PH-S584)", async ({ page }) => {
-    await gotoAdminReady(page, "/ui/admin/seed-inventory", "#seed-inventory-panel");
+    await gotoAdminReady(page, "/admin/seed-inventory", "#seed-inventory-panel");
     await expect(
       page.locator("#seed-inventory-panel .admin-table, #seed-inventory-panel .muted, #seed-inventory-panel .admin-fetch-error"),
     ).toBeVisible({ timeout: 15_000 });
   });
 
   test("vm page loads instances container", async ({ page }) => {
-    await gotoAdminReady(page, "/ui/admin/vm", "#vm-instances");
+    await gotoAdminReady(page, "/admin/vm", "#vm-instances");
     await expect(page.locator('[data-i18n="admin.vmadm.createBtn"]')).toBeVisible({
       timeout: 15_000,
     });
@@ -363,7 +363,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
     page,
   }) => {
     const vmName = `e2e-vm-${Date.now()}`;
-    await gotoAdminReady(page, "/ui/admin/vm", "#vm-instances");
+    await gotoAdminReady(page, "/admin/vm", "#vm-instances");
     const modal = page.locator("#createVmModal");
     const createBtn = page.locator('[data-i18n="admin.vmadm.createBtn"]');
     await expect(createBtn).toBeVisible({ timeout: 15_000 });
@@ -428,7 +428,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("admin dashboard loads overview panels (PH-S23)", async ({ page }) => {
-    await gotoAdminReady(page, "/ui/admin", "#system-overview");
+    await gotoAdminReady(page, "/admin", "#system-overview");
     await expect(page.locator("#quick-stats")).toBeVisible();
     await expect(page.locator("#active-alerts")).toBeVisible();
     await expect(page.locator("#recent-activity")).toBeVisible();
@@ -436,7 +436,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("users page loads list and create action (PH-S23)", async ({ page }) => {
-    await gotoAdminReady(page, "/ui/admin/users", "#users-list");
+    await gotoAdminReady(page, "/admin/users", "#users-list");
     await expect(
       page.getByRole("button", { name: /create user|створити користувача/i }),
     ).toBeVisible();
@@ -446,7 +446,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("users page opens create modal (PH-S23)", async ({ page }) => {
-    await gotoAdminReady(page, "/ui/admin/users", "#users-list");
+    await gotoAdminReady(page, "/admin/users", "#users-list");
     await page.evaluate(() => {
       if (typeof showModal === "function") {
         showModal("createUserModal");
@@ -462,7 +462,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   });
 
   test("config page loads general tab form (PH-S23)", async ({ page }) => {
-    await gotoAdminReady(page, "/ui/admin/config", "#config-content");
+    await gotoAdminReady(page, "/admin/config", "#config-content");
     await expect(page.locator("#config-tab-general")).toHaveAttribute(
       "aria-selected",
       "true",
@@ -479,7 +479,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   test("instances page loads list and create action (PH-S23)", async ({
     page,
   }) => {
-    await gotoAdminReady(page, "/ui/admin/instances", "#instances-list");
+    await gotoAdminReady(page, "/admin/instances", "#instances-list");
     await expect(
       page.getByRole("button", { name: /create instance|створити/i }),
     ).toBeVisible();
@@ -490,7 +490,7 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   test("topology refresh keeps graph visible (PH-S22/PH-S23)", async ({
     page,
   }) => {
-    await page.goto("/ui/admin/topology");
+    await page.goto("/admin/topology");
     await waitForAdminContentReady(page, "#topology-nodes-list");
     await page
       .getByRole("button", { name: /refresh|оновити/i })

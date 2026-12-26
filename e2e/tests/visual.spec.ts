@@ -22,35 +22,35 @@ const ADMIN_VISUAL_PAGES: Array<{
   afterReady?: string;
 }> = [
   {
-    path: "/ui/admin",
+    path: "/admin",
     name: "dashboard",
     content: "#admin_main_content",
     masks: ["#metrics-chart"],
     afterReady: "#system-overview .stat-item, #system-overview .admin-fetch-error",
   },
   {
-    path: "/ui/admin/users",
+    path: "/admin/users",
     name: "users",
     content: "#users-list",
   },
   {
-    path: "/ui/admin/tenants",
+    path: "/admin/tenants",
     name: "tenants",
     content: "#tenants-list",
   },
   {
-    path: "/ui/admin/monitoring",
+    path: "/admin/monitoring",
     name: "monitoring",
     content: "#monitoring-content",
     masks: [".metrics-charts-grid", ".metric-chart-svg"],
   },
   {
-    path: "/ui/admin/security",
+    path: "/admin/security",
     name: "security",
     content: "#security-content",
   },
   {
-    path: "/ui/admin/audit",
+    path: "/admin/audit",
     name: "audit",
     content: "#audit-events",
   },
@@ -61,12 +61,12 @@ const ADMIN_VISUAL_PAGES: Array<{
     masks: ["#raid-artifacts", "#raid-admin"],
   },
   {
-    path: "/ui/admin/workers",
+    path: "/admin/workers",
     name: "workers",
     content: "#workers-list",
   },
   {
-    path: "/ui/admin/vm",
+    path: "/admin/vm",
     name: "vm",
     content: "#vm-instances",
   },
@@ -76,34 +76,34 @@ const ADMIN_VISUAL_PAGES: Array<{
     content: "#libraries-list",
   },
   {
-    path: "/ui/admin/topology",
+    path: "/admin/topology",
     name: "topology",
     content: "#topology-nodes-list",
     masks: [...TOPOLOGY_VISUAL_MASKS],
     afterReady: "#topology-graph-svg",
   },
   {
-    path: "/ui/admin/config",
+    path: "/admin/config",
     name: "config",
     content: "#config-content",
   },
   {
-    path: "/ui/admin/jobs",
+    path: "/admin/jobs",
     name: "jobs",
     content: "#jobs-list",
   },
   {
-    path: "/ui/admin/updates-compat",
+    path: "/admin/updates-compat",
     name: "updates-compat",
     content: "#updates-compat-panel",
   },
   {
-    path: "/ui/admin/seed-inventory",
+    path: "/admin/seed-inventory",
     name: "seed-inventory",
     content: "#seed-inventory-panel",
   },
   {
-    path: "/ui/admin/security-advisories",
+    path: "/admin/security-advisories",
     name: "security-advisories",
     content: "#security-advisories-panel",
   },
@@ -156,14 +156,14 @@ const VISUAL_MATRIX_ADMIN: Array<{
   afterReady?: string;
 }> = [
   {
-    path: "/ui/admin",
+    path: "/admin",
     name: "dashboard",
     content: "#admin_main_content",
     masks: ["#metrics-chart"],
     afterReady: "#system-overview .stat-item, #system-overview .admin-fetch-error",
   },
   {
-    path: "/ui/admin/users",
+    path: "/admin/users",
     name: "users",
     content: "#users-list",
   },
