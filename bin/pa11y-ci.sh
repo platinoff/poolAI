@@ -8,6 +8,17 @@
 #   PA11Y_USER / PA11Y_PASSWORD — dev defaults admin / admin123 (see user_manager.rs)
 #   PA11Y_STANDARD — WCAG2A | WCAG2AA | WCAG2AAA (pa11y v9; not WCAG22AA)
 #   PA11Y_WCAG22=1 — axe runOnly wcag22aa tags (use with WCAG2AA standard)
+#   PA11Y_JOBS — parallel pa11y workers (default 4; 1 = old serial behaviour)
+#   PA11Y_TIMEOUT_MS — pa11y whole-run timeout in config (default 45000;
+#     pa11y default 30000 covers Chrome init + login actions + axe, which is
+#     tight on a loaded CI runner and made healthy pages report timeouts)
+#   PA11Y_URL_TIMEOUT — hard outer cap per URL in seconds (default 75).
+#     `timeout -k` kills a hung Chrome/pa11y process so one stuck URL fails
+#     loudly instead of eating the whole 45-minute CI job budget.
+#   PA11Y_WAIT_MS — settle wait before axe runs (default 1000), lets the
+#     Topcoat wire regions replace their Loading placeholder first.
+#   PA11Y_BUILD_JOBS — cargo jobs for the CI debug build (default: keep
+#     CARGO_BUILD_JOBS from the environment; workflow pins 1, see handoff).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,8 +31,12 @@ if [[ "${CI:-}" == "true" ]]; then
 else
   FEATURES="${POOLAI_FEATURES:-enterprise,ml,cloud,test-utils}"
 fi
-PA11Y="${PA11Y:-npx --yes pa11y@9}"
+PA11Y="${PA11Y:-}"
 THRESHOLD="${PA11Y_THRESHOLD:-0}"
+PA11Y_JOBS="${PA11Y_JOBS:-4}"
+PA11Y_TIMEOUT_MS="${PA11Y_TIMEOUT_MS:-45000}"
+PA11Y_URL_TIMEOUT="${PA11Y_URL_TIMEOUT:-75}"
+PA11Y_WAIT_MS="${PA11Y_WAIT_MS:-1000}"
 RUNNER="${PA11Y_RUNNER:-axe}"
 STANDARD="${PA11Y_STANDARD:-WCAG2AA}"
 PA11Y_USER="${PA11Y_USER:-admin}"
@@ -169,6 +184,8 @@ write_pa11y_config() {
   "standard": "${STANDARD}",
   "runner": "${RUNNER}",
   "threshold": ${THRESHOLD},
+  "timeout": ${PA11Y_TIMEOUT_MS},
+  "wait": ${PA11Y_WAIT_MS},
   "chromeLaunchConfig": {
     "args": ["--no-sandbox", "--disable-dev-shm-usage"]
   },
@@ -196,6 +213,8 @@ write_pa11y_simple_config() {
   "standard": "${STANDARD}",
   "runner": "${RUNNER}",
   "threshold": ${THRESHOLD},
+  "timeout": ${PA11Y_TIMEOUT_MS},
+  "wait": ${PA11Y_WAIT_MS},
   "chromeLaunchConfig": {
     "args": ["--no-sandbox", "--disable-dev-shm-usage"]
   },
@@ -207,63 +226,132 @@ write_pa11y_simple_config() {
 JSON
 }
 
-run_pa11y() {
-  local url="$1"
-  local optional="${2:-0}"
-  PA11Y_CFG_DIR="${PA11Y_CFG_DIR:-${TMPDIR:-/tmp}/poolai-pa11y-cfg-$$}"
-  mkdir -p "${PA11Y_CFG_DIR}"
-  local cfg="${PA11Y_CFG_DIR}/$(echo "${url}" | tr '/:' '__').json"
-  write_pa11y_simple_config "${url}" "${cfg}"
-  echo "--- pa11y ${url} (runner=${RUNNER}, standard=${STANDARD}, wcag22=${PA11Y_WCAG22}, threshold=${THRESHOLD}) ---"
-  set +e
-  ${PA11Y} "${url}" --config "${cfg}"
-  local code=$?
-  set -e
-  if [[ "${code}" -ne 0 ]]; then
-    if [[ "${optional}" -eq 1 ]]; then
-      echo "WARN pa11y optional fail (exit ${code}): ${url}"
-      return 0
-    fi
-    echo "FAIL pa11y (exit ${code}): ${url}"
-    return "${code}"
+now_s() { date +%s; }
+
+# Resolve the pa11y binary once. The old script ran `npx --yes pa11y@9` for
+# every URL: 25 package resolutions (and a puppeteer Chrome download hiding
+# inside the first one) with no timing, so a slow registry looked exactly
+# like a hung scan. PA11Y env still overrides with an explicit command.
+PA11Y_CMD=()
+resolve_pa11y() {
+  if [[ -n "${PA11Y}" ]]; then
+    # shellcheck disable=SC2206
+    PA11Y_CMD=(${PA11Y})
+    echo "pa11y command (PA11Y env): ${PA11Y}"
+    return 0
   fi
-  echo "OK  pa11y ${url}"
+  local prefix="${PA11Y_CFG_DIR}/npm"
+  local bin="${prefix}/node_modules/.bin/pa11y"
+  if [[ ! -x "${bin}" ]]; then
+    local t0; t0="$(now_s)"
+    echo "Installing pa11y@9 once into ${prefix} ..."
+    if ! npm install --prefix "${prefix}" --no-audit --no-fund pa11y@9; then
+      echo "FAIL npm install pa11y@9 (set PA11Y to an explicit command to bypass)" >&2
+      return 1
+    fi
+    echo "OK  pa11y install $(( $(now_s) - t0 ))s"
+  fi
+  PA11Y_CMD=("${bin}")
 }
 
-run_pa11y_authenticated() {
-  local url="$1"
-  local optional="${2:-0}"
-  PA11Y_CFG_DIR="${PA11Y_CFG_DIR:-${TMPDIR:-/tmp}/poolai-pa11y-cfg-$$}"
-  mkdir -p "${PA11Y_CFG_DIR}"
-  local cfg="${PA11Y_CFG_DIR}/$(echo "${url}" | tr '/:' '__').json"
-  write_pa11y_config "${url}" "${cfg}"
-  echo "--- pa11y (auth) ${url} user=${PA11Y_USER} ---"
+# One URL, hard-capped. pa11y's own config timeout only rejects its promise;
+# a wedged Chrome can keep the CLI alive past it, and with no outer cap a
+# single stuck URL used to burn the whole 45-minute CI job. `timeout -k`
+# turns that into one loud FAIL (exit 124/137) and the pool moves on.
+run_one() {
+  local mode="$1" url="$2" optional="${3:-0}"
+  local cfg="${PA11Y_CFG_DIR}/${mode}-$(echo "${url}" | tr '/:' '__').json"
+  if [[ "${mode}" == "auth" ]]; then
+    write_pa11y_config "${url}" "${cfg}"
+  else
+    write_pa11y_simple_config "${url}" "${cfg}"
+  fi
+  echo "--- pa11y (${mode}) ${url} runner=${RUNNER} standard=${STANDARD} wcag22=${PA11Y_WCAG22} threshold=${THRESHOLD} timeout_ms=${PA11Y_TIMEOUT_MS} cap=${PA11Y_URL_TIMEOUT}s ---"
+  local t0; t0="$(now_s)"
   set +e
-  ${PA11Y} "${url}" --config "${cfg}"
+  if command -v timeout >/dev/null 2>&1; then
+    timeout -k 5s "${PA11Y_URL_TIMEOUT}s" "${PA11Y_CMD[@]}" "${url}" --config "${cfg}"
+  else
+    "${PA11Y_CMD[@]}" "${url}" --config "${cfg}"
+  fi
   local code=$?
   set -e
-  if [[ "${code}" -ne 0 ]]; then
-    if [[ "${optional}" -eq 1 ]]; then
-      echo "WARN pa11y optional fail (exit ${code}): ${url}"
-      return 0
-    fi
-    echo "FAIL pa11y auth (exit ${code}): ${url}"
-    return "${code}"
+  local dur=$(( $(now_s) - t0 ))
+  if [[ "${code}" -eq 0 ]]; then
+    echo "OK  pa11y (${mode}) ${url} ${dur}s"
+    return 0
   fi
-  echo "OK  pa11y auth ${url}"
+  if [[ "${code}" -eq 124 || "${code}" -eq 137 ]]; then
+    echo "FAIL pa11y (${mode}) ${url} hit hard cap ${PA11Y_URL_TIMEOUT}s (exit ${code}, ${dur}s)"
+  elif [[ "${optional}" -eq 1 ]]; then
+    echo "WARN pa11y optional fail (exit ${code}, ${dur}s): ${url}"
+    return 0
+  else
+    echo "FAIL pa11y (${mode}) (exit ${code}, ${dur}s): ${url}"
+  fi
+  [[ "${optional}" -eq 1 ]] && return 0
+  return 1
 }
 
+run_pa11y() { run_one simple "$1" "${2:-0}"; }
+run_pa11y_authenticated() { run_one auth "$1" "${2:-0}"; }
+
+# Bounded worker pool over "mode|optional|url" tasks. Per-URL output goes to
+# its own log and is printed in task order, so parallel Chrome instances do
+# not interleave. Worst-case scan phase is ceil(urls/jobs) * cap seconds:
+# 25 URLs, 4 jobs, 75s cap -> ~7.5 min ceiling, typical run far below.
+run_pool() {
+  local jobs="${PA11Y_JOBS}"
+  case "${jobs}" in
+    ''|*[!0-9]*|0) echo "FAIL invalid PA11Y_JOBS=${jobs}" >&2; return 2 ;;
+  esac
+  local logdir="${PA11Y_CFG_DIR}/logs"
+  mkdir -p "${logdir}"
+  local -a tasks=("$@")
+  local total="${#tasks[@]}" idx=0 running=0
+  while [[ "${idx}" -lt "${total}" || "${running}" -gt 0 ]]; do
+    while [[ "${idx}" -lt "${total}" && "${running}" -lt "${jobs}" ]]; do
+      local task="${tasks[${idx}]}"
+      local mode="${task%%|*}" rest="${task#*|}"
+      local optional="${rest%%|*}" url="${rest#*|}"
+      (
+        set +e
+        run_one "${mode}" "${url}" "${optional}"
+        echo "$?" >"${logdir}/${idx}.code"
+      ) >"${logdir}/${idx}.log" 2>&1 &
+      idx=$((idx + 1)); running=$((running + 1))
+    done
+    if [[ "${running}" -gt 0 ]]; then
+      wait -n 2>/dev/null || true
+      running=$((running - 1))
+    fi
+  done
+  local fail=0 i
+  for ((i = 0; i < total; i++)); do
+    cat "${logdir}/${i}.log"
+    if [[ "$(cat "${logdir}/${i}.code" 2>/dev/null || echo 1)" != "0" ]]; then
+      fail=1
+    fi
+  done
+  return "${fail}"
+}
+
+SCRIPT_T0="$(now_s)"
 if [[ "${1:-}" == "--start" ]]; then
   export PATH="${HOME}/.cargo/bin:/usr/bin:${PATH}"
   # CI uses default (dev/debug) profile — cargo has no `--debug` flag (PH-SVC41).
   if [[ "${CI:-}" == "true" ]]; then
-    export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}"
+    export CARGO_BUILD_JOBS="${PA11Y_BUILD_JOBS:-${CARGO_BUILD_JOBS:-1}}"
     export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
+    echo "Building poolai (debug, features=${FEATURES}, jobs=${CARGO_BUILD_JOBS}) ..."
     cargo build --features "${FEATURES}"
   else
+    echo "Building poolai (release, features=${FEATURES}) ..."
     cargo build --release --features "${FEATURES}"
   fi
+  echo "OK  build $(( $(now_s) - SCRIPT_T0 ))s"
   start_poolai
+  echo "OK  server up $(( $(now_s) - SCRIPT_T0 ))s elapsed"
   shift
 fi
 
@@ -272,19 +360,27 @@ if ! curl -sf --max-time 2 "${BASE}/api/v1/health" >/dev/null; then
   exit 1
 fi
 
-fail=0
-for url in "${STRICT_URLS[@]}"; do
-  run_pa11y "${url}" 0 || fail=1
-done
+PA11Y_CFG_DIR="${PA11Y_CFG_DIR:-${TMPDIR:-/tmp}/poolai-pa11y-cfg-$$}"
+mkdir -p "${PA11Y_CFG_DIR}"
+resolve_pa11y
 
+TASKS=()
+for url in "${STRICT_URLS[@]}"; do
+  TASKS+=("simple|0|${url}")
+done
 if [[ "${PA11Y_ADMIN_STRICT}" == "1" ]]; then
   for url in "${ADMIN_URLS[@]}"; do
-    run_pa11y_authenticated "${url}" 0 || fail=1
+    TASKS+=("auth|0|${url}")
   done
 fi
-
 for url in "${OPTIONAL_URLS[@]}"; do
-  run_pa11y "${url}" 1 || true
+  TASKS+=("simple|1|${url}")
 done
+
+echo "Scanning ${#TASKS[@]} URLs, jobs=${PA11Y_JOBS}, cap=${PA11Y_URL_TIMEOUT}s/URL ..."
+SCAN_T0="$(now_s)"
+fail=0
+run_pool "${TASKS[@]}" || fail=1
+echo "pa11y scan phase $(( $(now_s) - SCAN_T0 ))s, total $(( $(now_s) - SCRIPT_T0 ))s, urls=${#TASKS[@]}, fail=${fail}"
 
 exit "${fail}"
