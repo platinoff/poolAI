@@ -77,12 +77,21 @@ export async function expectVisualLang(
   page: Page,
   lang: VisualLang,
 ): Promise<void> {
-  // TC-9d: Topcoat pages render a fixed lang="en" and have no theme/i18n
-  // switch yet (legacy poolai_ui_lang is not read), so every matrix variant
-  // currently renders English. The primed preference is kept so the matrix
-  // starts asserting the real locale again once Topcoat gains i18n.
-  void lang;
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  // TC-9d theme/i18n parity: the Topcoat chrome reads the legacy
+  // poolai_ui_lang preference and stamps it on <html lang>, so the
+  // matrix asserts the real primed locale again.
+  await expect(page.locator("html")).toHaveAttribute("lang", lang);
+}
+
+/** TC-9d: the Topcoat chrome stamps the primed poolai_theme on <html>. */
+export async function expectVisualTheme(
+  page: Page,
+  theme: UiTheme,
+): Promise<void> {
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-poolai-theme",
+    theme,
+  );
 }
 
 /**

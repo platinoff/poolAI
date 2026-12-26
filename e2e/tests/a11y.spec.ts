@@ -1,6 +1,11 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { loginAsAdmin, primeUiPrefs, waitForAdminAxeReady } from "./helpers";
+import {
+  expectVisualTheme,
+  loginAsAdmin,
+  primeUiPrefs,
+  waitForAdminAxeReady,
+} from "./helpers";
 
 /** FM-019 S33 + FM-031: axe in Playwright (complements pa11y CI). */
 const criticalAndSerious = (violations: { impact?: string | null }[]) =>
@@ -99,10 +104,11 @@ test.describe("axe high-contrast color-contrast (PH-S14)", () => {
       }
       await page.goto(path);
       await page.locator(waitFor).waitFor({ state: "visible", timeout: 20_000 });
+      // TC-9d theme/i18n parity: the Topcoat chrome reads the primed
+      // poolai_theme preference, so axe checks the real high-contrast
+      // rendering, not the unstyled DOM.
+      await expectVisualTheme(page, "high-contrast");
       if (auth) {
-        // TC-9d: Topcoat pages have no theme switch yet; the primed
-        // high-contrast preference is not read, contrast is checked on the
-        // rendered (unstyled) Topcoat DOM as-is.
         await waitForAdminAxeReady(page, waitFor);
       }
       const results = await new AxeBuilder({ page })
