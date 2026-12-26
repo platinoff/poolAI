@@ -55,7 +55,7 @@ const ADMIN_VISUAL_PAGES: Array<{
     content: "#audit-events",
   },
   {
-    path: "/ui/admin/raid",
+    path: "/admin/raid",
     name: "raid",
     content: "#raid-admin",
     masks: ["#raid-artifacts", "#raid-admin"],
@@ -71,7 +71,7 @@ const ADMIN_VISUAL_PAGES: Array<{
     content: "#vm-instances",
   },
   {
-    path: "/ui/admin/libs",
+    path: "/admin/libs",
     name: "libs",
     content: "#libraries-list",
   },
