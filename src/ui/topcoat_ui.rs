@@ -39,6 +39,193 @@ impl topcoat::view::NodeViewParts for RawScript {
     }
 }
 
+/// TC-9d theme/i18n parity: shared chrome for every Topcoat page.
+///
+/// The legacy shell read `poolai_theme` (`dark` | `light` |
+/// `high-contrast`, default dark) and `poolai_ui_lang` (`en` | `uk`,
+/// default en) from localStorage and applied the `themes.rs` tokens as
+/// CSS variables under `data-poolai-theme`. Topcoat pages rendered a
+/// fixed `lang="en"` and no theme at all, so the primed preferences
+/// (visual matrix, high-contrast axe) were silently ignored. This
+/// chrome restores the same keys, the same token values (generated
+/// from the legacy `Theme` constants, so they cannot drift) and the
+/// same toggle ids (`poolai-lang-toggle`), plus a theme toggle.
+/// Per-page body strings stay English fallback for now; the chrome
+/// labels translate and any `[data-i18n]` node with a known key is
+/// applied on switch, like the legacy `i18n_core.js`.
+fn theme_vars(selector: &str, theme: &crate::ui::Theme) -> String {
+    format!(
+        "{selector} {{\n  --bg: {};\n  --surface: {};\n  --surface-secondary: {};\n  --text: {};\n  --text-muted: {};\n  --border: {};\n  --primary: {};\n  --primary-hover: {};\n  --danger: {};\n  --danger-hover: {};\n  --secondary: {};\n  --secondary-hover: {};\n  --success: {};\n  --warning: {};\n  --info: {};\n  --link: {};\n  --link-hover: {};\n}}\n",
+        theme.background,
+        theme.surface,
+        theme.surface_secondary,
+        theme.text,
+        theme.text_muted,
+        theme.border,
+        theme.primary,
+        theme.primary_hover,
+        theme.danger,
+        theme.danger_hover,
+        theme.secondary,
+        theme.secondary_hover,
+        theme.success,
+        theme.warning,
+        theme.info,
+        theme.link,
+        theme.link_hover,
+    )
+}
+
+fn chrome_css() -> String {
+    let mut css = theme_vars(":root", &crate::ui::DARK_THEME);
+    css.push_str(&theme_vars(
+        "[data-poolai-theme=\"dark\"]",
+        &crate::ui::DARK_THEME,
+    ));
+    css.push_str(&theme_vars(
+        "[data-poolai-theme=\"light\"]",
+        &crate::ui::LIGHT_THEME,
+    ));
+    css.push_str(&theme_vars(
+        "[data-poolai-theme=\"high-contrast\"]",
+        &crate::ui::HIGH_CONTRAST_THEME,
+    ));
+    css.push_str(
+        "body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; margin: 16px; }\n\
+         a { color: var(--link); }\n\
+         a:hover { color: var(--link-hover); }\n\
+         button, input, select, textarea { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; }\n\
+         button:hover { border-color: var(--primary); }\n\
+         button[aria-pressed=\"true\"] { background: var(--primary); color: #000000; border-color: var(--primary); }\n\
+         :focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }\n\
+         table { border-collapse: collapse; }\n\
+         th, td { border: 1px solid var(--border); padding: 4px 8px; text-align: left; }\n\
+         pre { background: var(--surface); border: 1px solid var(--border); padding: 8px; overflow-x: auto; }\n\
+         .muted { color: var(--text-muted); }\n\
+         #poolai-chrome { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; margin-bottom: 12px; }\n\
+         #poolai-chrome .poolai-chrome-group { display: inline-flex; gap: 4px; align-items: center; }\n",
+    );
+    css
+}
+
+const CHROME_SCRIPT: &str = r#"
+(function () {
+  'use strict';
+  var STRINGS = {
+    en: {
+      'chrome.theme': 'Theme',
+      'chrome.language': 'Language',
+      'chrome.theme.dark': 'Dark',
+      'chrome.theme.light': 'Light',
+      'chrome.theme.highContrast': 'High contrast'
+    },
+    uk: {
+      'chrome.theme': 'Тема',
+      'chrome.language': 'Мова',
+      'chrome.theme.dark': 'Темна',
+      'chrome.theme.light': 'Світла',
+      'chrome.theme.highContrast': 'Високий контраст'
+    }
+  };
+  function normalizeTheme(name) {
+    return (name === 'light' || name === 'high-contrast') ? name : 'dark';
+  }
+  function normalizeLang(lang) {
+    var x = String(lang || '').toLowerCase();
+    return (x === 'uk' || x === 'ua') ? 'uk' : 'en';
+  }
+  function stored(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function store(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) {}
+  }
+  function getTheme() { return normalizeTheme(stored('poolai_theme')); }
+  function getLang() { return normalizeLang(stored('poolai_ui_lang')); }
+  function t(key) {
+    var row = STRINGS[getLang()] || STRINGS.en;
+    return row[key] || STRINGS.en[key] || key;
+  }
+  function apply() {
+    var theme = getTheme();
+    var lang = getLang();
+    document.documentElement.dataset.poolaiTheme = theme;
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-i18n]').forEach(function (el) {
+      var key = el.getAttribute('data-i18n');
+      if (key && STRINGS.en[key]) el.textContent = t(key);
+    });
+    document.querySelectorAll('[data-theme-set]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', btn.getAttribute('data-theme-set') === theme ? 'true' : 'false');
+    });
+    document.querySelectorAll('[data-lang-set]').forEach(function (btn) {
+      btn.setAttribute('aria-pressed', btn.getAttribute('data-lang-set') === lang ? 'true' : 'false');
+    });
+  }
+  function setTheme(name) {
+    store('poolai_theme', normalizeTheme(name));
+    apply();
+    document.dispatchEvent(new CustomEvent('poolai:themechange', { detail: { theme: getTheme() } }));
+  }
+  function setLang(lang) {
+    store('poolai_ui_lang', normalizeLang(lang));
+    apply();
+    document.dispatchEvent(new CustomEvent('poolai:langchange', { detail: { lang: getLang() } }));
+  }
+  function bind() {
+    document.querySelectorAll('[data-theme-set]').forEach(function (btn) {
+      btn.addEventListener('click', function () { setTheme(btn.getAttribute('data-theme-set')); });
+    });
+    document.querySelectorAll('[data-lang-set]').forEach(function (btn) {
+      btn.addEventListener('click', function () { setLang(btn.getAttribute('data-lang-set')); });
+    });
+    apply();
+  }
+  // Head script: stamp theme/lang on the root element before first paint,
+  // then bind the toolbar once the body exists.
+  document.documentElement.dataset.poolaiTheme = getTheme();
+  document.documentElement.lang = getLang();
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bind);
+  } else {
+    bind();
+  }
+  window.PoolAiI18n = { getLang: getLang, setLang: setLang, t: t, apply: apply };
+  window.poolaiApplyTheme = setTheme;
+  window.poolaiNormalizeTheme = normalizeTheme;
+})();
+"#;
+
+/// Head half of the chrome: theme CSS + the preference script.
+/// Rendered through the one `RawScript` node (repo-owned text only),
+/// because a nested `impl View` is not a `NodeViewParts` in Topcoat.
+fn chrome_head() -> RawScript {
+    RawScript(format!(
+        "<style>{}</style><script>{}</script>",
+        chrome_css(),
+        CHROME_SCRIPT
+    ))
+}
+
+/// Body half of the chrome: theme + language toggles (legacy ids/keys).
+fn chrome_bar() -> RawScript {
+    RawScript(
+        "<div id=\"poolai-chrome\">\
+         <span id=\"poolai-theme-toggle\" class=\"poolai-chrome-group\">\
+         <span data-i18n=\"chrome.theme\">Theme</span> \
+         <button type=\"button\" data-theme-set=\"dark\" aria-pressed=\"true\" data-i18n=\"chrome.theme.dark\">Dark</button> \
+         <button type=\"button\" data-theme-set=\"light\" aria-pressed=\"false\" data-i18n=\"chrome.theme.light\">Light</button> \
+         <button type=\"button\" data-theme-set=\"high-contrast\" aria-pressed=\"false\" data-i18n=\"chrome.theme.highContrast\">High contrast</button>\
+         </span> \
+         <span id=\"poolai-lang-toggle\" class=\"poolai-chrome-group\">\
+         <span data-i18n=\"chrome.language\">Language</span> \
+         <button type=\"button\" data-lang-set=\"en\" aria-pressed=\"true\">EN</button> \
+         <button type=\"button\" data-lang-set=\"uk\" aria-pressed=\"false\">UK</button>\
+         </span></div>"
+            .to_string(),
+    )
+}
+
 const POLL_TEMPLATE: &str = r#"
 async function poll(id, url) {
   const el = document.getElementById(id);
@@ -197,8 +384,9 @@ fn page_doc<'a>(cx: &'a Cx, title: &'a str, script: String) -> impl View + 'a {
     view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>(title)</title></head>
+            <head><title>(title)</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <div id="data"></div>
                 <div id="data2"></div>
                 <div id="data3"></div>
@@ -289,8 +477,9 @@ async fn memory(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Memory")</title></head>
+            <head><title>("Memory")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <div id="data"></div>
                 <div id="data2"></div>
                 <div id="data3"></div>
@@ -437,8 +626,9 @@ async fn workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Workers")</title></head>
+            <head><title>("Workers")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <div id="data"></div>
                 <form id="worker-create">
                     <h2>("Create worker")</h2>
@@ -497,8 +687,9 @@ async fn libs(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Libraries")</title></head>
+            <head><title>("Libraries")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <div id="data"></div>
                 <form id="lib-install">
                     <h2>("Install library")</h2>
@@ -560,8 +751,9 @@ async fn vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("VM Instances")</title></head>
+            <head><title>("VM Instances")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <div id="data"></div>
                 <form id="vm-create">
                     <h2>("Create VM instance")</h2>
@@ -638,8 +830,9 @@ async fn raid(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("RAID Artifacts")</title></head>
+            <head><title>("RAID Artifacts")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <div id="data"></div>
                 <form id="raid-create">
                     <h2>("Store artifact")</h2>
@@ -669,8 +862,9 @@ async fn help(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Help")</title></head>
+            <head><title>("Help")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Help")</h1>
                 <h2>("Getting started")</h2>
                 <p>"PoolAI is a local-first grid/router. Start read-only, then connect workers."</p>
@@ -857,8 +1051,9 @@ async fn home(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Home - PoolAI")</title></head>
+            <head><title>("Home - PoolAI")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Home")</h1>
                 <div class="grid">
                     <div class="item">
@@ -1083,8 +1278,9 @@ fn login_view(cx: &Cx) -> impl View + '_ {
     view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Login - PoolAI")</title></head>
+            <head><title>("Login - PoolAI")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <a href="#auth_main" class="skip_link">("Skip to main content")</a>
                 <div class="wrap">
                     <div class="topbar">
@@ -1195,8 +1391,9 @@ async fn admin_workers(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Worker Management")</title></head>
+            <head><title>("Worker Management")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Worker Management")</h1>
                 <h2>("Workers")</h2>
                 <div id="data"></div>
@@ -1408,8 +1605,9 @@ async fn admin_instances(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Model Instances")</title></head>
+            <head><title>("Model Instances")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Model Instances")</h1>
                 <p>("Manage AI model instances, placement, and lifecycle.")</p>
                 <section>
@@ -1501,8 +1699,9 @@ async fn admin_dashboard(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Admin Dashboard")</title></head>
+            <head><title>("Admin Dashboard")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Admin Dashboard")</h1>
                 <div>
                     <h2>("System Overview")</h2>
@@ -1596,8 +1795,9 @@ async fn admin_audit(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Audit Logs")</title></head>
+            <head><title>("Audit Logs")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Audit Logs")</h1>
                 <h2>("Audit Events")</h2>
                 <div id="audit-store-badge"></div>
@@ -1814,8 +2014,9 @@ async fn admin_tenants(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Tenant Management")</title></head>
+            <head><title>("Tenant Management")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Tenant Management")</h1>
                 <h2>("Tenants")</h2>
                 <div id="tenant-store-badge"></div>
@@ -1915,8 +2116,9 @@ async fn admin_ai_ml(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("AI / ML")</title></head>
+            <head><title>("AI / ML")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("AI / ML")</h1>
                 <p>(hint)</p>
                 <div id="data"></div>
@@ -1934,8 +2136,9 @@ async fn admin_telegram_seats(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Telegram seats")</title></head>
+            <head><title>("Telegram seats")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Telegram seats")</h1>
                 <p>("Read-only coordinator seat snapshot (Galaxy §3.1, PH-S505).")</p>
                 <div id="data"></div>
@@ -2083,8 +2286,9 @@ async fn admin_seed_inventory(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Seed inventory")</title></head>
+            <head><title>("Seed inventory")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Seed inventory")</h1>
                 <p>("Read-only coordinator seed inventory stub (Galaxy §5.5, PH-S195).")</p>
                 <div id="data"></div>
@@ -2581,8 +2785,9 @@ async fn admin_security(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Security Management")</title></head>
+            <head><title>("Security Management")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Security Management")</h1>
                 <div>
                     <span>("SSO store")</span>
@@ -2675,8 +2880,9 @@ async fn admin_security_advisories(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Security advisories")</title></head>
+            <head><title>("Security advisories")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Security advisories")</h1>
                 <p>("Galaxy §9.6 advisory stub list; acknowledge records audit metric (PH-S573).")</p>
                 <div id="data"></div>
@@ -2699,8 +2905,9 @@ async fn admin_grid_verification(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Grid verification")</title></head>
+            <head><title>("Grid verification")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Grid verification")</h1>
                 <p>("Read-only view of pending Galaxy verification checker tasks (PH-S494).")</p>
                 <h2>("Checker tasks")</h2>
@@ -2721,8 +2928,9 @@ async fn admin_grid_replication_pricing(cx: &Cx) -> topcoat::Result<impl View + 
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Grid replication/pricing")</title></head>
+            <head><title>("Grid replication/pricing")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Grid replication/pricing")</h1>
                 <p>("Read-only Galaxy replication tier and pricing oracle counters (PH-S690/S691).")</p>
                 <h2>("Replication metrics")</h2>
@@ -2744,8 +2952,9 @@ async fn admin_payout_batch(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Payout batch")</title></head>
+            <head><title>("Payout batch")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Payout batch")</h1>
                 <h2>("Latest batch")</h2>
                 <div id="data"></div>
@@ -2841,8 +3050,9 @@ async fn admin_network_profiles(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Network profiles")</title></head>
+            <head><title>("Network profiles")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Network profiles")</h1>
                 <p>("Persisted peer profiles (Galaxy §8.1). Upsert via PUT (PH-S596).")</p>
                 <form id="network-profile-upsert-form">
@@ -2881,8 +3091,9 @@ async fn admin_vm_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("VM Management")</title></head>
+            <head><title>("VM Management")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("VM Management")</h1>
                 <div id="data"></div>
                 <form id="vm-create">
@@ -3198,8 +3409,9 @@ async fn admin_monitoring(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Monitoring Dashboard")</title></head>
+            <head><title>("Monitoring Dashboard")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Monitoring Dashboard")</h1>
                 <p>
                     <span id="monitoring-store-badge">("Loading store…")</span>
@@ -3573,8 +3785,9 @@ async fn admin_jobs(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Jobs")</title></head>
+            <head><title>("Jobs")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Jobs")</h1>
                 <span id="jobs-store-badge">("Loading store…")</span>
                 <button type="button" id="jobs-refresh">("Refresh")</button>
@@ -3784,8 +3997,9 @@ async fn admin_grid_pricing(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Grid pricing")</title></head>
+            <head><title>("Grid pricing")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Grid pricing")</h1>
                 <p>
                     ("Read-only Galaxy pricing oracle snapshot. Configure L2 fallback via ")
@@ -3951,8 +4165,9 @@ async fn admin_updates_compat(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Updates & compatibility")</title></head>
+            <head><title>("Updates & compatibility")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <div id="updates-compat-panel">
                     <h1>("Updates & compatibility")</h1>
                     <p>("Read-only Galaxy governance pointers. Policy prose lives in docs — not duplicated here.")</p>
@@ -4463,8 +4678,9 @@ async fn admin_topology(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Topology")</title></head>
+            <head><title>("Topology")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Network Topology")</h1>
                 <p>("View network topology, latency matrix, and node resources.")</p>
                 <div id="topology-stats-strip" aria-live="polite"></div>
@@ -4745,8 +4961,9 @@ async fn admin_users(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("User Management")</title></head>
+            <head><title>("User Management")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("User Management")</h1>
                 <p id="users-write-hint" role="status"></p>
                 <h2>("Users")</h2>
@@ -5146,8 +5363,9 @@ async fn admin_config(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("System Configuration")</title></head>
+            <head><title>("System Configuration")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("System Configuration")</h1>
                 <p id="config-write-hint" role="status"></p>
                 <div class="admin-section">
@@ -5376,8 +5594,9 @@ async fn admin_libs_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("Library Management")</title></head>
+            <head><title>("Library Management")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("Library Management")</h1>
                 <p id="libs-write-hint" role="status"></p>
                 <section>
@@ -5731,8 +5950,9 @@ async fn admin_raid_page(cx: &Cx) -> topcoat::Result<impl View + '_> {
     Ok(view! {
         <!DOCTYPE html>
         <html lang="en">
-            <head><title>("RAID Management")</title></head>
+            <head><title>("RAID Management")</title>(chrome_head())</head>
             <body>
+                (chrome_bar())
                 <h1>("RAID Management")</h1>
                 <p id="raid-write-hint" role="status"></p>
                 <section>
@@ -6784,6 +7004,119 @@ mod tests {
                 .await
                 .unwrap();
             assert!(body.contains("&&"), "{path} lost its unescaped &&");
+        }
+    }
+
+    /// TC-9d theme/i18n parity: every Topcoat page carries the shared
+    /// chrome — legacy preference keys (`poolai_theme`,
+    /// `poolai_ui_lang`), the three theme toggles, the en/uk language
+    /// toggle and CSS variables generated from the legacy theme
+    /// tokens — so primed visual/axe preferences are really applied
+    /// instead of silently rendering unstyled English.
+    #[tokio::test]
+    async fn every_page_carries_theme_i18n_chrome_tc9d() {
+        // Token values come from the legacy constants, never a copy.
+        let css = chrome_css();
+        for theme in [
+            &crate::ui::DARK_THEME,
+            &crate::ui::LIGHT_THEME,
+            &crate::ui::HIGH_CONTRAST_THEME,
+        ] {
+            assert!(
+                css.contains(&format!("[data-poolai-theme=\"{}\"]", theme.name)),
+                "chrome css lost the {} selector",
+                theme.name
+            );
+            assert!(
+                css.contains(&format!("--bg: {};", theme.background)),
+                "chrome css drifted from the legacy {} background",
+                theme.name
+            );
+            assert!(
+                css.contains(&format!("--text: {};", theme.text)),
+                "chrome css drifted from the legacy {} text",
+                theme.name
+            );
+        }
+        let base = serve(None).await;
+        let client = reqwest::Client::new();
+        #[cfg_attr(not(feature = "enterprise"), allow(unused_mut))]
+        let mut paths: Vec<&str> = vec![
+            "/ui",
+            "/ui/auth",
+            "/ui/login",
+            "/ui/status",
+            "/ui/health",
+            "/ui/metrics",
+            "/ui/jobs",
+            "/ui/memory",
+            "/ui/discovery",
+            "/ui/rewards",
+            "/ui/ops",
+            "/ui/instances",
+            "/ui/topology",
+            "/ui/grid",
+            "/ui/workers",
+            "/ui/libs",
+            "/ui/vm",
+            "/ui/raid",
+            "/ui/help",
+            "/admin",
+            "/admin/audit",
+            "/admin/workers",
+            "/admin/instances",
+        ];
+        #[cfg(feature = "enterprise")]
+        paths.extend([
+            "/admin/tenants",
+            "/admin/ai-ml",
+            "/admin/telegram-seats",
+            "/admin/seed-inventory",
+            "/admin/security",
+            "/admin/security-advisories",
+            "/admin/grid-verification",
+            "/admin/grid-replication-pricing",
+            "/admin/payout-batch",
+            "/admin/network-profiles",
+            "/admin/vm",
+            "/admin/monitoring",
+            "/admin/jobs",
+            "/admin/grid-pricing",
+            "/admin/updates-compat",
+            "/admin/topology",
+            "/admin/users",
+            "/admin/config",
+            "/admin/libs",
+            "/admin/raid",
+        ]);
+        for path in paths {
+            let body = client
+                .get(format!("{base}{path}"))
+                .send()
+                .await
+                .unwrap_or_else(|e| panic!("{path}: {e}"))
+                .text()
+                .await
+                .unwrap();
+            for marker in [
+                "id=\"poolai-chrome\"",
+                "id=\"poolai-theme-toggle\"",
+                "id=\"poolai-lang-toggle\"",
+                "data-theme-set=\"dark\"",
+                "data-theme-set=\"light\"",
+                "data-theme-set=\"high-contrast\"",
+                "data-lang-set=\"en\"",
+                "data-lang-set=\"uk\"",
+                "poolai_theme",
+                "poolai_ui_lang",
+                "data-poolai-theme",
+                "[data-poolai-theme=\"light\"]",
+                "[data-poolai-theme=\"high-contrast\"]",
+                "Високий контраст",
+                "poolai:langchange",
+            ] {
+                assert!(body.contains(marker), "{path} lost chrome {marker}");
+            }
         }
     }
 

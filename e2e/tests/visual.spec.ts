@@ -4,6 +4,7 @@ import {
   matrixSnapshotName,
   primeUiPrefs,
   expectVisualLang,
+  expectVisualTheme,
   TOPOLOGY_VISUAL_MASKS,
   visualMaskLocators,
   waitForAdminContentReady,
@@ -179,6 +180,7 @@ test.describe("PoolAI theme/i18n visual matrix (PH-S12)", () => {
           timeout: 15_000,
         });
         await expectVisualLang(page, lang);
+        await expectVisualTheme(page, theme);
         await waitForVisualSnapshotReady(page);
         await expect(page).toHaveScreenshot(
           matrixSnapshotName("login", theme, lang),
@@ -192,6 +194,7 @@ test.describe("PoolAI theme/i18n visual matrix (PH-S12)", () => {
         await page.goto(spec.path);
         await waitForAdminContentReady(page, spec.content);
         await expectVisualLang(page, lang);
+        await expectVisualTheme(page, theme);
         const mask = spec.masks?.length
           ? visualMaskLocators(page, spec.masks)
           : undefined;
@@ -213,6 +216,7 @@ test.describe("PoolAI theme/i18n visual matrix (PH-S12)", () => {
           });
         }
         await expectVisualLang(page, lang);
+        await expectVisualTheme(page, theme);
         const mask = spec.masks?.length
           ? visualMaskLocators(page, spec.masks)
           : undefined;
