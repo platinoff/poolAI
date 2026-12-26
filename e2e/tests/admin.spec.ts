@@ -5,117 +5,130 @@ import {
   waitForAdminContentReady,
 } from "./helpers";
 
+// TC-9d: selectors target the canonical Topcoat /admin/* DOM rendered by
+// src/ui/topcoat_ui.rs (plain tables / <pre> wire dumps / inline forms,
+// cells via textContent). The legacy /ui/admin/* shell (styled tables,
+// modals, i18n buttons) no longer exists in the default build; those URLs
+// 308-redirect here.
 test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   test.beforeEach(async ({ page }) => {
     await loginAsAdmin(page);
   });
 
   test("tenants page loads list container", async ({ page }) => {
-    await page.goto("/admin/tenants");
-    const list = page.locator("#tenants-list");
-    await expect(list).toBeVisible({ timeout: 20_000 });
-    await expect(
-      list.locator(".admin-table, .muted, .admin-fetch-error"),
-    ).toBeVisible();
+    await gotoAdminReady(page, "/admin/tenants", "#data");
+    const list = page.locator("#data");
+    await expect(list).toBeVisible();
+    // Table when tenants exist, bare "No tenants found" / error text else.
+    await expect(list).not.toHaveText("");
+    await expect(page.locator("#tenant-create-form")).toBeVisible();
   });
 
   test("monitoring page loads dashboards section (PH-S43/PH-S45)", async ({
     page,
   }) => {
-    await gotoAdminReady(page, "/admin/monitoring", "#monitoring-content");
+    await gotoAdminReady(page, "/admin/monitoring", "#monitoring-dashboards");
     await expect(
       page.getByRole("button", { name: /create dashboard/i }),
     ).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("#monitoring-dashboards")).not.toHaveText("");
   });
 
   test("security page loads secret rotation tab (PH-S27)", async ({ page }) => {
     await page.goto("/admin/security");
     await page.locator("#security-tab-rotation").click();
     const content = page.locator("#security-content");
-    await expect(content).toBeVisible({ timeout: 20_000 });
-    await expect(content.locator(".admin-table")).toBeVisible({ timeout: 15_000 });
+    await waitForAdminContentReady(page, "#security-content");
+    await expect(content).toBeVisible();
     await expect(
-      page.getByRole("button", { name: /reload jwt|jwt.*env/i }),
+      content.locator("table, p").first(),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(
+      content.locator('[data-security-action="rotation-refresh"]'),
     ).toBeVisible();
   });
 
   test("security page loads OAuth2 tab panel", async ({ page }) => {
     await page.goto("/admin/security");
     const content = page.locator("#security-content");
-    await expect(content).toBeVisible({ timeout: 20_000 });
+    await waitForAdminContentReady(page, "#security-content");
+    await expect(content).toBeVisible();
     await expect(
-      content.locator(".admin-table, .muted, .admin-fetch-error").first(),
+      content.locator("table, p").first(),
     ).toBeVisible();
     await expect(page.locator("#security-tab-oauth2")).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    await expect(page.locator("#oauth2-providers-list")).toBeVisible({
-      timeout: 20_000,
-    });
     await expect(
-      content.getByRole("button", { name: /register|зареєстр/i }),
+      content.getByRole("button", { name: /register provider/i }),
     ).toBeVisible();
   });
 
   test("audit page loads events container", async ({ page }) => {
-    await page.goto("/admin/audit");
-    const events = page.locator("#audit-events");
-    await expect(events).toBeVisible({ timeout: 20_000 });
-    await expect(
-      events.locator(".admin-table, .muted, .admin-fetch-error").first(),
-    ).toBeVisible();
+    await gotoAdminReady(page, "/admin/audit", "#data");
+    const events = page.locator("#data");
+    await expect(events).toBeVisible();
+    await expect(events.locator("pre")).toBeVisible();
     await expect(
       page.getByRole("button", { name: /^query$/i }),
     ).toBeVisible();
   });
 
   test("raid page loads admin and artifacts panels", async ({ page }) => {
-    await page.goto("/admin/raid");
+    await gotoAdminReady(page, "/admin/raid", "#raid-admin");
     const admin = page.locator("#raid-admin");
     const artifacts = page.locator("#raid-artifacts");
-    await expect(admin).toBeVisible({ timeout: 20_000 });
+    await expect(admin).toBeVisible();
     await expect(artifacts).toBeVisible();
     await expect(
-      admin.locator(".admin-card, .muted, .admin-fetch-error").first(),
+      admin.locator(".admin-card").first(),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: /upload artifact|завантажити/i }),
+      page.locator("#uploadArtifactForm").getByRole("button", {
+        name: /^upload$/i,
+      }),
     ).toBeVisible();
   });
 
   test("raid page shows cluster and raft status card (PH-S05)", async ({
     page,
   }) => {
-    await page.goto("/admin/raid");
+    await gotoAdminReady(page, "/admin/raid", "#raid-admin");
     const cluster = page.locator("#raid-cluster-status");
     await expect(cluster).toBeVisible({ timeout: 20_000 });
     await expect(
       cluster.getByRole("heading", {
-        name: /cluster status|статус кластера/i,
+        name: /cluster status/i,
       }),
     ).toBeVisible();
     await expect(
-      cluster.getByText(/raft consensus|raft консенсус/i),
+      cluster.getByText(/raft consensus/i),
     ).toBeVisible();
   });
 
   test("topology page loads stats, graph, and nodes table", async ({ page }) => {
-    await page.goto("/admin/topology");
-    await expect(page.locator("#topology-node-count")).toBeVisible({
+    await gotoAdminReady(page, "/admin/topology", "#topology-nodes-list");
+    await expect(page.locator("#topology-stats-strip")).toBeVisible({
       timeout: 20_000,
     });
+    await expect(
+      page.locator("#topology-stats-strip").getByText("Nodes"),
+    ).toBeVisible();
     await expect(page.locator("#topology-graph-svg")).toBeVisible();
     await expect(page.locator("#topology-latency-heatmap")).toBeVisible();
     await expect(page.locator("#topology-nodes-list")).toBeVisible();
     await expect(
-      page.locator("#topology-nodes-tbody .admin-table, tr, .muted").first(),
+      page.locator("#topology-nodes-tbody tr").first(),
     ).toBeVisible({ timeout: 20_000 });
   });
 
   test("workers page loads list container", async ({ page }) => {
-    await gotoAdminReady(page, "/admin/workers", "#workers-list");
-    await expect(page.locator('[data-i18n="admin.wrk.createBtn"]')).toBeVisible({
+    await gotoAdminReady(page, "/admin/workers", "#data");
+    await expect(page.locator("#data")).not.toHaveText("");
+    await expect(
+      page.locator("#aw-create").getByRole("button", { name: /^create$/i }),
+    ).toBeVisible({
       timeout: 15_000,
     });
   });
@@ -125,8 +138,9 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
     await expect(page.locator("#jobs-store-badge")).toBeVisible({
       timeout: 15_000,
     });
+    await expect(page.locator("#jobs-store-badge")).toContainText(/store:/i);
     await expect(
-      page.locator("#jobs-list .admin-table, #jobs-list .admin-empty-state, #jobs-list .muted").first(),
+      page.locator("#jobs-list table, #jobs-list p").first(),
     ).toBeVisible({ timeout: 20_000 });
   });
 
@@ -159,27 +173,20 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
       page.getByRole("columnheader", { name: /lease expires/i }),
     ).toBeVisible();
     await expect(page.locator("#jobs-list")).toContainText("e2e-lease-worker");
-    await expect(page.locator("#jobs-list .lease-epoch-cell")).toContainText("#42");
-    await expect(page.locator("#jobs-list .lease-owner-cell")).toHaveAttribute(
-      "title",
-      /Galaxy|lease|CAS/i,
+    // Topcoat lease cells carry the Galaxy hints as td titles (no legacy
+    // .lease-*-cell classes).
+    const ownerCell = page.locator(
+      '#jobs-list td[title*="CAS owner"]',
+      { hasText: "e2e-lease-worker" },
     );
-    await expect(page.locator("#jobs-list .lease-epoch-cell")).toHaveAttribute(
-      "title",
-      /epoch|CAS|renew/i,
-    );
+    await expect(ownerCell).toBeVisible();
+    const epochCell = page.locator('#jobs-list td[title*="CAS generation"]', {
+      hasText: "#42",
+    });
+    await expect(epochCell).toBeVisible();
+    await expect(epochCell).toHaveAttribute("title", /epoch|CAS|renew/i);
     await expect(page.locator("#jobs-list")).toContainText("Active");
     await expect(page.locator("#jobs-list")).toContainText(expires);
-    await page.waitForFunction(
-      () => {
-        const wasm = document.documentElement.dataset.poolaiUiWasm;
-        const failed = (window as Window & { poolaiUiWasm?: { failed?: boolean } })
-          .poolaiUiWasm?.failed;
-        return Boolean(wasm?.includes("poolai-ui-wasm")) || Boolean(failed);
-      },
-      undefined,
-      { timeout: 10_000 },
-    );
   });
 
   test("jobs page shows expired lease badge (PH-S105, PH-S152 wasm)", async ({
@@ -242,7 +249,9 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
       "/admin/updates-compat",
       "#updates-compat-panel",
     );
-    await expect(page.locator("#updates-compat-protocol")).toBeVisible({
+    await expect(
+      page.getByRole("heading", { name: /protocol version/i }),
+    ).toBeVisible({
       timeout: 15_000,
     });
     await expect(
@@ -251,21 +260,18 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
     await expect(page.locator("#updates-compat-negotiation-status")).toContainText(
       "Accepted",
     );
-    await expect(page.locator("#updates-compat-verify-release")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /verify signed release/i }),
+    ).toBeVisible();
     await expect(page.locator("#updates-compat-verify-cmd")).toContainText(
       "poolai-verify-release",
     );
-    await expect(page.locator("#updates-compat-matrix")).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /protocol compatibility matrix/i }),
+    ).toBeVisible();
     await expect(
       page.getByRole("link", { name: /Galaxy §9\.3 compat matrix/i }),
     ).toBeVisible();
-    await page.waitForFunction(
-      () =>
-        document.documentElement.dataset.poolaiUiWasm ||
-        window.poolaiUiWasm?.ready ||
-        window.poolaiUiWasm?.failed,
-      { timeout: 15_000 },
-    );
   });
 
   test("grid pricing page fetches snapshot query (PH-S82, PH-S151/PH-S152 wasm)", async ({
@@ -290,42 +296,30 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
     await page.locator("#grid-pricing-fetch-btn").click();
     const pricingResp = await pricingRespP;
     expect([200, 503]).toContain(pricingResp.status());
-    await expect(
-      page
-        .locator(
-          "#grid-pricing-panel #grid-pricing-result, #grid-pricing-panel .admin-fetch-error",
-        )
-        .first(),
-    ).toBeVisible({ timeout: 15_000 });
-    await page.waitForFunction(
-      () => {
-        const wasm = document.documentElement.dataset.poolaiUiWasm;
-        const failed = (window as Window & { poolaiUiWasm?: { failed?: boolean } })
-          .poolaiUiWasm?.failed;
-        return Boolean(wasm?.includes("poolai-ui-wasm")) || Boolean(failed);
-      },
-      undefined,
-      { timeout: 10_000 },
+    // Snapshot table on success, bare error text in the panel otherwise.
+    await expect(page.locator("#grid-pricing-panel")).not.toHaveText(
+      /loading pricing/i,
+      { timeout: 15_000 },
     );
+    await expect(page.locator("#grid-pricing-panel")).not.toHaveText("");
   });
 
   test("payout batch panel loads (PH-S564)", async ({ page }) => {
-    await gotoAdminReady(page, "/admin/payout-batch", "#payout-batch-panel");
-    await expect(page.locator("#payout-batch-panel .admin-card, #payout-batch-panel .admin-fetch-error")).toBeVisible({
-      timeout: 15_000,
-    });
+    await gotoAdminReady(page, "/admin/payout-batch", "#data");
+    await expect(page.locator("#data")).not.toHaveText("");
+    await expect(
+      page.getByRole("heading", { name: /payout batch/i }),
+    ).toBeVisible();
   });
 
   test("network profiles panel loads (PH-S582)", async ({ page }) => {
-    await gotoAdminReady(page, "/admin/network-profiles", "#network-profiles-panel");
-    await expect(
-      page.locator("#network-profiles-panel .admin-table, #network-profiles-panel .muted, #network-profiles-panel .admin-fetch-error"),
-    ).toBeVisible({ timeout: 15_000 });
+    await gotoAdminReady(page, "/admin/network-profiles", "#data");
+    await expect(page.locator("#data pre")).toBeVisible({ timeout: 15_000 });
   });
 
   test("network profiles upsert PUT round-trip (PH-S596)", async ({ page }) => {
     const peerId = `e2e-np-${Date.now()}`;
-    await gotoAdminReady(page, "/admin/network-profiles", "#network-profile-upsert-form");
+    await gotoAdminReady(page, "/admin/network-profiles", "#data");
     await page.locator("#network-profile-peer").fill(peerId);
     await page.locator("#network-profile-region").fill("eu-west");
     await page.locator("#network-profile-latency").fill("22");
@@ -337,98 +331,101 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
         res.request().method() === "PUT",
       { timeout: 20_000 },
     );
-    await page.locator("#network-profile-save-btn").click();
+    await page
+      .locator("#network-profile-upsert-form")
+      .getByRole("button", { name: /save profile/i })
+      .click();
     const putResp = await putRespP;
     expect(putResp.ok()).toBeTruthy();
-    await expect(page.locator("#network-profiles-panel")).toContainText(peerId, {
+    await expect(page.locator("#data")).toContainText(peerId, {
       timeout: 15_000,
     });
   });
 
   test("seed inventory panel loads (PH-S584)", async ({ page }) => {
-    await gotoAdminReady(page, "/admin/seed-inventory", "#seed-inventory-panel");
+    await gotoAdminReady(page, "/admin/seed-inventory", "#data");
+    await expect(page.locator("#data")).not.toHaveText("");
     await expect(
-      page.locator("#seed-inventory-panel .admin-table, #seed-inventory-panel .muted, #seed-inventory-panel .admin-fetch-error"),
-    ).toBeVisible({ timeout: 15_000 });
+      page.getByRole("heading", { name: /seed inventory/i }),
+    ).toBeVisible();
   });
 
   test("vm page loads instances container", async ({ page }) => {
-    await gotoAdminReady(page, "/admin/vm", "#vm-instances");
-    await expect(page.locator('[data-i18n="admin.vmadm.createBtn"]')).toBeVisible({
+    await gotoAdminReady(page, "/admin/vm", "#data");
+    await expect(page.locator("#data")).not.toHaveText("");
+    await expect(
+      page.locator("#vm-create").getByRole("button", { name: /^create$/i }),
+    ).toBeVisible({
       timeout: 15_000,
     });
   });
 
-  test("vm page creates instance via modal (PH-S03, PH-S45)", async ({
+  test("vm page creates instance via form (PH-S03, PH-S45)", async ({
     page,
   }) => {
     const vmName = `e2e-vm-${Date.now()}`;
-    await gotoAdminReady(page, "/admin/vm", "#vm-instances");
-    const modal = page.locator("#createVmModal");
-    const createBtn = page.locator('[data-i18n="admin.vmadm.createBtn"]');
-    await expect(createBtn).toBeVisible({ timeout: 15_000 });
-    await createBtn.click();
-    try {
-      await expect(modal).toHaveAttribute("aria-hidden", "false", {
-        timeout: 3_000,
-      });
-    } catch {
-      await page.evaluate(() => {
-        if (typeof showCreateVmModal === "function") {
-          showCreateVmModal();
-        } else if (typeof showModal === "function") {
-          showModal("createVmModal");
-        }
-      });
-      await expect(modal).toHaveAttribute("aria-hidden", "false", {
-        timeout: 10_000,
-      });
-    }
-    await modal.locator("#vmName").fill(vmName);
+    await gotoAdminReady(page, "/admin/vm", "#data");
+    await page.locator("#vm-name").fill(vmName);
     const createRespP = page.waitForResponse(
       (res) =>
-        res.url().includes("/api/v1/vm/instances") &&
+        res.url().includes("/api/topcoat/vm/create") &&
         res.request().method() === "POST",
       { timeout: 30_000 },
     );
-    await modal.locator("#createVmForm").evaluate((form) => {
-      (form as HTMLFormElement).requestSubmit();
-    });
+    await page
+      .locator("#vm-create")
+      .getByRole("button", { name: /^create$/i })
+      .click();
     const createResp = await createRespP;
     expect(createResp.ok()).toBeTruthy();
-    await expect(modal).toHaveAttribute("aria-hidden", "true", {
-      timeout: 10_000,
-    });
-    await expect(
-      page.locator("#vm-instances tr", { hasText: vmName }),
-    ).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator("#vm-create-status")).toContainText(
+      /VM create requested/i,
+      { timeout: 10_000 },
+    );
+    const row = page.locator("#data tr", { hasText: vmName });
+    await expect(row).toBeVisible({ timeout: 20_000 });
 
-    const row = page.locator("#vm-instances tr", { hasText: vmName });
-    const [deleteResp] = await Promise.all([
-      page.waitForResponse(
-        (res) =>
-          res.url().includes("/api/v1/vm/instances/") &&
-          res.request().method() === "DELETE" &&
-          res.ok(),
-        { timeout: 20_000 },
-      ),
-      row.getByRole("button", { name: /delete|видалити/i }).click(),
-    ]);
+    // Delete through the Topcoat delete form, keyed by the instance id
+    // rendered in the list row.
+    const rowText = (await row.first().textContent()) ?? "";
+    const vmId = rowText.match(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+    )?.[0];
+    expect(vmId, `instance id in row: ${rowText}`).toBeTruthy();
+    await page.locator("#vm-delete-id").fill(vmId as string);
+    const deleteRespP = page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/topcoat/vm/delete") &&
+        res.request().method() === "POST",
+      { timeout: 20_000 },
+    );
+    await page
+      .locator("#vm-delete")
+      .getByRole("button", { name: /^delete$/i })
+      .click();
+    const deleteResp = await deleteRespP;
     expect(deleteResp.ok()).toBeTruthy();
     await expect(
-      page.locator("#vm-instances tr", { hasText: vmName }),
+      page.locator("#data tr", { hasText: vmName }),
     ).toHaveCount(0, { timeout: 20_000 });
   });
 
   test("libs page loads libraries list", async ({ page }) => {
     await gotoAdminReady(page, "/admin/libs", "#libraries-list");
-    await expect(page.locator('[data-i18n="admin.lib.uploadBtn"]')).toBeVisible({
+    await expect(
+      page.locator("#uploadLibraryForm").getByRole("button", {
+        name: /^upload$/i,
+      }),
+    ).toBeVisible({
       timeout: 15_000,
     });
   });
 
   test("admin dashboard loads overview panels (PH-S23)", async ({ page }) => {
-    await gotoAdminReady(page, "/admin", "#system-overview");
+    await gotoAdminReady(page, "/admin", "#data");
+    await expect(
+      page.getByRole("heading", { name: /system overview/i }),
+    ).toBeVisible();
     await expect(page.locator("#quick-stats")).toBeVisible();
     await expect(page.locator("#active-alerts")).toBeVisible();
     await expect(page.locator("#recent-activity")).toBeVisible();
@@ -438,27 +435,20 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
   test("users page loads list and create action (PH-S23)", async ({ page }) => {
     await gotoAdminReady(page, "/admin/users", "#users-list");
     await expect(
-      page.getByRole("button", { name: /create user|створити користувача/i }),
+      page.getByRole("button", { name: /create user/i }),
     ).toBeVisible();
     await expect(
-      page.locator("#users-list .admin-table, #users-list .muted").first(),
+      page.locator("#users-list table").first(),
     ).toBeVisible();
   });
 
-  test("users page opens create modal (PH-S23)", async ({ page }) => {
+  test("users page shows inline create form (PH-S23)", async ({ page }) => {
     await gotoAdminReady(page, "/admin/users", "#users-list");
-    await page.evaluate(() => {
-      if (typeof showModal === "function") {
-        showModal("createUserModal");
-      }
-    });
-    await expect(page.locator("#createUserModal")).toHaveAttribute(
-      "aria-hidden",
-      "false",
-    );
-    await expect(page.locator("#userUsername")).toBeVisible();
-    await expect(page.locator("#userPassword")).toBeVisible();
-    await expect(page.locator("#userRole")).toBeVisible();
+    // Topcoat replaced the legacy create modal with an inline form.
+    await expect(page.locator("#user-create-form")).toBeVisible();
+    await expect(page.locator("#user-username")).toBeVisible();
+    await expect(page.locator("#user-password")).toBeVisible();
+    await expect(page.locator("#user-role")).toBeVisible();
   });
 
   test("config page loads general tab form (PH-S23)", async ({ page }) => {
@@ -473,18 +463,23 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
       "aria-selected",
       "true",
     );
-    await expect(page.locator("#performanceConfigForm")).toBeVisible();
+    await expect(page.locator("#performanceConfigForm")).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test("instances page loads list and create action (PH-S23)", async ({
     page,
   }) => {
-    await gotoAdminReady(page, "/admin/instances", "#instances-list");
+    await gotoAdminReady(page, "/admin/instances", "#data");
     await expect(
-      page.getByRole("button", { name: /create instance|створити/i }),
+      page
+        .locator("#instance-create-form")
+        .getByRole("button", { name: /^create$/i }),
     ).toBeVisible();
-    await expect(page.locator("#instances-tbody")).toBeVisible();
-    await expect(page.locator("#placement-previews")).toBeVisible();
+    await expect(page.locator("#data")).not.toHaveText("");
+    await expect(page.locator("#instance-preview-form")).toBeVisible();
+    await expect(page.locator("#placement-previews")).toBeAttached();
   });
 
   test("topology refresh keeps graph visible (PH-S22/PH-S23)", async ({
@@ -493,9 +488,11 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
     await page.goto("/admin/topology");
     await waitForAdminContentReady(page, "#topology-nodes-list");
     await page
-      .getByRole("button", { name: /refresh|оновити/i })
+      .getByRole("button", { name: /refresh/i })
       .click();
     await expect(page.locator("#topology-graph-svg")).toBeVisible();
-    await expect(page.locator("#topology-node-count")).not.toHaveText("-");
+    await expect(page.locator("#topology-stats-strip")).toContainText("Nodes", {
+      timeout: 15_000,
+    });
   });
 });

@@ -13,7 +13,7 @@ import {
   type VisualTheme,
 } from "./helpers";
 
-/** Admin routes with stable shell; dynamic charts/SVG masked where noted. */
+/** Topcoat admin routes (TC-9d); dynamic wire regions masked where noted. Baselines predate the Topcoat DOM and need regeneration in CI/a browser stand. */
 const ADMIN_VISUAL_PAGES: Array<{
   path: string;
   name: string;
@@ -24,9 +24,9 @@ const ADMIN_VISUAL_PAGES: Array<{
   {
     path: "/admin",
     name: "dashboard",
-    content: "#admin_main_content",
-    masks: ["#metrics-chart"],
-    afterReady: "#system-overview .stat-item, #system-overview .admin-fetch-error",
+    content: "#data",
+    masks: ["#metrics-chart", "#active-alerts", "#recent-activity"],
+    afterReady: "#data pre",
   },
   {
     path: "/admin/users",
@@ -36,13 +36,13 @@ const ADMIN_VISUAL_PAGES: Array<{
   {
     path: "/admin/tenants",
     name: "tenants",
-    content: "#tenants-list",
+    content: "#data",
   },
   {
     path: "/admin/monitoring",
     name: "monitoring",
-    content: "#monitoring-content",
-    masks: [".metrics-charts-grid", ".metric-chart-svg"],
+    content: "#monitoring-dashboards",
+    masks: ["#monitoring-metric-cpu_usage", "#monitoring-metric-memory_usage", "#monitoring-metric-request_rate", "#monitoring-ml-pipelines"],
   },
   {
     path: "/admin/security",
@@ -52,7 +52,7 @@ const ADMIN_VISUAL_PAGES: Array<{
   {
     path: "/admin/audit",
     name: "audit",
-    content: "#audit-events",
+    content: "#data",
   },
   {
     path: "/admin/raid",
@@ -63,12 +63,12 @@ const ADMIN_VISUAL_PAGES: Array<{
   {
     path: "/admin/workers",
     name: "workers",
-    content: "#workers-list",
+    content: "#data",
   },
   {
     path: "/admin/vm",
     name: "vm",
-    content: "#vm-instances",
+    content: "#data",
   },
   {
     path: "/admin/libs",
@@ -100,12 +100,12 @@ const ADMIN_VISUAL_PAGES: Array<{
   {
     path: "/admin/seed-inventory",
     name: "seed-inventory",
-    content: "#seed-inventory-panel",
+    content: "#data",
   },
   {
     path: "/admin/security-advisories",
     name: "security-advisories",
-    content: "#security-advisories-panel",
+    content: "#data",
   },
 ];
 
@@ -119,7 +119,7 @@ test.describe("PoolAI admin visual regression (PH-S11)", () => {
       await page.goto(path);
       await waitForAdminVisualReady(page, content, afterReady);
       const mask = masks?.length ? visualMaskLocators(page, masks) : undefined;
-      await expect(page.locator("main.admin-main")).toHaveScreenshot(
+      await expect(page.locator("body")).toHaveScreenshot(
         `${name}.png`,
         {
           animations: "disabled",
@@ -158,9 +158,9 @@ const VISUAL_MATRIX_ADMIN: Array<{
   {
     path: "/admin",
     name: "dashboard",
-    content: "#admin_main_content",
-    masks: ["#metrics-chart"],
-    afterReady: "#system-overview .stat-item, #system-overview .admin-fetch-error",
+    content: "#data",
+    masks: ["#metrics-chart", "#active-alerts", "#recent-activity"],
+    afterReady: "#data pre",
   },
   {
     path: "/admin/users",
@@ -196,7 +196,7 @@ test.describe("PoolAI theme/i18n visual matrix (PH-S12)", () => {
           ? visualMaskLocators(page, spec.masks)
           : undefined;
         await waitForVisualSnapshotReady(page);
-        await expect(page.locator("main.admin-main")).toHaveScreenshot(
+        await expect(page.locator("body")).toHaveScreenshot(
           matrixSnapshotName("users", theme, lang),
           { animations: "disabled", mask },
         );
@@ -217,7 +217,7 @@ test.describe("PoolAI theme/i18n visual matrix (PH-S12)", () => {
           ? visualMaskLocators(page, spec.masks)
           : undefined;
         await waitForVisualSnapshotReady(page);
-        await expect(page.locator("main.admin-main")).toHaveScreenshot(
+        await expect(page.locator("body")).toHaveScreenshot(
           matrixSnapshotName("dashboard", theme, lang),
           { animations: "disabled", mask },
         );
