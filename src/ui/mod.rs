@@ -33,11 +33,12 @@ mod themes;
 pub use themes::{get_all_themes, get_theme, Theme, DARK_THEME, HIGH_CONTRAST_THEME, LIGHT_THEME};
 
 // TC-9d: in the default Topcoat build the ported legacy admin page
-// handlers are unreachable (their URLs redirect to `/admin/*`); they stay
-// compiled for `topcoat-ui`-less builds and their contract tests until a
-// later TC-9d band deletes the legacy modules.
+// handlers are unreachable (their URLs redirect to `/admin/*`) and no
+// longer compiled into production; they stay for `topcoat-ui`-less
+// builds and their contract tests until a later TC-9d band deletes the
+// legacy files outright.
 #[cfg(feature = "enterprise")]
-#[cfg_attr(feature = "topcoat-ui", allow(dead_code))]
+#[cfg_attr(all(feature = "topcoat-ui", test), allow(dead_code))]
 mod admin;
 #[cfg(feature = "enterprise")]
 pub use admin::create_admin_routes;

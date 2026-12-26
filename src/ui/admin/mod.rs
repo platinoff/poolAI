@@ -34,42 +34,73 @@
 //! - `/ui/admin/grid-pricing` - Galaxy grid pricing snapshot (PH-S82)
 //! - `/ui/admin/updates-compat` - Galaxy updates & compatibility pointers (PH-S93)
 
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod ai_ml;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod audit;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod config;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod dashboard;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod grid_pricing;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod grid_replication_pricing;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod grid_verification;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod instances;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod jobs;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod libs;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod monitoring;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod network_profiles;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod payout_batch;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod raid;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod security;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod security_advisories;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod seed_inventory;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod telegram_seats;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod tenants;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod topology;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod updates_compat;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod users;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod vm;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub mod workers;
 
 use crate::core::state::ApiContext;
+#[cfg(any(not(feature = "topcoat-ui"), test))]
+use axum::response::Html;
 #[cfg(feature = "topcoat-ui")]
 use axum::response::Redirect;
-use axum::{response::Html, routing::get, Router};
+use axum::{routing::get, Router};
 
 /// TC-9d: legacy `/ui/admin/*` pages ported to Topcoat under `/admin/*`
 /// (22 in the first slice, libs/raid last). In a `topcoat-ui` build (the
 /// default since TC-9c) every legacy admin URL permanently redirects to
 /// its Topcoat page instead of rendering the old axum HTML; a
 /// `topcoat-ui`-less build keeps every legacy page. The axum API surface
-/// is untouched. Deleting the legacy page modules is a later TC-9d band.
+/// is untouched. TC-9d cleanup slice: the legacy page modules and layouts
+/// below compile only without `topcoat-ui` (or under `test`, so their
+/// contract tests keep running in the default gate); the default
+/// production build carries the redirects only. Physically deleting the
+/// legacy files and dropping the `topcoat-ui`-less legacy build is a
+/// later TC-9d band (snapshot-push cannot delete files).
 #[cfg(feature = "topcoat-ui")]
 pub const LEGACY_ADMIN_REDIRECTS: &[(&str, &str)] = &[
     ("/admin", "/admin"),
@@ -174,6 +205,7 @@ fn legacy_admin_routes() -> Router<ApiContext> {
 
 /// Admin panel layout function - shared across all admin pages
 #[allow(dead_code)] // test-only helper (pages use per-module slim layouts)
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -191,6 +223,7 @@ pub fn admin_layout(
 }
 
 /// Dashboard admin page layout — slim `admin.dash.*` Rust i18n patch only (PH-S228).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_dashboard(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -208,6 +241,7 @@ pub fn admin_layout_dashboard(
 }
 
 /// Audit admin page layout — slim `admin.audit.*` Rust i18n patch only (PH-S229).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_audit(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -225,6 +259,7 @@ pub fn admin_layout_audit(
 }
 
 /// Tenants admin page layout — slim `admin.tenants.*` Rust i18n patch only (PH-S230).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_tenants(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -242,6 +277,7 @@ pub fn admin_layout_tenants(
 }
 
 /// Security admin page layout — slim `admin.sec.*` Rust i18n patch only (PH-S231).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_security(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -259,6 +295,7 @@ pub fn admin_layout_security(
 }
 
 /// Topology admin page layout — slim `admin.topo.*` Rust i18n patch only (PH-S234).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_topology(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -276,6 +313,7 @@ pub fn admin_layout_topology(
 }
 
 /// Instances admin page layout — slim `admin.inst.*` Rust i18n patch only (PH-S236).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_instances(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -293,6 +331,7 @@ pub fn admin_layout_instances(
 }
 
 /// VM admin page layout — slim `admin.vmadm.*` Rust i18n patch only (PH-S237).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_vm(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -310,6 +349,7 @@ pub fn admin_layout_vm(
 }
 
 /// Users admin page layout — slim `admin.usr.*` Rust i18n patch only (PH-S238).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_users(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -327,6 +367,7 @@ pub fn admin_layout_users(
 }
 
 /// Config admin page layout — slim `admin.cfg.*` Rust i18n patch only (PH-S239).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_config(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -344,6 +385,7 @@ pub fn admin_layout_config(
 }
 
 /// Jobs admin page layout — slim `admin.jobs.*` Rust i18n patch only (PH-S211).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_jobs(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -361,6 +403,7 @@ pub fn admin_layout_jobs(
 }
 
 /// RAID admin page layout — slim `admin.raidadm.*` Rust i18n patch only (PH-S214).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_raid(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -378,6 +421,7 @@ pub fn admin_layout_raid(
 }
 
 /// Grid-pricing admin page layout — slim `admin.gridPricing.*` Rust i18n patch only (PH-S217).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_grid_pricing(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -395,6 +439,7 @@ pub fn admin_layout_grid_pricing(
 }
 
 /// Monitoring admin page layout — slim `admin.mon.*` Rust i18n patch only (PH-S220).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_monitoring(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -412,6 +457,7 @@ pub fn admin_layout_monitoring(
 }
 
 /// Updates-compat admin page layout — slim `admin.updatesCompat.*` Rust i18n patch only (PH-S221).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_updates_compat(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -429,6 +475,7 @@ pub fn admin_layout_updates_compat(
 }
 
 /// Workers admin page layout — slim `admin.wrk.*` Rust i18n patch only (PH-S222).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_workers(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -446,6 +493,7 @@ pub fn admin_layout_workers(
 }
 
 /// Libraries admin page layout — slim `admin.lib.*` Rust i18n patch only (PH-S223).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_libs(
     title_i18n_key: &str,
     title_fallback: &str,
@@ -463,6 +511,7 @@ pub fn admin_layout_libs(
 }
 
 /// Shared admin page layout (PH-S151; the wasm module script was removed in TC-6).
+#[cfg(any(not(feature = "topcoat-ui"), test))]
 pub fn admin_layout_with_module_script(
     title_i18n_key: &str,
     title_fallback: &str,
