@@ -53,9 +53,10 @@ impl topcoat::view::NodeViewParts for RawScript {
 /// Chrome labels translate, any `[data-i18n]` node with a known key
 /// is applied on switch like the legacy `i18n_core.js`, and page
 /// titles/headings plus buttons, labels and table headers translate
-/// from `PAGE_HEADINGS_UK`/`PAGE_CONTROLS_UK` (dynamic rows via a
-/// MutationObserver). Placeholders, options and dynamic status
-/// strings stay English fallback until the next i18n slice.
+/// from `PAGE_HEADINGS_UK`/`PAGE_CONTROLS_UK`, and placeholders,
+/// `option` text and aria-labels from `PAGE_ATTRS_UK` (dynamic rows
+/// via a MutationObserver). Dynamic status strings stay English
+/// fallback until the next i18n slice.
 fn theme_vars(selector: &str, theme: &crate::ui::Theme) -> String {
     format!(
         "{selector} {{\n  --bg: {};\n  --surface: {};\n  --surface-secondary: {};\n  --text: {};\n  --text-muted: {};\n  --border: {};\n  --primary: {};\n  --primary-hover: {};\n  --danger: {};\n  --danger-hover: {};\n  --secondary: {};\n  --secondary-hover: {};\n  --success: {};\n  --warning: {};\n  --info: {};\n  --link: {};\n  --link-hover: {};\n}}\n",
@@ -262,8 +263,9 @@ const PAGE_HEADINGS_UK: &[(&str, &str)] = &[
 /// translates rows rendered after first paint. Keys already in
 /// `PAGE_HEADINGS_UK` are not repeated; the JS dictionary merges
 /// both tables. Identifiers (`ID`, `GPU`, `VM`) map to themselves.
-/// Placeholders, `option` text, aria-labels and dynamic status
-/// strings are the next i18n ticket.
+/// Placeholders, `option` text and aria-labels live in
+/// `PAGE_ATTRS_UK` below; dynamic status strings are the next
+/// i18n ticket.
 const PAGE_CONTROLS_UK: &[(&str, &str)] = &[
     ("Acknowledge", "Підтвердити"),
     ("Actions", "Дії"),
@@ -468,6 +470,124 @@ const PAGE_CONTROLS_UK: &[(&str, &str)] = &[
     ("X.509 certificate", "Сертифікат X.509"),
 ];
 
+/// TC-9d body i18n, third slice: `placeholder` and `aria-label`
+/// attribute text plus `option` text on the Topcoat pages, EN -> UK.
+/// Covers the static attribute/option literals and the config
+/// select options the inline script builds (`{ value, label }`
+/// specs); option `value`s never change, only the visible text.
+/// Keys already in `PAGE_HEADINGS_UK`/`PAGE_CONTROLS_UK` are not
+/// repeated; the JS dictionary merges all three tables.
+/// Identifiers and examples (`worker_id`, `my-model-lib`, `1.0.0`)
+/// map to themselves. Dynamic status strings and wire keys of the
+/// generic tables are the next i18n ticket.
+const PAGE_ATTRS_UK: &[(&str, &str)] = &[
+    ("1.0.0", "1.0.0"),
+    ("90.0", "90.0"),
+    ("Admin", "Адміністратор"),
+    ("All Levels", "Усі рівні"),
+    ("Critical", "Критичний"),
+    ("Dashboard description", "Опис панелі"),
+    ("Debug", "Налагодження"),
+    ("Enter new password", "Введіть новий пароль"),
+    ("Enter password", "Введіть пароль"),
+    ("Equal (==)", "Дорівнює (==)"),
+    ("Error", "Помилка"),
+    ("Greater or equal (>=)", "Більше або дорівнює (>=)"),
+    ("Greater than (>)", "Більше ніж (>)"),
+    ("HardwareVm", "HardwareVm"),
+    ("Info", "Інформація"),
+    ("Latency matrix", "Матриця затримок"),
+    ("Less or equal (<=)", "Менше або дорівнює (<=)"),
+    ("Less than (<)", "Менше ніж (<)"),
+    ("My Dashboard", "Моя панель"),
+    (
+        "Paste base64-encoded data here",
+        "Вставте сюди дані в base64",
+    ),
+    ("ProcessSandbox", "ProcessSandbox"),
+    ("Security management", "Керування безпекою"),
+    ("System configuration", "Конфігурація системи"),
+    ("Topology overview", "Огляд топології"),
+    ("Trace", "Трасування"),
+    ("Viewer", "Глядач"),
+    ("Warn", "Попередження"),
+    ("Warning", "Попередження"),
+    ("action", "дія"),
+    (
+        "advisory id (e.g. CVE-2026-0001)",
+        "id сповіщення (напр. CVE-2026-0001)",
+    ),
+    ("artifact id (uuid)", "id артефакту (uuid)"),
+    ("artifact_id", "artifact_id"),
+    ("base64 data", "дані base64"),
+    ("completed", "завершено"),
+    (
+        "cpu_usage, memory_usage, request_rate",
+        "cpu_usage, memory_usage, request_rate",
+    ),
+    ("direct", "прямий"),
+    ("embeddings", "ембеддинги"),
+    ("executing", "виконується"),
+    ("failed", "невдало"),
+    ("fine_tune", "донавчання"),
+    ("gpu_second", "GPU-секунда"),
+    ("high-cpu-alert", "high-cpu-alert"),
+    ("indexing", "індексування"),
+    ("inference", "інференс"),
+    ("inference_blended_token", "змішаний токен інференсу"),
+    ("inference_input_token", "вхідний токен інференсу"),
+    ("inference_output_token", "вихідний токен інференсу"),
+    ("instance id (uuid)", "id інстансу (uuid)"),
+    ("isolation", "ізоляція"),
+    ("job_flat", "фіксовано за завдання"),
+    ("lan_only", "лише LAN"),
+    ("leased", "в оренді"),
+    ("max CPU cores", "макс. ядер CPU"),
+    ("max VM instances", "макс. інстансів VM"),
+    ("max memory (MB)", "макс. пам'ять (МБ)"),
+    ("max storage (MB)", "макс. сховище (МБ)"),
+    ("max workers", "макс. воркерів"),
+    (
+        "max_concurrent_requests (default 10)",
+        "max_concurrent_requests (типово 10)",
+    ),
+    ("memory", "пам'ять"),
+    ("migrating", "мігрує"),
+    ("my-artifact", "my-artifact"),
+    ("my-model-lib", "my-model-lib"),
+    ("name", "назва"),
+    ("newuser", "newuser"),
+    (
+        "raid_logical_name (optional)",
+        "raid_logical_name (необов'язково)",
+    ),
+    (
+        "request_timeout_ms (default 5000)",
+        "request_timeout_ms (типово 5000)",
+    ),
+    ("restart", "перезапуск"),
+    ("rewarded", "винагороджено"),
+    ("scheduled", "заплановано"),
+    ("shard_id (optional)", "shard_id (необов'язково)"),
+    ("start", "старт"),
+    ("stop", "стоп"),
+    ("submitted", "надіслано"),
+    ("system", "система"),
+    ("tenant id (UUID)", "id тенанта (UUID)"),
+    ("tenant name", "назва тенанта"),
+    ("training", "навчання"),
+    ("verifying", "перевірка"),
+    ("version", "версія"),
+    ("version (default latest)", "версія (типово найновіша)"),
+    ("vpn_proxy", "VPN-проксі"),
+    ("white_ip", "білий IP"),
+    ("worker_id", "worker_id"),
+    (
+        "worker_id (alphanumeric, - and _)",
+        "worker_id (літери, цифри, - та _)",
+    ),
+];
+
 fn js_string(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
@@ -485,7 +605,11 @@ fn js_string(value: &str) -> String {
 
 fn page_uk_js() -> String {
     let mut out = String::from("{");
-    for (en, uk) in PAGE_HEADINGS_UK.iter().chain(PAGE_CONTROLS_UK) {
+    for (en, uk) in PAGE_HEADINGS_UK
+        .iter()
+        .chain(PAGE_CONTROLS_UK)
+        .chain(PAGE_ATTRS_UK)
+    {
         out.push_str(&js_string(en));
         out.push(':');
         out.push_str(&js_string(uk));
@@ -535,7 +659,7 @@ const CHROME_SCRIPT: &str = r#"
     return row[key] || STRINGS.en[key] || key;
   }
   function translatePage(lang) {
-    document.querySelectorAll('h1, h2, h3, title, button, label, th').forEach(function (el) {
+    document.querySelectorAll('h1, h2, h3, title, button, label, th, option').forEach(function (el) {
       if (el.hasAttribute('data-i18n')) return;
       var node = null;
       for (var i = 0; i < el.childNodes.length; i++) {
@@ -553,6 +677,19 @@ const CHROME_SCRIPT: &str = r#"
       var suffix = /\s$/.test(node.textContent) ? ' ' : '';
       var next = prefix + ((lang === 'uk') ? PAGE_UK[orig] : orig) + suffix;
       if (node.textContent !== next) node.textContent = next;
+    });
+    // Attribute text (placeholder, aria-label): same orig/UK guard,
+    // so a script-set attribute is never clobbered.
+    [['placeholder', 'poolaiI18nPh'], ['aria-label', 'poolaiI18nAria']].forEach(function (pair) {
+      document.querySelectorAll('[' + pair[0] + ']').forEach(function (el) {
+        if (!el.dataset[pair[1]]) el.dataset[pair[1]] = el.getAttribute(pair[0]);
+        var orig = el.dataset[pair[1]];
+        if (!PAGE_UK[orig]) return;
+        var current = el.getAttribute(pair[0]);
+        if (current !== orig && current !== PAGE_UK[orig]) return;
+        var next = (lang === 'uk') ? PAGE_UK[orig] : orig;
+        if (current !== next) el.setAttribute(pair[0], next);
+      });
     });
   }
   function apply() {
@@ -591,14 +728,16 @@ const CHROME_SCRIPT: &str = r#"
     });
     apply();
     // Dynamic rows (poll renders, row actions) arrive after first
-    // paint; translate new button/label/th subtrees as they land.
-    // Our own text rewrites are characterData, not childList, and
-    // translatePage is a no-op when the text already matches.
+    // paint; translate new button/label/th/option subtrees and
+    // placeholder/aria-label attributes as they land. Our own text
+    // rewrites are characterData, not childList, and translatePage
+    // is a no-op when the text already matches.
     if (window.MutationObserver && document.body) {
       var observer = new MutationObserver(function (mutations) {
         for (var i = 0; i < mutations.length; i++) {
           var target = mutations[i].target;
-          if (target.nodeType === 1 && target.matches('button, label, th')) {
+          if (target.nodeType === 1 &&
+              target.matches('button, label, th, option, [placeholder], [aria-label]')) {
             translatePage(getLang());
             return;
           }
@@ -606,8 +745,8 @@ const CHROME_SCRIPT: &str = r#"
           for (var j = 0; j < added.length; j++) {
             var node = added[j];
             if (node.nodeType === 1 &&
-                (node.matches('button, label, th') ||
-                 node.querySelector('button, label, th'))) {
+                (node.matches('button, label, th, option, [placeholder], [aria-label]') ||
+                 node.querySelector('button, label, th, option, [placeholder], [aria-label]'))) {
               translatePage(getLang());
               return;
             }
@@ -7700,9 +7839,87 @@ mod tests {
         let head = chrome_head().0;
         assert!(head.contains("\"Save\":\"Зберегти\""));
         assert!(head.contains("\"Actions\":\"Дії\""));
-        assert!(head.contains("'h1, h2, h3, title, button, label, th'"));
+        assert!(head.contains("'h1, h2, h3, title, button, label, th, option'"));
         assert!(head.contains("MutationObserver"));
         assert!(head.contains("current !== orig"));
+        assert!(!head.contains("__PAGE_UK__"));
+    }
+
+    /// TC-9d body i18n slice 3: every static `placeholder`/
+    /// `aria-label` literal, every static `option` text and every
+    /// config select option label in this file has a UK row
+    /// (headings/controls tables count for shared keys), the attrs
+    /// table is sorted, unique and repeats no earlier key, and the
+    /// chrome script carries the merged dictionary plus the
+    /// attribute rewrite with its orig/UK guard.
+    #[test]
+    fn page_attrs_i18n_table_is_complete_tc9d() {
+        assert_eq!(PAGE_ATTRS_UK.len(), 84);
+        for pair in PAGE_ATTRS_UK.windows(2) {
+            assert!(
+                pair[0].0 < pair[1].0,
+                "table not sorted/unique at {}",
+                pair[0].0
+            );
+        }
+        let known = |literal: &str| {
+            PAGE_HEADINGS_UK.iter().any(|(en, _)| *en == literal)
+                || PAGE_CONTROLS_UK.iter().any(|(en, _)| *en == literal)
+                || PAGE_ATTRS_UK.iter().any(|(en, _)| *en == literal)
+        };
+        for (en, uk) in PAGE_ATTRS_UK {
+            assert!(!uk.is_empty(), "{en} has empty UK");
+            assert!(
+                !PAGE_HEADINGS_UK.iter().any(|(h, _)| h == en)
+                    && !PAGE_CONTROLS_UK.iter().any(|(c, _)| c == en),
+                "{en} repeats an earlier i18n key"
+            );
+        }
+        let source = include_str!("topcoat_ui.rs");
+        let body = source.split("#[cfg(test)]").next().unwrap();
+        let mut checked = 0usize;
+        for marker in ["placeholder=\"", "aria-label=\""] {
+            for rest in body.split(marker).skip(1) {
+                let literal = rest.split('"').next().unwrap();
+                assert!(known(literal), "attribute {literal:?} missing UK row");
+                checked += 1;
+            }
+        }
+        for line in body.lines() {
+            // Static options: <option value="x">("Text")</option> or
+            // <option value="x">"Text"</option>. The value may itself
+            // contain '>' (comparison operators), so anchor on the
+            // text forms, not on the first '>'.
+            if line.contains("<option") {
+                let literal = if let Some(rest) = line.split(">(").nth(1) {
+                    rest.strip_prefix('"').and_then(|r| r.split("\")").next())
+                } else {
+                    line.split("\">\"").nth(1).and_then(|r| r.split('"').next())
+                };
+                let literal = literal.expect("option literal not parsed");
+                assert!(known(literal), "option {literal:?} missing UK row");
+                checked += 1;
+            }
+            // Config select options the inline script builds:
+            // { value: 'info', label: 'Info' }.
+            if line.contains("{ value:") {
+                for rest in line.split("label: '").skip(1) {
+                    let literal = rest.split('\'').next().unwrap();
+                    assert!(known(literal), "config option {literal:?} missing UK row");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(
+            checked >= 150,
+            "only {checked} attr/option literals scanned"
+        );
+        let head = chrome_head().0;
+        assert!(head.contains("\"Enter password\":\"Введіть пароль\""));
+        assert!(head.contains("\"All Levels\":\"Усі рівні\""));
+        assert!(head.contains("poolaiI18nPh"));
+        assert!(head.contains("poolaiI18nAria"));
+        assert!(head.contains("[placeholder], [aria-label]"));
         assert!(!head.contains("__PAGE_UK__"));
     }
 
