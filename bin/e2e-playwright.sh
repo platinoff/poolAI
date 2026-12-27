@@ -10,6 +10,14 @@
 #      seconds (default 1500); a wedged build fails loud with the phase
 #      named instead of burning the 60-minute job. The whole build+suite
 #      step measured 696s on CI run 52002871685 (main 1e23c69).
+#      POOLAI_E2E_PHASE_TIMEOUT — hard cap per CI Playwright phase in
+#      seconds (default 600). CI runs smoke/admin/a11y/visual as named
+#      phases (same specs as `npm run test:ci`, nothing narrowed), all
+#      phases run even when one fails, and every failed test is named
+#      in a GitHub ::error annotation: job logs need admin rights, but
+#      annotations are public, so a red run names its tests instead of
+#      only "Process completed with exit code 1" (run 52132283728,
+#      main 3134fed: 15/16 jobs green, Playwright the only failure).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -99,13 +107,79 @@ if [[ ! -d node_modules/@playwright/test ]]; then
   npx playwright install chromium
 fi
 
+# CI red-jobs 3134fed: name the failing Playwright tests publicly.
+# Same four spec groups as `npm run test:ci` in e2e/package.json
+# (smoke admin a11y visual, PH-S44 incl. visual baselines); splitting
+# into phases only adds per-phase caps, timings and ::error
+# annotations parsed from Playwright's own JSON report. Coverage,
+# retries and timeouts still come from playwright.config.ts, and the
+# aggregate exit code is nonzero when any phase fails — a red visual
+# phase stays red until the PH-S37 baselines are regenerated.
+run_ci_playwright_phases() {
+  local phases=(smoke admin a11y visual)
+  local failed=()
+  local phase rc json started elapsed
+  for phase in "${phases[@]}"; do
+    echo "==> Playwright CI phase: ${phase} (cap ${POOLAI_E2E_PHASE_TIMEOUT:-600}s)"
+    json="$(mktemp "${TMPDIR:-/tmp}/poolai-playwright-${phase}.XXXXXX.json")"
+    started=$SECONDS
+    rc=0
+    if command -v timeout >/dev/null 2>&1; then
+      PLAYWRIGHT_JSON_OUTPUT_NAME="$json" \
+        timeout -k 10s "${POOLAI_E2E_PHASE_TIMEOUT:-600}s" \
+        npx playwright test "$phase" --reporter=list,json || rc=$?
+    else
+      PLAYWRIGHT_JSON_OUTPUT_NAME="$json" \
+        npx playwright test "$phase" --reporter=list,json || rc=$?
+    fi
+    elapsed=$((SECONDS - started))
+    if [[ -s "$json" ]]; then
+      node - "$phase" "$json" <<'NODE' || echo "WARN: Playwright JSON summary failed for phase ${phase}"
+const fs = require("fs");
+const phase = process.argv[2];
+const report = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+const failed = [];
+let passed = 0;
+const walk = (suite) => {
+  for (const spec of suite.specs || []) {
+    if (spec.ok) passed += 1;
+    else failed.push(`${spec.file || suite.file || "?"} > ${spec.title}`);
+  }
+  for (const child of suite.suites || []) walk(child);
+};
+for (const suite of report.suites || []) walk(suite);
+const esc = (s) => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+console.log(`Playwright phase ${phase}: passed=${passed} failed=${failed.length}`);
+for (let i = 0; i < failed.length; i += 8) {
+  const chunk = failed.slice(i, i + 8).join("; ");
+  console.log(`::error title=Playwright ${phase} failed tests::${esc(chunk)}`);
+}
+NODE
+    else
+      echo "::error title=Playwright ${phase}::no JSON report (exit ${rc}, ${elapsed}s) - phase died before reporting"
+    fi
+    rm -f "$json"
+    if [[ $rc -ne 0 ]]; then
+      failed+=("${phase}(exit=${rc},${elapsed}s)")
+      echo "::error title=Playwright phase failed::${phase} exit=${rc} after ${elapsed}s"
+    else
+      echo "OK  Playwright phase ${phase} (${elapsed}s)"
+    fi
+  done
+  if [[ ${#failed[@]} -gt 0 ]]; then
+    echo "::error title=Playwright CI summary::failed phases: ${failed[*]} (all phases ran: smoke admin a11y visual)"
+    return 1
+  fi
+  echo "OK  Playwright CI phases all green: smoke admin a11y visual"
+}
+
 if [[ ${#PLAYWRIGHT_ARGS[@]} -gt 0 ]]; then
   npx playwright test visual "${PLAYWRIGHT_ARGS[@]}"
 elif [[ -n "${POOLAI_E2E_FILTER:-}" ]]; then
   # shellcheck disable=SC2086
   npx playwright test ${POOLAI_E2E_FILTER}
 elif [[ "${CI:-}" == "true" ]]; then
-  npm run test:ci
+  run_ci_playwright_phases
 else
   npm test
 fi

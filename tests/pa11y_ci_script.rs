@@ -134,6 +134,47 @@ fn ci_scripts_bound_every_phase_ci_red_jobs() {
     // Stand stop in cleanup is bounded too.
     assert!(e2e.contains("timeout -k 10s 60s cargo run --bin poolai-e2e-stand -- stop"));
     // CI still runs the full suite incl. visual; no silent narrowing
-    // while baselines wait for the PH-S37 regeneration workflow.
-    assert!(e2e.contains("npm run test:ci"));
+    // while baselines wait for the PH-S37 regeneration workflow. The
+    // four phases are the same spec groups as `npm run test:ci`.
+    assert!(e2e.contains("local phases=(smoke admin a11y visual)"));
+    let package = include_str!("../e2e/package.json");
+    assert!(package.contains("\"test:ci\": \"playwright test smoke admin a11y visual\""));
+}
+
+/// CI red-jobs 3134fed (run 52132283728): 15/16 jobs green — Pa11y
+/// green in 2m56s after the phase-bounding bands — and Playwright the
+/// only failure, its step completing in 10m16s with exit 1. Job logs
+/// need admin rights (public API: 403) and the only annotation was
+/// "Process completed with exit code 1", so which tests failed was
+/// not publicly knowable; the visual baselines predate the Topcoat
+/// migration (last touched 2026-12-16) and their regeneration is the
+/// owner-gated PH-S37 workflow. The CI script must therefore run
+/// every phase, cap each one, name every failed test in a public
+/// ::error annotation parsed from Playwright's JSON report, and keep
+/// the aggregate exit nonzero — diagnosability without narrowing
+/// coverage, weakening WCAG/visual checks, or faking baselines.
+#[test]
+fn ci_playwright_phases_name_failed_tests_ci_red_3134fed() {
+    let e2e = include_str!("../bin/e2e-playwright.sh");
+    // All four phases always run, in test:ci order.
+    assert!(e2e.contains("run_ci_playwright_phases"));
+    assert!(e2e.contains("local phases=(smoke admin a11y visual)"));
+    // Per-phase hard cap, named in the log.
+    assert!(e2e.contains("POOLAI_E2E_PHASE_TIMEOUT:-600"));
+    assert!(e2e.contains("timeout -k 10s \"${POOLAI_E2E_PHASE_TIMEOUT:-600}s\""));
+    // JSON report next to the list reporter; retries/timeouts still
+    // come from playwright.config.ts (no CLI weakening flags).
+    assert!(e2e.contains("--reporter=list,json"));
+    assert!(e2e.contains("PLAYWRIGHT_JSON_OUTPUT_NAME"));
+    assert!(!e2e.contains("--retries"));
+    assert!(!e2e.contains("maxDiffPixelRatio"));
+    // Failed tests named publicly; phase + summary annotations too.
+    assert!(e2e.contains("::error title=Playwright ${phase} failed tests::"));
+    assert!(e2e.contains("::error title=Playwright phase failed::"));
+    assert!(e2e.contains("::error title=Playwright CI summary::"));
+    // A phase dying before reporting is named, not silent.
+    assert!(e2e.contains("no JSON report"));
+    // Aggregate stays red when any phase fails.
+    assert!(e2e.contains("failed+=(\"${phase}(exit=${rc},${elapsed}s)\")"));
+    assert!(e2e.contains("return 1"));
 }
