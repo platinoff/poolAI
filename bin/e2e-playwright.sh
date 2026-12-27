@@ -6,6 +6,10 @@
 #   bash bin/e2e-playwright.sh --start      # build release, start poolai, run tests, stop
 #   bash bin/e2e-playwright.sh --update-snapshots   # refresh visual baselines (PH-S11)
 # Env: POOLAI_HTTP_PORT, POOLAI_E2E_USER, POOLAI_E2E_PASSWORD (defaults admin / admin123)
+#      POOLAI_E2E_BUILD_TIMEOUT — hard cap for the CI debug build in
+#      seconds (default 1500); a wedged build fails loud with the phase
+#      named instead of burning the 60-minute job. The whole build+suite
+#      step measured 696s on CI run 52002871685 (main 1e23c69).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,7 +30,12 @@ export POOLAI_GALAXY_PRICING_FALLBACK_JSON="${POOLAI_GALAXY_PRICING_FALLBACK_JSO
 
 cleanup() {
   if [[ -n "${POOLAI_E2E_STAND_ROOT:-}" ]]; then
-    cargo run --bin poolai-e2e-stand -- stop --stand-root "${POOLAI_E2E_STAND_ROOT}" 2>/dev/null || true
+    # Bounded stand stop: cleanup must never outlive the job budget.
+    if command -v timeout >/dev/null 2>&1; then
+      timeout -k 10s 60s cargo run --bin poolai-e2e-stand -- stop --stand-root "${POOLAI_E2E_STAND_ROOT}" 2>/dev/null || true
+    else
+      cargo run --bin poolai-e2e-stand -- stop --stand-root "${POOLAI_E2E_STAND_ROOT}" 2>/dev/null || true
+    fi
   fi
 }
 trap cleanup EXIT
@@ -63,7 +72,13 @@ if [[ "$DO_START" == true ]]; then
     export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}"
     export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
     export POOLAI_E2E_PROFILE="${E2E_PROFILE}"
-    cargo build --features "${FEATURES}"
+    echo "Building poolai (debug, features=${FEATURES}, jobs=${CARGO_BUILD_JOBS}, cap=${POOLAI_E2E_BUILD_TIMEOUT:-1500}s) ..."
+    if command -v timeout >/dev/null 2>&1; then
+      timeout -k 30s "${POOLAI_E2E_BUILD_TIMEOUT:-1500}s" cargo build --features "${FEATURES}"
+    else
+      cargo build --features "${FEATURES}"
+    fi
+    echo "OK  build done, starting stand ..."
   else
     export POOLAI_E2E_PROFILE="${E2E_PROFILE}"
     cargo build --release --features "${FEATURES}"

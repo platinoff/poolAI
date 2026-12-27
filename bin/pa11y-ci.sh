@@ -18,7 +18,27 @@
 #   PA11Y_WAIT_MS — settle wait before axe runs (default 1000), lets the
 #     Topcoat wire regions replace their Loading placeholder first.
 #   PA11Y_BUILD_JOBS — cargo jobs for the CI debug build (default: keep
-#     CARGO_BUILD_JOBS from the environment; workflow pins 1, see handoff).
+#     CARGO_BUILD_JOBS from the environment; workflow pins 1 against runner
+#     OOM, see handoff).
+#   PA11Y_BUILD_TIMEOUT — hard cap for the CI debug build in seconds
+#     (default 1500). The Playwright job builds the same feature set and
+#     runs its whole suite in ~12 min, so a build past 25 min is wedged,
+#     not slow; fail loud with the phase named instead of a silent
+#     45-minute job cancel.
+#   PA11Y_INSTALL_TIMEOUT — hard cap for the one-time `npm install pa11y@9`
+#     in seconds (default 240).
+#   PA11Y_CHROME — explicit Chrome/Chromium executable for pa11y. When a
+#     system Chrome is found (ubuntu-latest runners ship google-chrome),
+#     the puppeteer Chrome download is skipped entirely
+#     (PUPPETEER_SKIP_DOWNLOAD=1): that download was an unbounded phase
+#     inside npm install and a prime suspect for the 45-minute cancels
+#     that survived the scan-phase bounding (CI runs on 3faf6f2, 95b690f,
+#     1e23c69 all cancelled at exactly 45m with the scan capped at
+#     ~7.5 min). Without a system Chrome the download stays, bounded by
+#     PA11Y_INSTALL_TIMEOUT.
+#   PA11Y_SCAN_DEADLINE — overall scan-pool deadline in seconds (default:
+#     ceil(urls/jobs) * (cap + 10) + 60). The pool watchdog kills wedged
+#     workers and prints partial logs instead of waiting forever.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -43,6 +63,10 @@ PA11Y_USER="${PA11Y_USER:-admin}"
 PA11Y_PASSWORD="${PA11Y_PASSWORD:-admin123}"
 PA11Y_ADMIN_STRICT="${PA11Y_ADMIN_STRICT:-0}"
 PA11Y_WCAG22="${PA11Y_WCAG22:-0}"
+PA11Y_BUILD_TIMEOUT="${PA11Y_BUILD_TIMEOUT:-1500}"
+PA11Y_INSTALL_TIMEOUT="${PA11Y_INSTALL_TIMEOUT:-240}"
+PA11Y_SCAN_DEADLINE="${PA11Y_SCAN_DEADLINE:-}"
+PA11Y_CHROME="${PA11Y_CHROME:-}"
 
 validate_pa11y_standard() {
   case "${STANDARD}" in
@@ -111,7 +135,19 @@ PA11Y_CFG_DIR=""
 
 cleanup() {
   if [[ -n "${POOLAI_PID}" ]] && kill -0 "${POOLAI_PID}" 2>/dev/null; then
+    # Bounded shutdown: TERM, up to 10s grace, then KILL. An unbounded
+    # `wait` here could eat the rest of the 45-minute job budget after a
+    # finished scan and look exactly like a hung scan.
     kill "${POOLAI_PID}" 2>/dev/null || true
+    local i
+    for ((i = 0; i < 10; i++)); do
+      kill -0 "${POOLAI_PID}" 2>/dev/null || break
+      sleep 1
+    done
+    if kill -0 "${POOLAI_PID}" 2>/dev/null; then
+      echo "WARN poolai pid=${POOLAI_PID} ignored TERM for 10s; sending KILL" >&2
+      kill -9 "${POOLAI_PID}" 2>/dev/null || true
+    fi
     wait "${POOLAI_PID}" 2>/dev/null || true
   fi
   if [[ -n "${PA11Y_CFG_DIR}" && -d "${PA11Y_CFG_DIR}" ]]; then
@@ -174,6 +210,39 @@ start_poolai() {
   wait_health 90
 }
 
+# Resolve a system Chrome once. ubuntu-latest runners ship google-chrome;
+# using it lets npm install skip the puppeteer Chrome download (an
+# unbounded network phase) and pa11y launch the runner browser directly.
+detect_chrome() {
+  if [[ -n "${PA11Y_CHROME}" ]]; then
+    echo "${PA11Y_CHROME}"
+    return 0
+  fi
+  local candidate
+  for candidate in google-chrome google-chrome-stable chromium chromium-browser; do
+    if command -v "${candidate}" >/dev/null 2>&1; then
+      command -v "${candidate}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+CHROME_BIN="$(detect_chrome || true)"
+
+chrome_launch_json() {
+  if [[ -n "${CHROME_BIN}" ]]; then
+    printf '%s\n' "  \"chromeLaunchConfig\": {
+    \"executablePath\": \"${CHROME_BIN}\",
+    \"args\": [\"--no-sandbox\", \"--disable-dev-shm-usage\"]
+  },"
+  else
+    printf '%s\n' "  \"chromeLaunchConfig\": {
+    \"args\": [\"--no-sandbox\", \"--disable-dev-shm-usage\"]
+  },"
+  fi
+}
+
 write_pa11y_config() {
   local target="$1"
   local cfg="$2"
@@ -186,9 +255,7 @@ write_pa11y_config() {
   "threshold": ${THRESHOLD},
   "timeout": ${PA11Y_TIMEOUT_MS},
   "wait": ${PA11Y_WAIT_MS},
-  "chromeLaunchConfig": {
-    "args": ["--no-sandbox", "--disable-dev-shm-usage"]
-  },
+$(chrome_launch_json)
   "actions": [
     "navigate to ${BASE}/ui/login",
     "wait for element #username to be visible",
@@ -215,9 +282,7 @@ write_pa11y_simple_config() {
   "threshold": ${THRESHOLD},
   "timeout": ${PA11Y_TIMEOUT_MS},
   "wait": ${PA11Y_WAIT_MS},
-  "chromeLaunchConfig": {
-    "args": ["--no-sandbox", "--disable-dev-shm-usage"]
-  },
+$(chrome_launch_json)
   "actions": [
     "navigate to ${target}",
     "wait for element body to be visible"
@@ -244,8 +309,21 @@ resolve_pa11y() {
   local bin="${prefix}/node_modules/.bin/pa11y"
   if [[ ! -x "${bin}" ]]; then
     local t0; t0="$(now_s)"
-    echo "Installing pa11y@9 once into ${prefix} ..."
-    if ! npm install --prefix "${prefix}" --no-audit --no-fund pa11y@9; then
+    echo "Installing pa11y@9 once into ${prefix} (cap=${PA11Y_INSTALL_TIMEOUT}s, chrome=${CHROME_BIN:-puppeteer-download}) ..."
+    # With a system Chrome the puppeteer postinstall download is skipped
+    # entirely; without one it stays but under the same hard cap, so a
+    # stalled registry/CDN fails this phase loudly in minutes instead of
+    # silently eating the 45-minute job.
+    local -a install_env=()
+    if [[ -n "${CHROME_BIN}" ]]; then
+      install_env=(PUPPETEER_SKIP_DOWNLOAD=1)
+    fi
+    if command -v timeout >/dev/null 2>&1; then
+      if ! timeout -k 10s "${PA11Y_INSTALL_TIMEOUT}s" env ${install_env[@]+"${install_env[@]}"} npm install --prefix "${prefix}" --no-audit --no-fund pa11y@9; then
+        echo "FAIL npm install pa11y@9 within ${PA11Y_INSTALL_TIMEOUT}s (set PA11Y to an explicit command to bypass)" >&2
+        return 1
+      fi
+    elif ! env ${install_env[@]+"${install_env[@]}"} npm install --prefix "${prefix}" --no-audit --no-fund pa11y@9; then
       echo "FAIL npm install pa11y@9 (set PA11Y to an explicit command to bypass)" >&2
       return 1
     fi
@@ -309,6 +387,15 @@ run_pool() {
   mkdir -p "${logdir}"
   local -a tasks=("$@")
   local total="${#tasks[@]}" idx=0 running=0
+  # Overall watchdog: per-URL caps bound each worker, this bounds the
+  # pool itself (a wedged wait/subshell must not outlive the job). The
+  # default leaves each wave cap+10s plus a minute of slack.
+  local deadline="${PA11Y_SCAN_DEADLINE}"
+  if [[ -z "${deadline}" ]]; then
+    deadline=$(( ( (total + jobs - 1) / jobs ) * (PA11Y_URL_TIMEOUT + 10) + 60 ))
+  fi
+  local pool_t0; pool_t0="$(now_s)"
+  local -a pids=()
   while [[ "${idx}" -lt "${total}" || "${running}" -gt 0 ]]; do
     while [[ "${idx}" -lt "${total}" && "${running}" -lt "${jobs}" ]]; do
       local task="${tasks[${idx}]}"
@@ -319,11 +406,41 @@ run_pool() {
         run_one "${mode}" "${url}" "${optional}"
         echo "$?" >"${logdir}/${idx}.code"
       ) >"${logdir}/${idx}.log" 2>&1 &
+      pids+=($!)
       idx=$((idx + 1)); running=$((running + 1))
     done
     if [[ "${running}" -gt 0 ]]; then
-      wait -n 2>/dev/null || true
-      running=$((running - 1))
+      sleep 1
+      local -a alive=()
+      local pid
+      for pid in "${pids[@]}"; do
+        if kill -0 "${pid}" 2>/dev/null; then
+          alive+=("${pid}")
+        else
+          wait "${pid}" 2>/dev/null || true
+          running=$((running - 1))
+        fi
+      done
+      pids=(${alive[@]+"${alive[@]}"})
+    fi
+    if [[ $(( $(now_s) - pool_t0 )) -gt "${deadline}" && "${running}" -gt 0 ]]; then
+      echo "FAIL pa11y scan pool exceeded deadline ${deadline}s (launched=${idx}/${total}, running=${running}); killing workers" >&2
+      local pid
+      for pid in "${pids[@]}"; do
+        kill "${pid}" 2>/dev/null || true
+      done
+      sleep 2
+      for pid in "${pids[@]}"; do
+        kill -9 "${pid}" 2>/dev/null || true
+        wait "${pid}" 2>/dev/null || true
+      done
+      running=0
+      idx="${total}"
+      local i
+      for ((i = 0; i < total; i++)); do
+        if [[ -f "${logdir}/${i}.log" ]]; then cat "${logdir}/${i}.log"; fi
+      done
+      return 1
     fi
   done
   local fail=0 i
@@ -343,8 +460,12 @@ if [[ "${1:-}" == "--start" ]]; then
   if [[ "${CI:-}" == "true" ]]; then
     export CARGO_BUILD_JOBS="${PA11Y_BUILD_JOBS:-${CARGO_BUILD_JOBS:-1}}"
     export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
-    echo "Building poolai (debug, features=${FEATURES}, jobs=${CARGO_BUILD_JOBS}) ..."
-    cargo build --features "${FEATURES}"
+    echo "Building poolai (debug, features=${FEATURES}, jobs=${CARGO_BUILD_JOBS}, cap=${PA11Y_BUILD_TIMEOUT}s) ..."
+    if command -v timeout >/dev/null 2>&1; then
+      timeout -k 30s "${PA11Y_BUILD_TIMEOUT}s" cargo build --features "${FEATURES}"
+    else
+      cargo build --features "${FEATURES}"
+    fi
   else
     echo "Building poolai (release, features=${FEATURES}) ..."
     cargo build --release --features "${FEATURES}"

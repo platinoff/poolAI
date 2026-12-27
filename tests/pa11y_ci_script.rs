@@ -83,7 +83,6 @@ fn pa11y_ci_script_bounds_scan_phase_tc9d() {
     // Bounded parallelism with per-URL logs printed in task order.
     assert!(script.contains("PA11Y_JOBS:-4"));
     assert!(script.contains("run_pool"));
-    assert!(script.contains("wait -n"));
     // pa11y resolved/installed once, not npx per URL.
     assert!(script.contains("resolve_pa11y"));
     assert!(script.contains("npm install --prefix"));
@@ -94,4 +93,47 @@ fn pa11y_ci_script_bounds_scan_phase_tc9d() {
     // No silent WCAG weakening to buy speed.
     assert!(script.contains("PA11Y_THRESHOLD:-0"));
     assert!(script.contains("PA11Y_STANDARD:-WCAG2AA"));
+}
+
+/// CI red-jobs band (main `1e23c69`, run 52002871685): 14/16 jobs green,
+/// Playwright failure, Pa11y cancelled at exactly 45m for the third run
+/// in a row even though the scan phase was already capped at ~7.5 min.
+/// Every remaining phase of `bin/pa11y-ci.sh` must therefore be bounded
+/// and named in the log, so the job either goes green or fails loud in
+/// the guilty phase instead of a silent timeout cancel: CI debug build,
+/// one-time npm install (puppeteer Chrome download skipped when a system
+/// Chrome exists, as on ubuntu-latest), scan-pool watchdog, and bounded
+/// server shutdown in cleanup. Same for the Playwright stand script.
+#[test]
+fn ci_scripts_bound_every_phase_ci_red_jobs() {
+    let script = include_str!("../bin/pa11y-ci.sh");
+    // Build phase cap (same feature set builds inside the ~12 min
+    // Playwright step; 25 min means wedged, not slow).
+    assert!(script.contains("PA11Y_BUILD_TIMEOUT:-1500"));
+    assert!(script.contains("timeout -k 30s \"${PA11Y_BUILD_TIMEOUT}s\" cargo build"));
+    // Install phase cap + no puppeteer download when system Chrome exists.
+    assert!(script.contains("PA11Y_INSTALL_TIMEOUT:-240"));
+    assert!(script.contains("PUPPETEER_SKIP_DOWNLOAD=1"));
+    assert!(script.contains("detect_chrome"));
+    assert!(script.contains("google-chrome"));
+    assert!(script.contains("executablePath"));
+    assert_eq!(script.matches("$(chrome_launch_json)").count(), 2);
+    // Scan-pool watchdog with partial logs on deadline.
+    assert!(script.contains("PA11Y_SCAN_DEADLINE"));
+    assert!(script.contains("exceeded deadline"));
+    // Bounded cleanup shutdown (TERM, grace, KILL), never an unbounded wait.
+    assert!(script.contains("ignored TERM for 10s"));
+    assert!(script.contains("kill -9 \"${POOLAI_PID}\""));
+    // WCAG coverage still not weakened to buy speed.
+    assert!(script.contains("PA11Y_THRESHOLD:-0"));
+    assert!(script.contains("PA11Y_STANDARD:-WCAG2AA"));
+
+    let e2e = include_str!("../bin/e2e-playwright.sh");
+    assert!(e2e.contains("POOLAI_E2E_BUILD_TIMEOUT:-1500"));
+    assert!(e2e.contains("timeout -k 30s \"${POOLAI_E2E_BUILD_TIMEOUT:-1500}s\" cargo build"));
+    // Stand stop in cleanup is bounded too.
+    assert!(e2e.contains("timeout -k 10s 60s cargo run --bin poolai-e2e-stand -- stop"));
+    // CI still runs the full suite incl. visual; no silent narrowing
+    // while baselines wait for the PH-S37 regeneration workflow.
+    assert!(e2e.contains("npm run test:ci"));
 }
