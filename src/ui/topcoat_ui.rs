@@ -51,10 +51,11 @@ impl topcoat::view::NodeViewParts for RawScript {
 /// from the legacy `Theme` constants, so they cannot drift) and the
 /// same toggle ids (`poolai-lang-toggle`), plus a theme toggle.
 /// Chrome labels translate, any `[data-i18n]` node with a known key
-/// is applied on switch like the legacy `i18n_core.js`, and static
-/// page titles/headings translate from `PAGE_HEADINGS_UK`. Other
-/// body strings (buttons, labels, dynamic rows) stay English
-/// fallback until the next i18n slice.
+/// is applied on switch like the legacy `i18n_core.js`, and page
+/// titles/headings plus buttons, labels and table headers translate
+/// from `PAGE_HEADINGS_UK`/`PAGE_CONTROLS_UK` (dynamic rows via a
+/// MutationObserver). Placeholders, options and dynamic status
+/// strings stay English fallback until the next i18n slice.
 fn theme_vars(selector: &str, theme: &crate::ui::Theme) -> String {
     format!(
         "{selector} {{\n  --bg: {};\n  --surface: {};\n  --surface-secondary: {};\n  --text: {};\n  --text-muted: {};\n  --border: {};\n  --primary: {};\n  --primary-hover: {};\n  --danger: {};\n  --danger-hover: {};\n  --secondary: {};\n  --secondary-hover: {};\n  --success: {};\n  --warning: {};\n  --info: {};\n  --link: {};\n  --link-hover: {};\n}}\n",
@@ -115,8 +116,8 @@ fn chrome_css() -> String {
 /// script is generated from this table (single source, no JS copy to
 /// drift) and rewrites only the first text node of a heading, so
 /// nested count spans survive. Identifier headings (`PoolAI`,
-/// metric names) map to themselves. Buttons, labels, table headers
-/// and dynamic strings are the next i18n ticket.
+/// metric names) map to themselves. Buttons, labels and table
+/// headers live in `PAGE_CONTROLS_UK` below.
 const PAGE_HEADINGS_UK: &[(&str, &str)] = &[
     ("AI / ML", "ШІ / ML"),
     ("Active Alerts", "Активні сповіщення"),
@@ -253,6 +254,220 @@ const PAGE_HEADINGS_UK: &[(&str, &str)] = &[
     ("request_rate", "request_rate"),
 ];
 
+/// TC-9d body i18n, second slice: buttons, form labels and table
+/// headers on the Topcoat pages, EN -> UK. Covers the static
+/// `button`/`label`/`th` literals plus the dynamic ones the inline
+/// scripts build (`label:` column/field specs, header arrays,
+/// row-action buttons); the chrome script's MutationObserver
+/// translates rows rendered after first paint. Keys already in
+/// `PAGE_HEADINGS_UK` are not repeated; the JS dictionary merges
+/// both tables. Identifiers (`ID`, `GPU`, `VM`) map to themselves.
+/// Placeholders, `option` text, aria-labels and dynamic status
+/// strings are the next i18n ticket.
+const PAGE_CONTROLS_UK: &[(&str, &str)] = &[
+    ("Acknowledge", "Підтвердити"),
+    ("Actions", "Дії"),
+    ("Active", "Активний"),
+    ("Alert Threshold (0.0-1.0)", "Поріг сповіщення (0.0-1.0)"),
+    (
+        "Allowed IP ranges (CIDR, comma separated)",
+        "Дозволені діапазони IP (CIDR, через кому)",
+    ),
+    ("Applied", "Застосовано"),
+    ("Artifact Data (Base64)", "Дані артефакту (Base64)"),
+    ("Artifact Name", "Назва артефакту"),
+    (
+        "Attribute mapping (key: value per line)",
+        "Відповідність атрибутів (ключ: значення в рядку)",
+    ),
+    ("Authorization URL", "URL авторизації"),
+    ("Auto Scaling", "Автомасштабування"),
+    ("Available CPU Cores", "Доступні ядра CPU"),
+    ("Available GPU Memory", "Доступна пам'ять GPU"),
+    ("Bandwidth Mbps", "Пропускна здатність, Мбіт/с"),
+    ("Cache TTL (s)", "TTL кешу (с)"),
+    ("Cache age (s)", "Вік кешу (с)"),
+    ("Cached at", "Кешовано о"),
+    ("Cancel", "Скасувати"),
+    ("Certificate Path", "Шлях до сертифіката"),
+    ("Client ID", "ID клієнта"),
+    ("Client secret", "Секрет клієнта"),
+    ("Configured", "Налаштовано"),
+    ("Coordinator build", "Збірка координатора"),
+    ("Coordinator protocol", "Протокол координатора"),
+    ("Create", "Створити"),
+    ("Create Policy", "Створити політику"),
+    ("Create Snapshot", "Створити знімок"),
+    ("Create User", "Створити користувача"),
+    ("Create job", "Створити завдання"),
+    ("Created", "Створено"),
+    ("Current Load", "Поточне навантаження"),
+    ("Current Value", "Поточне значення"),
+    ("Dashboard Name", "Назва панелі"),
+    (
+        "Default negotiation (no worker version)",
+        "Узгодження за замовчуванням (без версії воркера)",
+    ),
+    ("Delete", "Видалити"),
+    ("Description", "Опис"),
+    ("Detailed Logging", "Детальне логування"),
+    ("Dev verify public key", "Публічний ключ перевірки dev"),
+    ("Edit", "Редагувати"),
+    ("Egress", "Вихідний трафік"),
+    ("Enable GPU", "Увімкнути GPU"),
+    ("Enable HTTPS", "Увімкнути HTTPS"),
+    ("Enabled", "Увімкнено"),
+    ("End date", "Дата завершення"),
+    ("Entity ID", "ID сутності"),
+    ("Env override", "Перевизначення з env"),
+    ("Expected Workers", "Очікувана кількість воркерів"),
+    ("Fetch snapshot", "Отримати знімок"),
+    ("Fresh until", "Свіже до"),
+    ("Freshness", "Свіжість"),
+    ("From Node", "З вузла"),
+    ("GPU", "GPU"),
+    ("GPU Count", "Кількість GPU"),
+    ("GPU Memory Limit (MB)", "Ліміт пам'яті GPU (МБ)"),
+    ("General", "Загальні"),
+    ("Grace Active", "Grace активний"),
+    ("Hooks", "Хуки"),
+    ("ID", "ID"),
+    (
+        "Input artifact ids (comma separated)",
+        "ID вхідних артефактів (через кому)",
+    ),
+    ("Install", "Встановити"),
+    ("Instance ID", "ID інстанса"),
+    ("Job ID", "ID завдання"),
+    ("Key Path", "Шлях до ключа"),
+    ("Kind", "Тип"),
+    ("Last Rotated", "Остання ротація"),
+    ("Latency (ms)", "Затримка (мс)"),
+    ("Latency p50", "Затримка p50"),
+    ("Layout (JSON, optional)", "Розкладка (JSON, необов'язково)"),
+    ("Lease", "Оренда"),
+    ("Lease epoch", "Епоха оренди"),
+    ("Lease expires", "Оренда спливає"),
+    ("Lease owner", "Власник оренди"),
+    ("Lease owner (optional)", "Власник оренди (необов'язково)"),
+    ("Lease state", "Стан оренди"),
+    ("Level", "Рівень"),
+    (
+        "Library File (e.g., .zip, .tar.gz)",
+        "Файл бібліотеки (напр. .zip, .tar.gz)",
+    ),
+    ("Library Name", "Назва бібліотеки"),
+    ("Load", "Завантажити"),
+    ("Log Level", "Рівень логування"),
+    ("MFA Required", "Потрібна MFA"),
+    ("Market min (USD)", "Мінімум ринку (USD)"),
+    ("Max Failed Attempts", "Макс. невдалих спроб"),
+    ("Max Workers", "Макс. воркерів"),
+    ("Max failed login attempts", "Макс. невдалих спроб входу"),
+    ("Metric", "Метрика"),
+    ("Metric Name", "Назва метрики"),
+    ("Metrics (comma-separated)", "Метрики (через кому)"),
+    ("Metrics Interval (seconds)", "Інтервал метрик (секунди)"),
+    ("Model ID", "ID моделі"),
+    ("Model profile", "Профіль моделі"),
+    ("Monitoring", "Моніторинг"),
+    ("Name", "Назва"),
+    (
+        "New Password (leave empty to keep current)",
+        "Новий пароль (порожньо — лишити поточний)",
+    ),
+    ("Node ID", "ID вузла"),
+    ("Nodes", "Вузли"),
+    ("OAuth2 Providers", "Провайдери OAuth2"),
+    ("Operator", "Оператор"),
+    ("Password", "Пароль"),
+    ("Patch", "Патч"),
+    ("Peer", "Пір"),
+    ("Performance", "Продуктивність"),
+    ("Placement (JSON)", "Розміщення (JSON)"),
+    ("Pool Max Workers", "Макс. воркерів пулу"),
+    ("Pool Queue Size", "Розмір черги пулу"),
+    ("PoolAI quote (USD)", "Котирування PoolAI (USD)"),
+    ("Power Limit (Watts)", "Ліміт потужності (вати)"),
+    ("Preview placement", "Попередній перегляд розміщення"),
+    ("Primary dev", "Основний dev"),
+    ("Priority", "Пріоритет"),
+    ("Provider at min", "Провайдер за мінімумом"),
+    ("Public", "Публічна"),
+    ("Public Dashboard", "Публічна панель"),
+    ("Query", "Запит"),
+    ("Queue Size", "Розмір черги"),
+    ("Quota", "Квота"),
+    ("Rebalance", "Перебалансувати"),
+    ("Reboot", "Перезавантажити"),
+    ("Redirect URI", "URI перенаправлення"),
+    ("Refresh", "Оновити"),
+    ("Region", "Регіон"),
+    ("Register", "Зареєструвати"),
+    ("Register Provider", "Зареєструвати провайдера"),
+    ("Release manifest URL", "URL маніфесту релізу"),
+    ("Renew", "Продовжити"),
+    ("Request Timeout (seconds)", "Таймаут запиту (секунди)"),
+    ("Require MFA", "Вимагати MFA"),
+    ("Resources", "Ресурси"),
+    ("Restore from Snapshot", "Відновити зі знімка"),
+    ("Retention Days", "Дні зберігання"),
+    ("Role", "Роль"),
+    ("Rotate", "Ротувати"),
+    ("Rotation Count", "Кількість ротацій"),
+    ("Rule Name", "Назва правила"),
+    ("Run", "Запустити"),
+    ("Run GC", "Запустити GC"),
+    ("Run ML Demo", "Запустити ML-демо"),
+    ("SAML Providers", "Провайдери SAML"),
+    ("SLO URL (optional)", "URL SLO (необов'язково)"),
+    ("SSO URL", "URL SSO"),
+    ("Save", "Зберегти"),
+    ("Save Changes", "Зберегти зміни"),
+    ("Save Configuration", "Зберегти конфігурацію"),
+    ("Save profile", "Зберегти профіль"),
+    (
+        "Scaling Threshold (0.0-1.0)",
+        "Поріг масштабування (0.0-1.0)",
+    ),
+    ("Schedule tick", "Запланувати tick"),
+    ("Scopes (comma separated)", "Обсяги доступу (через кому)"),
+    ("Secondary admin", "Вторинний admin"),
+    ("Secret rotation", "Ротація секретів"),
+    ("Security", "Безпека"),
+    ("Security Policies", "Політики безпеки"),
+    ("Session Timeout", "Таймаут сесії"),
+    ("Session timeout (seconds)", "Таймаут сесії (секунди)"),
+    ("Severity", "Серйозність"),
+    ("Shutdown", "Вимкнути"),
+    ("Size", "Розмір"),
+    ("Source", "Джерело"),
+    ("Stale until", "Застаріє о"),
+    ("Start date", "Дата початку"),
+    ("Store", "Зберегти"),
+    ("Strategy", "Стратегія"),
+    ("Sync Artifacts", "Синхронізувати артефакти"),
+    ("System Name", "Назва системи"),
+    ("Task profile", "Профіль завдання"),
+    ("Temperature Limit (°C)", "Ліміт температури (°C)"),
+    ("Threshold", "Поріг"),
+    ("To Node", "До вузла"),
+    ("Token URL", "URL токена"),
+    ("Triggered", "Спрацювало"),
+    ("Uninstall", "Деінсталювати"),
+    ("Unit key", "Ключ одиниці"),
+    ("Update", "Оновити"),
+    ("Upload", "Завантажити"),
+    ("Usage", "Використання"),
+    ("Username", "Ім'я користувача"),
+    ("VM", "VM"),
+    ("Version", "Версія"),
+    ("View", "Переглянути"),
+    ("View Details", "Детальніше"),
+    ("Worker", "Воркер"),
+    ("X.509 certificate", "Сертифікат X.509"),
+];
+
 fn js_string(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
@@ -268,9 +483,9 @@ fn js_string(value: &str) -> String {
     out
 }
 
-fn page_headings_js() -> String {
+fn page_uk_js() -> String {
     let mut out = String::from("{");
-    for (en, uk) in PAGE_HEADINGS_UK {
+    for (en, uk) in PAGE_HEADINGS_UK.iter().chain(PAGE_CONTROLS_UK) {
         out.push_str(&js_string(en));
         out.push(':');
         out.push_str(&js_string(uk));
@@ -319,12 +534,9 @@ const CHROME_SCRIPT: &str = r#"
     var row = STRINGS[getLang()] || STRINGS.en;
     return row[key] || STRINGS.en[key] || key;
   }
-  function apply() {
-    var theme = getTheme();
-    var lang = getLang();
-    document.documentElement.dataset.poolaiTheme = theme;
-    document.documentElement.lang = lang;
-    document.querySelectorAll('h1, h2, h3, title').forEach(function (el) {
+  function translatePage(lang) {
+    document.querySelectorAll('h1, h2, h3, title, button, label, th').forEach(function (el) {
+      if (el.hasAttribute('data-i18n')) return;
       var node = null;
       for (var i = 0; i < el.childNodes.length; i++) {
         if (el.childNodes[i].nodeType === 3 && el.childNodes[i].textContent.trim()) { node = el.childNodes[i]; break; }
@@ -332,9 +544,23 @@ const CHROME_SCRIPT: &str = r#"
       if (!node) return;
       if (!el.dataset.poolaiI18nOrig) el.dataset.poolaiI18nOrig = node.textContent.trim();
       var orig = el.dataset.poolaiI18nOrig;
+      if (!PAGE_UK[orig]) return;
+      var current = node.textContent.trim();
+      // A script may have put a busy/state text here (Logging in…);
+      // leave anything that is neither the original nor its UK row.
+      if (current !== orig && current !== PAGE_UK[orig]) return;
+      var prefix = /^\s/.test(node.textContent) ? ' ' : '';
       var suffix = /\s$/.test(node.textContent) ? ' ' : '';
-      node.textContent = ((lang === 'uk' && PAGE_UK[orig]) ? PAGE_UK[orig] : orig) + suffix;
+      var next = prefix + ((lang === 'uk') ? PAGE_UK[orig] : orig) + suffix;
+      if (node.textContent !== next) node.textContent = next;
     });
+  }
+  function apply() {
+    var theme = getTheme();
+    var lang = getLang();
+    document.documentElement.dataset.poolaiTheme = theme;
+    document.documentElement.lang = lang;
+    translatePage(lang);
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
       var key = el.getAttribute('data-i18n');
       if (key && STRINGS.en[key]) el.textContent = t(key);
@@ -364,6 +590,32 @@ const CHROME_SCRIPT: &str = r#"
       btn.addEventListener('click', function () { setLang(btn.getAttribute('data-lang-set')); });
     });
     apply();
+    // Dynamic rows (poll renders, row actions) arrive after first
+    // paint; translate new button/label/th subtrees as they land.
+    // Our own text rewrites are characterData, not childList, and
+    // translatePage is a no-op when the text already matches.
+    if (window.MutationObserver && document.body) {
+      var observer = new MutationObserver(function (mutations) {
+        for (var i = 0; i < mutations.length; i++) {
+          var target = mutations[i].target;
+          if (target.nodeType === 1 && target.matches('button, label, th')) {
+            translatePage(getLang());
+            return;
+          }
+          var added = mutations[i].addedNodes;
+          for (var j = 0; j < added.length; j++) {
+            var node = added[j];
+            if (node.nodeType === 1 &&
+                (node.matches('button, label, th') ||
+                 node.querySelector('button, label, th'))) {
+              translatePage(getLang());
+              return;
+            }
+          }
+        }
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
   }
   // Head script: stamp theme/lang on the root element before first paint,
   // then bind the toolbar once the body exists.
@@ -387,7 +639,7 @@ fn chrome_head() -> RawScript {
     RawScript(format!(
         "<style>{}</style><script>{}</script>",
         chrome_css(),
-        CHROME_SCRIPT.replace("__PAGE_UK__", &page_headings_js())
+        CHROME_SCRIPT.replace("__PAGE_UK__", &page_uk_js())
     ))
 }
 
@@ -7339,6 +7591,118 @@ mod tests {
         assert!(head.contains("var PAGE_UK = {"));
         assert!(head.contains("\"Admin Dashboard\":\"Панель адміністратора\""));
         assert!(head.contains("poolaiI18nOrig"));
+        assert!(!head.contains("__PAGE_UK__"));
+    }
+
+    /// TC-9d body i18n slice 2: every static button/label/table-header
+    /// literal and every dynamic `label:`/header-array/row-action
+    /// literal in this file has a UK row (headings table counts for
+    /// shared keys), the controls table is sorted, unique and does
+    /// not repeat heading keys, and the chrome script carries the
+    /// merged dictionary, the busy-text guard and the observer that
+    /// translates dynamically rendered rows.
+    #[test]
+    fn page_controls_i18n_table_is_complete_tc9d() {
+        assert_eq!(PAGE_CONTROLS_UK.len(), 180);
+        for pair in PAGE_CONTROLS_UK.windows(2) {
+            assert!(
+                pair[0].0 < pair[1].0,
+                "table not sorted/unique at {}",
+                pair[0].0
+            );
+        }
+        let known = |literal: &str| {
+            PAGE_HEADINGS_UK.iter().any(|(en, _)| *en == literal)
+                || PAGE_CONTROLS_UK.iter().any(|(en, _)| *en == literal)
+        };
+        for (en, uk) in PAGE_CONTROLS_UK {
+            assert!(!uk.is_empty(), "{en} has empty UK");
+            assert!(
+                !PAGE_HEADINGS_UK.iter().any(|(h, _)| h == en),
+                "{en} repeats a PAGE_HEADINGS_UK key"
+            );
+        }
+        let source = include_str!("topcoat_ui.rs");
+        let body = source.split("#[cfg(test)]").next().unwrap();
+        let mut checked = 0usize;
+        for line in body.lines() {
+            // Static literals: <button ...>("Save"), <label ...>("Name"),
+            // <th>("Actions"). Chrome-bar buttons are data-i18n, no (").
+            if line.contains("<button") || line.contains("<label") || line.contains("<th") {
+                if let Some(rest) = line.split(">(").nth(1) {
+                    if let Some(literal) = rest.strip_prefix('"').and_then(|r| r.split('"').next())
+                    {
+                        assert!(known(literal), "control {literal:?} missing UK row");
+                        checked += 1;
+                    }
+                }
+            }
+            // Dynamic column/field/action specs: label: 'Name'.
+            // Select options ({ value: 'info', label: 'Info' }) are
+            // the next slice and excluded.
+            if !line.contains("{ value:") {
+                for rest in line.split("label: '").skip(1) {
+                    let literal = rest.split('\'').next().unwrap();
+                    assert!(known(literal), "dynamic label {literal:?} missing UK row");
+                    checked += 1;
+                }
+            }
+            // Grid-pricing key/value table headers.
+            if let Some(rest) = line.split("gridPricingRow(body, '").nth(1) {
+                let literal = rest.split('\'').next().unwrap();
+                assert!(known(literal), "pricing header {literal:?} missing UK row");
+                checked += 1;
+            }
+            // Monitoring header arrays.
+            if let Some(rest) = line.split("monitoringTable(el, [").nth(1) {
+                let array = rest.split(']').next().unwrap();
+                for item in array.split('\'').skip(1).step_by(2) {
+                    assert!(known(item), "monitoring header {item:?} missing UK row");
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked >= 200, "only {checked} control literals scanned");
+        // Checkbox labels (text after the nested <input>), header
+        // arrays and row-action buttons the line scans cannot see.
+        for literal in [
+            "Public Dashboard",
+            "Enabled",
+            "Active",
+            "Instance ID",
+            "Strategy",
+            "Nodes",
+            "ID",
+            "Resources",
+            "Size",
+            "Worker",
+            "VM",
+            "Lease owner",
+            "Lease expires",
+            "Lease state",
+            "Public",
+            "Metric",
+            "Current Value",
+            "Triggered",
+            "View",
+            "Usage",
+            "Quota",
+            "Lease",
+            "Renew",
+            "Patch",
+            "View Details",
+            "Uninstall",
+            "Save Configuration",
+            "Restore from Snapshot",
+        ] {
+            assert!(known(literal), "dynamic control {literal:?} missing UK row");
+        }
+        let head = chrome_head().0;
+        assert!(head.contains("\"Save\":\"Зберегти\""));
+        assert!(head.contains("\"Actions\":\"Дії\""));
+        assert!(head.contains("'h1, h2, h3, title, button, label, th'"));
+        assert!(head.contains("MutationObserver"));
+        assert!(head.contains("current !== orig"));
         assert!(!head.contains("__PAGE_UK__"));
     }
 
