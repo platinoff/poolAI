@@ -2483,12 +2483,16 @@ function renderTenants(tenants) {
   container.innerHTML = '';
   if (!tenants.length) { container.textContent = 'No tenants found'; return; }
   const table = document.createElement('table');
-  const head = document.createElement('tr');
+  const head = document.createElement('thead');
+  const headRow = document.createElement('tr');
   ['Name', 'ID', 'Status', 'Resources', 'Actions'].forEach((label) => {
     const th = document.createElement('th');
+    // FM-019 parity: scope=col gives the columnheader role (CI #1816).
+    th.setAttribute('scope', 'col');
     th.textContent = label;
-    head.appendChild(th);
+    headRow.appendChild(th);
   });
+  head.appendChild(headRow);
   table.appendChild(head);
   tenants.forEach((tenant) => {
     const config = tenant.config || {};
@@ -2759,7 +2763,17 @@ function wireHeaders(extra) {
 }
 function wireCell(tag, text) {
   const el = document.createElement(tag);
+  // FM-019 parity (CI #1816): a th without scope has no header role
+  // (Playwright/ARIA map it to cell), so getByRole('columnheader')
+  // never resolves; legacy adminEnhanceTablesA11y stamped scope=col
+  // on every th and the Topcoat renderers dropped it.
+  if (tag === 'th') el.setAttribute('scope', 'col');
   el.textContent = text;
+  return el;
+}
+function wireRowHeaderCell(text) {
+  const el = wireCell('th', text);
+  el.setAttribute('scope', 'row');
   return el;
 }
 function wireValueText(value) {
@@ -2808,7 +2822,7 @@ function wireRenderTable(el, data) {
     const body = document.createElement('tbody');
     Object.keys(data).forEach((key) => {
       const tr = document.createElement('tr');
-      tr.appendChild(wireCell('th', key));
+      tr.appendChild(wireRowHeaderCell(key));
       tr.appendChild(wireCell('td', wireValueText(data[key])));
       body.appendChild(tr);
     });
@@ -4498,7 +4512,7 @@ async function gridPricingFetchJson(url) {
 }
 function gridPricingRow(body, label, value) {
   const tr = document.createElement('tr');
-  tr.appendChild(wireCell('th', label));
+  tr.appendChild(wireRowHeaderCell(label));
   tr.appendChild(wireCell('td', value === null || value === undefined || value === '' ? '—' : String(value)));
   body.appendChild(tr);
 }
@@ -4667,7 +4681,7 @@ function updatesCompatStripTable(el, rows) {
   const body = document.createElement('tbody');
   rows.forEach((row) => {
     const tr = document.createElement('tr');
-    tr.appendChild(wireCell('th', row[0]));
+    tr.appendChild(wireRowHeaderCell(row[0]));
     tr.appendChild(wireCell('td', row[1] === null || row[1] === undefined || row[1] === '' ? '—' : String(row[1])));
     body.appendChild(tr);
   });
@@ -4780,15 +4794,15 @@ async fn admin_updates_compat(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <table>
                         <tbody>
                             <tr>
-                                <th>("Coordinator protocol")</th>
+                                <th scope="row">("Coordinator protocol")</th>
                                 <td><code id="updates-compat-coordinator-protocol">(coordinator_protocol.as_str())</code></td>
                             </tr>
                             <tr>
-                                <th>("Coordinator build")</th>
+                                <th scope="row">("Coordinator build")</th>
                                 <td><code>(build_id)</code></td>
                             </tr>
                             <tr>
-                                <th>("Env override")</th>
+                                <th scope="row">("Env override")</th>
                                 <td>
                                     <code>("POOLAI_COORDINATOR_PROTOCOL_VERSION")</code>
                                     (" (default ")
@@ -4797,7 +4811,7 @@ async fn admin_updates_compat(cx: &Cx) -> topcoat::Result<impl View + '_> {
                                 </td>
                             </tr>
                             <tr>
-                                <th>("Default negotiation (no worker version)")</th>
+                                <th scope="row">("Default negotiation (no worker version)")</th>
                                 <td><span id="updates-compat-negotiation-status" data-status=(negotiation_status)>(negotiation_label)</span></td>
                             </tr>
                         </tbody>
@@ -4812,7 +4826,7 @@ async fn admin_updates_compat(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <table>
                         <tbody>
                             <tr>
-                                <th>("Update policy")</th>
+                                <th scope="row">("Update policy")</th>
                                 <td>
                                     <code id="updates-compat-policy-mode">(update_policy)</code>
                                     (" (")
@@ -4821,7 +4835,7 @@ async fn admin_updates_compat(cx: &Cx) -> topcoat::Result<impl View + '_> {
                                 </td>
                             </tr>
                             <tr>
-                                <th>("Release manifest URL")</th>
+                                <th scope="row">("Release manifest URL")</th>
                                 <td>
                                     <code id="updates-compat-manifest-url">(manifest_url.as_str())</code>
                                     (" (")
@@ -4846,11 +4860,11 @@ async fn admin_updates_compat(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <table>
                         <tbody>
                             <tr>
-                                <th>("Dev verify public key")</th>
+                                <th scope="row">("Dev verify public key")</th>
                                 <td><code id="updates-compat-capability-pk">(DEV_CAPABILITY_VERIFY_PK_HEX)</code></td>
                             </tr>
                             <tr>
-                                <th>("Env override")</th>
+                                <th scope="row">("Env override")</th>
                                 <td>
                                     <code>(ENV_CAPABILITY_VERIFY_PK_HEX)</code>
                                     (" (")
@@ -5003,7 +5017,7 @@ function topologyRenderStatsStrip(summary) {
     ['Last updated', formatTopologyTimestamp(summary.last_updated || '')],
   ].forEach((row) => {
     const tr = document.createElement('tr');
-    tr.appendChild(wireCell('th', row[0]));
+    tr.appendChild(wireRowHeaderCell(row[0]));
     tr.appendChild(wireCell('td', row[1]));
     body.appendChild(tr);
   });
@@ -5234,7 +5248,7 @@ async function viewNodeResources(nodeId) {
       ['Current Load:', formatLoadFraction(node.current_load)],
     ].forEach((row) => {
       const tr = document.createElement('tr');
-      tr.appendChild(wireCell('th', row[0]));
+      tr.appendChild(wireRowHeaderCell(row[0]));
       tr.appendChild(wireCell('td', row[1]));
       body.appendChild(tr);
     });
@@ -5295,11 +5309,11 @@ async fn admin_topology(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <table aria-label="Topology overview">
                         <thead>
                             <tr>
-                                <th>("Node ID")</th>
-                                <th>("Available GPU Memory")</th>
-                                <th>("Available CPU Cores")</th>
-                                <th>("Current Load")</th>
-                                <th>("Actions")</th>
+                                <th scope="col">("Node ID")</th>
+                                <th scope="col">("Available GPU Memory")</th>
+                                <th scope="col">("Available CPU Cores")</th>
+                                <th scope="col">("Current Load")</th>
+                                <th scope="col">("Actions")</th>
                             </tr>
                         </thead>
                         <tbody id="topology-nodes-tbody">
@@ -5317,9 +5331,9 @@ async fn admin_topology(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <table aria-label="Latency matrix">
                         <thead>
                             <tr>
-                                <th>("From Node")</th>
-                                <th>("To Node")</th>
-                                <th>("Latency (ms)")</th>
+                                <th scope="col">("From Node")</th>
+                                <th scope="col">("To Node")</th>
+                                <th scope="col">("Latency (ms)")</th>
                             </tr>
                         </thead>
                         <tbody id="topology-latency-tbody">
@@ -5567,11 +5581,11 @@ async fn admin_users(cx: &Cx) -> topcoat::Result<impl View + '_> {
                     <table aria-label="Users">
                         <thead>
                             <tr>
-                                <th>("Username")</th>
-                                <th>("Role")</th>
-                                <th>("Status")</th>
-                                <th>("Created")</th>
-                                <th>("Actions")</th>
+                                <th scope="col">("Username")</th>
+                                <th scope="col">("Role")</th>
+                                <th scope="col">("Status")</th>
+                                <th scope="col">("Created")</th>
+                                <th scope="col">("Actions")</th>
                             </tr>
                         </thead>
                         <tbody id="users-tbody">
@@ -7787,7 +7801,7 @@ mod tests {
         let mut checked = 0usize;
         for line in body.lines() {
             // Static literals: <button ...>("Save"), <label ...>("Name"),
-            // <th>("Actions"). Chrome-bar buttons are data-i18n, no (").
+            // <th scope="col">("Actions"). Chrome-bar buttons are data-i18n.
             if line.contains("<button") || line.contains("<label") || line.contains("<th") {
                 if let Some(rest) = line.split(">(").nth(1) {
                     if let Some(literal) = rest.strip_prefix('"').and_then(|r| r.split('"').next())
