@@ -53,10 +53,12 @@ impl topcoat::view::NodeViewParts for RawScript {
 /// Chrome labels translate, any `[data-i18n]` node with a known key
 /// is applied on switch like the legacy `i18n_core.js`, and page
 /// titles/headings plus buttons, labels and table headers translate
-/// from `PAGE_HEADINGS_UK`/`PAGE_CONTROLS_UK`, and placeholders,
-/// `option` text and aria-labels from `PAGE_ATTRS_UK` (dynamic rows
-/// via a MutationObserver). Dynamic status strings stay English
-/// fallback until the next i18n slice.
+/// from `PAGE_HEADINGS_UK`/`PAGE_CONTROLS_UK`, placeholders,
+/// `option` text and aria-labels from `PAGE_ATTRS_UK`, and dynamic
+/// status lines plus generic-table wire keys from
+/// `PAGE_STATUS_UK`/`PAGE_WIRE_UK` (dynamic rows via a
+/// MutationObserver). Server/wire text with no row stays English
+/// fallback.
 fn theme_vars(selector: &str, theme: &crate::ui::Theme) -> String {
     format!(
         "{selector} {{\n  --bg: {};\n  --surface: {};\n  --surface-secondary: {};\n  --text: {};\n  --text-muted: {};\n  --border: {};\n  --primary: {};\n  --primary-hover: {};\n  --danger: {};\n  --danger-hover: {};\n  --secondary: {};\n  --secondary-hover: {};\n  --success: {};\n  --warning: {};\n  --info: {};\n  --link: {};\n  --link-hover: {};\n}}\n",
@@ -494,7 +496,7 @@ const PAGE_CONTROLS_UK: &[(&str, &str)] = &[
 /// repeated; the JS dictionary merges all three tables.
 /// Identifiers and examples (`worker_id`, `my-model-lib`, `1.0.0`)
 /// map to themselves. Dynamic status strings and wire keys of the
-/// generic tables are the next i18n ticket.
+/// generic tables live in `PAGE_STATUS_UK`/`PAGE_WIRE_UK` below.
 const PAGE_ATTRS_UK: &[(&str, &str)] = &[
     ("1.0.0", "1.0.0"),
     ("90.0", "90.0"),
@@ -603,6 +605,432 @@ const PAGE_ATTRS_UK: &[(&str, &str)] = &[
     ),
 ];
 
+/// TC-9d body i18n, fourth slice: dynamic status lines and the
+/// remaining static body text on the Topcoat pages, EN -> UK.
+/// Covers status/hint/badge/empty-state strings the inline scripts
+/// set via `textContent`, busy button texts, value words in table
+/// cells (`Yes`/`Disabled`/`unknown`), confirm/prompt fragments
+/// (applied through `poolaiPageText` at call time, since native
+/// dialogs have no DOM node to rewrite) and the static `p`/`div`/
+/// `span`/`a` body lines slices 1-3 did not reach. Keys ending in
+/// a space, `(` or `"` are prefixes of concatenated status lines
+/// (`fetch error: ` + error); keys starting with a space or `?`
+/// are suffixes. The chrome script applies exact, prefix and
+/// suffix matches and adopts a new known English status when a
+/// script rewrites the element, so polling updates stay
+/// translatable. Server/wire text with no row stays English
+/// fallback. Keys already in the earlier tables are not repeated;
+/// the JS dictionary merges all tables.
+const PAGE_STATUS_UK: &[(&str, &str)] = &[
+    (" artifacts.", " артефактів."),
+    ("\"? This action cannot be undone.", "\"? Цю дію не можна скасувати."),
+    ("? This cannot be undone.", "? Цю дію не можна скасувати."),
+    ("API", "API"),
+    ("Accepted", "Прийнято"),
+    ("Action failed", "Дія не вдалася"),
+    ("Active while lease_expires_at is in the future.", "Активна, доки lease_expires_at у майбутньому."),
+    ("Active:", "Активний:"),
+    ("Admin: admin / admin123", "Адміністратор: admin / admin123"),
+    ("Alert acknowledged", "Сповіщення підтверджено"),
+    ("Alert rule created successfully", "Правило сповіщень успішно створено"),
+    ("Are you sure you want to delete this user? This action cannot be undone.", "Ви впевнені, що хочете видалити цього користувача? Цю дію не можна скасувати."),
+    ("Are you sure you want to trigger RAID rebalancing? This may impact system performance.", "Ви впевнені, що хочете запустити перебалансування RAID? Це може вплинути на продуктивність системи."),
+    ("Artifact deleted successfully", "Артефакт успішно видалено"),
+    ("Artifact deleted.", "Артефакт видалено."),
+    ("Artifact stored.", "Артефакт збережено."),
+    ("Artifact uploaded successfully", "Артефакт успішно завантажено"),
+    ("Artifacts (", "Артефакти ("),
+    ("Artifacts in Burst:", "Артефактів у Burst:"),
+    ("Artifacts sync started", "Синхронізацію артефактів розпочато"),
+    ("Artifacts:", "Артефакти:"),
+    ("AutoML", "AutoML"),
+    ("Avg Clustering Coefficient:", "Середній коефіцієнт кластеризації:"),
+    ("Base replication:", "Базова реплікація:"),
+    ("Burst threshold (RPS):", "Поріг Burst (RPS):"),
+    ("BurstRAID Metrics", "Метрики BurstRAID"),
+    ("BurstRAID strategy not active on this node.", "Стратегія BurstRAID неактивна на цьому вузлі."),
+    ("CPU Cores:", "Ядра CPU:"),
+    ("Cluster status", "Стан кластера"),
+    ("Cluster:", "Кластер:"),
+    ("Configuration saved successfully", "Конфігурацію успішно збережено"),
+    ("Create a new snapshot? This will capture the current state of all artifacts.", "Створити новий знімок? Він зафіксує поточний стан усіх артефактів."),
+    ("Create failed", "Не вдалося створити"),
+    ("Create failed (", "Не вдалося створити ("),
+    ("Create failed: ", "Не вдалося створити: "),
+    ("Created:", "Створено:"),
+    ("Current Load:", "Поточне навантаження:"),
+    ("Current Snapshot", "Поточний знімок"),
+    ("Dashboard created successfully", "Панель успішно створено"),
+    ("Delete OAuth2 provider \"", "Видалити провайдера OAuth2 \""),
+    ("Delete SAML provider \"", "Видалити провайдера SAML \""),
+    ("Delete artifact \"", "Видалити артефакт \""),
+    ("Delete failed", "Не вдалося видалити"),
+    ("Delete failed (", "Не вдалося видалити ("),
+    ("Delete failed: ", "Не вдалося видалити: "),
+    ("Delete instance ", "Видалити інстанс "),
+    ("Delete security policy \"", "Видалити політику безпеки \""),
+    ("Delete tenant ", "Видалити орендаря "),
+    ("Dev capability verify key fixture", "Фікстура ключа перевірки dev-можливостей"),
+    ("Dev fixtures README", "README dev-фікстур"),
+    ("Dev-stand shutdown/reboot (no host reboot).", "Вимкнення/перезавантаження dev-стенда (без перезавантаження хоста)."),
+    ("Disabled", "Вимкнено"),
+    ("Editing user ", "Редагування користувача "),
+    ("Enter version to install (leave empty for latest):", "Введіть версію для встановлення (порожньо — найновіша):"),
+    ("Enter version to update to (leave empty for latest):", "Введіть версію для оновлення (порожньо — найновіша):"),
+    ("Error creating job: ", "Помилка створення завдання: "),
+    ("Error deleting user: ", "Помилка видалення користувача: "),
+    ("Error installing library: ", "Помилка встановлення бібліотеки: "),
+    ("Error loading RAID data: ", "Помилка завантаження даних RAID: "),
+    ("Error loading configuration: ", "Помилка завантаження конфігурації: "),
+    ("Error loading fee split metrics: ", "Помилка завантаження метрик розподілу комісії: "),
+    ("Error loading jobs: ", "Помилка завантаження завдань: "),
+    ("Error loading latency matrix", "Помилка завантаження матриці затримок"),
+    ("Error loading libraries: ", "Помилка завантаження бібліотек: "),
+    ("Error loading metrics: ", "Помилка завантаження метрик: "),
+    ("Error loading monitoring: ", "Помилка завантаження моніторингу: "),
+    ("Error loading node resources: ", "Помилка завантаження ресурсів вузла: "),
+    ("Error loading nodes", "Помилка завантаження вузлів"),
+    ("Error loading pricing: ", "Помилка завантаження цін: "),
+    ("Error loading topology: ", "Помилка завантаження топології: "),
+    ("Error loading user for edit: ", "Помилка завантаження користувача для редагування: "),
+    ("Error loading users: ", "Помилка завантаження користувачів: "),
+    ("Error reading file", "Помилка читання файлу"),
+    ("Error running scheduler: ", "Помилка запуску планувальника: "),
+    ("Error saving configuration: ", "Помилка збереження конфігурації: "),
+    ("Error updating job: ", "Помилка оновлення завдання: "),
+    ("Error updating library: ", "Помилка оновлення бібліотеки: "),
+    ("Error uploading artifact: ", "Помилка завантаження артефакту: "),
+    ("Error uploading library: ", "Помилка завантаження бібліотеки: "),
+    ("Error: ", "Помилка: "),
+    ("Failed (", "Не вдалося ("),
+    ("Failed to process OAuth2 token: ", "Не вдалося обробити токен OAuth2: "),
+    ("Failed to start OAuth2 login: ", "Не вдалося розпочати вхід OAuth2: "),
+    ("GPU Memory:", "Пам'ять GPU:"),
+    ("Galaxy §4.3.1: worker or peer id holding the active lease (acquire/renew CAS owner).", "Galaxy §4.3.1: ID воркера або піра, що тримає активну оренду (власник CAS acquire/renew)."),
+    ("Galaxy §5.2 locality placement", "Galaxy §5.2 розміщення за локальністю"),
+    ("Galaxy §5.5 task-driven prefetch", "Galaxy §5.5 prefetch за завданнями"),
+    ("Galaxy §6.6 edge verification", "Galaxy §6.6 перевірка edge"),
+    ("Galaxy §6.6 untrusted telegram_edge", "Galaxy §6.6 недовірений telegram_edge"),
+    ("Galaxy §9.3 compat matrix (docs)", "Galaxy §9.3 матриця сумісності (документація)"),
+    ("Galaxy §9.5 update policy", "Galaxy §9.5 політика оновлень"),
+    ("Galaxy §9.6 advisories", "Galaxy §9.6 сповіщення"),
+    ("Galaxy §9.6 advisory stub list; acknowledge records audit metric (PH-S573).", "Список заглушок сповіщень Galaxy §9.6; підтвердження записує метрику аудиту (PH-S573)."),
+    ("Garbage collection completed. Removed ", "Збирання сміття завершено. Видалено "),
+    ("Inactive", "Неактивний"),
+    ("Initialized:", "Ініціалізовано:"),
+    ("Install failed (", "Не вдалося встановити ("),
+    ("Installed", "Встановлено"),
+    ("Instance created: ", "Інстанс створено: "),
+    ("Insufficient permissions. Admin or Operator role required.", "Недостатньо прав. Потрібна роль адміністратора або оператора."),
+    ("Insufficient permissions. Admin role required.", "Недостатньо прав. Потрібна роль адміністратора."),
+    ("Invalid placement JSON: ", "Недійсний JSON розміщення: "),
+    ("Job created: ", "Завдання створено: "),
+    ("Job persistence backend", "Бекенд збереження завдань"),
+    ("Job updated: ", "Завдання оновлено: "),
+    ("Last updated", "Останнє оновлення"),
+    ("Latency measurements", "Вимірювання затримки"),
+    ("Leader ID:", "ID лідера:"),
+    ("Lease acquired: ", "Оренду отримано: "),
+    ("Lease expiry timestamp (Galaxy §4.3.1).", "Мітка часу спливання оренди (Galaxy §4.3.1)."),
+    ("Lease renewed: ", "Оренду продовжено: "),
+    ("Library install requested.", "Запитано встановлення бібліотеки."),
+    ("Library installation started", "Встановлення бібліотеки розпочато"),
+    ("Library uninstalled successfully", "Бібліотеку успішно деінстальовано"),
+    ("Library update started", "Оновлення бібліотеки розпочато"),
+    ("Library uploaded successfully", "Бібліотеку успішно завантажено"),
+    ("Libs", "Бібліотеки"),
+    ("Live from /api/enterprise/ai-ml (enterprise + ml build).", "Наживо з /api/enterprise/ai-ml (збірка enterprise + ml)."),
+    ("Live from /api/enterprise/ai-ml/pipeline (enterprise + ml build).", "Наживо з /api/enterprise/ai-ml/pipeline (збірка enterprise + ml)."),
+    ("Loading configuration…", "Завантаження конфігурації…"),
+    ("Loading edge verification metrics…", "Завантаження метрик перевірки edge…"),
+    ("Loading fee split metrics…", "Завантаження метрик розподілу комісії…"),
+    ("Loading governance metrics…", "Завантаження метрик керування…"),
+    ("Loading locality metrics…", "Завантаження метрик локальності…"),
+    ("Loading prefetch metrics…", "Завантаження метрик prefetch…"),
+    ("Loading pricing…", "Завантаження цін…"),
+    ("Loading store…", "Завантаження сховища…"),
+    ("Loading users…", "Завантаження користувачів…"),
+    ("Loading…", "Завантаження…"),
+    ("Logging in…", "Вхід…"),
+    ("Login failed", "Не вдалося увійти"),
+    ("Lower secondary fee (1–5%) improves market competitiveness; higher fee reduces worker payout.", "Нижча вторинна комісія (1–5%) покращує конкурентоспроможність на ринку; вища комісія зменшує виплату воркеру."),
+    ("ML demo pipeline completed", "ML-демо-конвеєр завершено"),
+    ("ML pipeline API unavailable. Build with enterprise + ml features to enable AI/ML pipelines.", "API ML-конвеєра недоступний. Зберіть із функціями enterprise + ml, щоб увімкнути AI/ML-конвеєри."),
+    ("ML pipeline API unavailable: ", "API ML-конвеєра недоступний: "),
+    ("Manage AI model instances, placement, and lifecycle.", "Керуйте інстансами AI-моделей, розміщенням і життєвим циклом."),
+    ("Mode:", "Режим:"),
+    ("Model ID required.", "Потрібен ID моделі."),
+    ("Monitoring refreshed", "Моніторинг оновлено"),
+    ("Monitoring store wire unavailable", "Wire сховища моніторингу недоступний"),
+    ("Monitoring store: ", "Сховище моніторингу: "),
+    ("Monotonic CAS generation; PATCH, renew, and grid result must match this epoch.", "Монотонне покоління CAS; PATCH, renew і результат сітки мають збігатися з цією епохою."),
+    ("N/A", "Н/Д"),
+    ("Name and data are required", "Потрібні назва й дані"),
+    ("Name, version, and file are required", "Потрібні назва, версія й файл"),
+    ("Never", "Ніколи"),
+    ("No", "Ні"),
+    ("No OAuth2 providers registered", "Немає зареєстрованих провайдерів OAuth2"),
+    ("No SAML providers registered", "Немає зареєстрованих провайдерів SAML"),
+    ("No active alerts", "Немає активних сповіщень"),
+    ("No alert rules", "Немає правил сповіщень"),
+    ("No artifacts found", "Артефактів не знайдено"),
+    ("No dashboards created", "Панелей не створено"),
+    ("No instances found", "Інстансів не знайдено"),
+    ("No jobs yet", "Завдань ще немає"),
+    ("No latency measurements available", "Немає доступних вимірювань затримки"),
+    ("No libraries found", "Бібліотек не знайдено"),
+    ("No nodes found", "Вузлів не знайдено"),
+    ("No placement options available", "Немає доступних варіантів розміщення"),
+    ("No rotatable secrets registered", "Немає зареєстрованих секретів для ротації"),
+    ("No security policies defined", "Політик безпеки не визначено"),
+    ("No snapshot available", "Знімка немає"),
+    ("No tenants found", "Орендарів не знайдено"),
+    ("No users found", "Користувачів не знайдено"),
+    ("Node Resources: ", "Ресурси вузла: "),
+    ("Nodes:", "Вузли:"),
+    ("Not Installed", "Не встановлено"),
+    ("Notes", "Примітки"),
+    ("Number of workers expected for health checks", "Кількість воркерів, очікувана для перевірок стану"),
+    ("OAuth2 authentication failed: ", "Автентифікація OAuth2 не вдалася: "),
+    ("OAuth2 provider deleted: ", "Провайдера OAuth2 видалено: "),
+    ("OAuth2 provider registered.", "Провайдера OAuth2 зареєстровано."),
+    ("OAuth2 provider updated.", "Провайдера OAuth2 оновлено."),
+    ("Open read-only dashboard", "Відкрити панель лише для читання"),
+    ("Operator: operator / op123", "Оператор: operator / op123"),
+    ("Optimization", "Оптимізація"),
+    ("Or sign in with:", "Або увійдіть через:"),
+    ("Paste base64-encoded artifact data", "Вставте дані артефакту в base64"),
+    ("Patch needs a job id.", "Для патча потрібен ID завдання."),
+    ("Peer id and region required.", "Потрібні ID піра й регіон."),
+    ("Persisted peer profiles (Galaxy §8.1). Upsert via PUT (PH-S596).", "Збережені профілі пірів (Galaxy §8.1). Upsert через PUT (PH-S596)."),
+    ("Pick a user with Edit first.", "Спочатку виберіть користувача через «Редагувати»."),
+    ("Pipelines", "Конвеєри"),
+    ("Policy store", "Сховище політик"),
+    ("PoolAI power", "Живлення PoolAI"),
+    ("Power ", "Живлення "),
+    ("Power action failed", "Дія живлення не вдалася"),
+    ("Profile saved.", "Профіль збережено."),
+    ("Quick links", "Швидкі посилання"),
+    ("RAID", "RAID"),
+    ("RAID Strategy Status", "Стан стратегії RAID"),
+    ("RELEASE_MANIFEST_SAMPLE.md", "RELEASE_MANIFEST_SAMPLE.md"),
+    ("Raft consensus", "Консенсус Raft"),
+    ("Read-only Galaxy governance pointers. Policy prose lives in docs — not duplicated here.", "Вказівники керування Galaxy лише для читання. Текст політики живе в документації — тут не дублюється."),
+    ("Read-only Galaxy replication tier and pricing oracle counters (PH-S690/S691).", "Лічильники рівня реплікації Galaxy й оракула цін лише для читання (PH-S690/S691)."),
+    ("Read-only coordinator seat snapshot (Galaxy §3.1, PH-S505).", "Знімок місць координатора лише для читання (Galaxy §3.1, PH-S505)."),
+    ("Read-only coordinator seed inventory stub (Galaxy §5.5, PH-S195).", "Заглушка інвентаря seed координатора лише для читання (Galaxy §5.5, PH-S195)."),
+    ("Read-only view of pending Galaxy verification checker tasks (PH-S494).", "Перегляд лише для читання очікуючих завдань перевірки Galaxy (PH-S494)."),
+    ("Read-only: sign in as admin or operator to manage RAID.", "Лише читання: увійдіть як адміністратор або оператор, щоб керувати RAID."),
+    ("Read-only: sign in as admin or operator to manage libraries.", "Лише читання: увійдіть як адміністратор або оператор, щоб керувати бібліотеками."),
+    ("Read-only: sign in as admin to create, edit or delete users.", "Лише читання: увійдіть як адміністратор, щоб створювати, редагувати чи видаляти користувачів."),
+    ("Read-only: sign in as admin to save configuration.", "Лише читання: увійдіть як адміністратор, щоб зберігати конфігурацію."),
+    ("Read-only: sign in as operator or admin to write jobs.", "Лише читання: увійдіть як оператор або адміністратор, щоб писати завдання."),
+    ("Rebalancing Enabled:", "Перебалансування увімкнено:"),
+    ("Rebalancing triggered successfully", "Перебалансування успішно запущено"),
+    ("Registration failed (", "Не вдалося зареєструвати ("),
+    ("Renew needs a lease epoch.", "Для продовження потрібна епоха оренди."),
+    ("Replication (base / max):", "Реплікація (базова / макс.):"),
+    ("Replication:", "Реплікація:"),
+    ("Requires write:jobs (operator or admin).", "Потрібно write:jobs (оператор або адміністратор)."),
+    ("Restore from snapshot? This will restore the RAID state from the latest snapshot. This action cannot be undone.", "Відновити зі знімка? Це відновить стан RAID з останнього знімка. Цю дію не можна скасувати."),
+    ("Restored from snapshot successfully", "Успішно відновлено зі знімка"),
+    ("Role:", "Роль:"),
+    ("Rotation finished with hook errors: ", "Ротацію завершено з помилками хуків: "),
+    ("Run garbage collection? This will remove old artifacts that are no longer referenced.", "Запустити збирання сміття? Це видалить старі артефакти, на які більше немає посилань."),
+    ("Running demo…", "Запуск демо…"),
+    ("Runtime env readout for Galaxy §9.5 opt-in update policy (PH-S549). Policy prose lives in docs.", "Зчитування env середовища виконання для політики оновлень Galaxy §9.5 за згодою (PH-S549). Текст політики живе в документації."),
+    ("SAML provider deleted: ", "Провайдера SAML видалено: "),
+    ("SAML provider registered.", "Провайдера SAML зареєстровано."),
+    ("SAML provider updated.", "Провайдера SAML оновлено."),
+    ("SECURITY_HARDENING.md", "SECURITY_HARDENING.md"),
+    ("SSO store", "Сховище SSO"),
+    ("Save failed (", "Не вдалося зберегти ("),
+    ("Save failed: ", "Не вдалося зберегти: "),
+    ("Saving…", "Збереження…"),
+    ("Scheduler tick: ", "Tick планувальника: "),
+    ("Secret rotation completed: ", "Ротацію секретів завершено: "),
+    ("Security policy created.", "Політику безпеки створено."),
+    ("Security policy deleted: ", "Політику безпеки видалено: "),
+    ("Security policy updated.", "Політику безпеки оновлено."),
+    ("Sequence:", "Послідовність:"),
+    ("Shard registered.", "Шард зареєстровано."),
+    ("Sign in with ", "Увійти через "),
+    ("Signed in as admin/operator: RAID writes allowed.", "Увійшли як адміністратор/оператор: запис RAID дозволено."),
+    ("Signed in as admin/operator: library writes allowed.", "Увійшли як адміністратор/оператор: запис бібліотек дозволено."),
+    ("Signed in as admin: configuration writes allowed (admin:all).", "Увійшли як адміністратор: запис конфігурації дозволено (admin:all)."),
+    ("Signed in as admin: user writes allowed (admin:all).", "Увійшли як адміністратор: запис користувачів дозволено (admin:all)."),
+    ("Signed in: jobs write allowed (write:jobs / write:all).", "Увійшли: запис завдань дозволено (write:jobs / write:all)."),
+    ("Skip to main content", "Перейти до основного вмісту"),
+    ("SmallWorld Network Metrics", "Метрики мережі SmallWorld"),
+    ("SmallWorld strategy not active on this node.", "Стратегія SmallWorld неактивна на цьому вузлі."),
+    ("Snapshot created successfully", "Знімок успішно створено"),
+    ("Storage used:", "Використано сховища:"),
+    ("Store: ", "Сховище: "),
+    ("System Memory:", "Системна пам'ять:"),
+    ("Target Clustering:", "Цільова кластеризація:"),
+    ("Term:", "Термін:"),
+    ("Test accounts:", "Тестові облікові записи:"),
+    ("This build does not include the ml feature, so the AI/ML API is not mounted. Nothing is shown as live.", "Ця збірка не містить функції ml, тож AI/ML API не змонтовано. Нічого не показується як живе."),
+    ("Topology refresh initiated", "Оновлення топології розпочато"),
+    ("Total Artifacts:", "Усього артефактів:"),
+    ("Total Nodes:", "Усього вузлів:"),
+    ("Total Requests:", "Усього запитів:"),
+    ("UI", "UI"),
+    ("Uninstall library \"", "Деінсталювати бібліотеку \""),
+    ("Unknown tab: ", "Невідома вкладка: "),
+    ("Unsupported", "Не підтримується"),
+    ("Update job status: ", "Оновити статус завдання: "),
+    ("Upgrade required", "Потрібне оновлення"),
+    ("User created successfully", "Користувача успішно створено"),
+    ("User deleted successfully", "Користувача успішно видалено"),
+    ("User updated successfully", "Користувача успішно оновлено"),
+    ("VM action requested.", "Запитано дію VM."),
+    ("VM create requested.", "Запитано створення VM."),
+    ("VM delete requested.", "Запитано видалення VM."),
+    ("Verify-release quickstart (§ PH-S71)", "Швидкий старт verify-release (§ PH-S71)"),
+    ("View Details ", "Детальніше "),
+    ("View network topology, latency matrix, and node resources.", "Переглядайте топологію мережі, матрицю затримок і ресурси вузлів."),
+    ("Viewer: viewer / view123", "Глядач: viewer / view123"),
+    ("Worker created.", "Воркера створено."),
+    ("Worker deleted.", "Воркера видалено."),
+    ("Write actions", "Дії запису"),
+    ("Write operations are available for authenticated users with appropriate permissions.", "Операції запису доступні автентифікованим користувачам із відповідними правами."),
+    ("Yes", "Так"),
+    ("accepted", "прийнято"),
+    ("delete failed: ", "не вдалося видалити: "),
+    ("fetch error: ", "помилка отримання: "),
+    ("load failed: ", "не вдалося завантажити: "),
+    ("no metrics", "немає метрик"),
+    ("no rows", "немає рядків"),
+    ("ok: ", "ок: "),
+    ("preview error: ", "помилка попереднього перегляду: "),
+    ("rotation failed: ", "ротація не вдалася: "),
+    ("save failed: ", "не вдалося зберегти: "),
+    ("tenant JSON: ", "JSON орендаря: "),
+    ("unconfigured", "неналаштовано"),
+    ("unknown", "невідомо"),
+    ("view error: ", "помилка перегляду: "),
+];
+
+/// TC-9d body i18n, fourth slice: wire keys of the generic
+/// tables, EN -> UK. The generic renderer uses JSON object keys
+/// as column/row headers (`wireRenderTable`); these are the keys
+/// the Topcoat scripts and store badges read, so their headers
+/// translate through the same `th` rewrite. A wire key with no
+/// row (new API field, gauge name) stays English fallback until
+/// it is added here. Keys already in the earlier tables are not
+/// repeated.
+const PAGE_WIRE_UK: &[(&str, &str)] = &[
+    ("acknowledged", "підтверджено"),
+    ("active", "активний"),
+    ("artifact_count", "кількість артефактів"),
+    ("authorization_url", "URL авторизації"),
+    ("available_cpu_cores", "доступні ядра CPU"),
+    ("available_gpu_memory_mb", "доступна пам'ять GPU (МБ)"),
+    ("available_memory_mb", "доступна пам'ять (МБ)"),
+    ("backend", "бекенд"),
+    ("base_path", "базовий шлях"),
+    ("cached_at_secs", "кешовано о (сек)"),
+    ("client_id", "ID клієнта"),
+    ("cluster_status", "стан кластера"),
+    ("configured", "налаштовано"),
+    ("created_at", "створено"),
+    ("current_load", "поточне навантаження"),
+    ("current_value", "поточне значення"),
+    ("description", "опис"),
+    ("enabled", "увімкнено"),
+    ("entity_id", "ID сутності"),
+    ("freshness", "свіжість"),
+    ("grace_active", "grace активний"),
+    ("health", "стан"),
+    ("hook_count", "кількість хуків"),
+    ("horizon_depth", "глибина горизонту"),
+    ("id", "ID"),
+    ("input_artifact_ids", "ID вхідних артефактів"),
+    ("installed", "встановлено"),
+    ("installed_version", "встановлена версія"),
+    ("instance_id", "ID інстансу"),
+    ("is_public", "публічна"),
+    ("jobs", "завдання"),
+    ("kind", "тип"),
+    ("l1_cache", "кеш L1"),
+    ("last_rotated_unix", "остання ротація (unix)"),
+    ("last_updated", "останнє оновлення"),
+    ("latency_matrix", "матриця затримок"),
+    ("latency_measurements", "вимірювання затримки"),
+    ("leader_id", "ID лідера"),
+    ("lease_epoch", "епоха оренди"),
+    ("lease_expires_at", "оренда спливає"),
+    ("lease_owner", "власник оренди"),
+    ("max_cpu_cores", "макс. ядер CPU"),
+    ("max_failed_attempts", "макс. невдалих спроб"),
+    ("max_memory_mb", "макс. пам'ять (МБ)"),
+    ("max_storage_mb", "макс. сховище (МБ)"),
+    ("max_vm_instances", "макс. інстансів VM"),
+    ("max_workers", "макс. воркерів"),
+    ("memory_mb", "пам'ять (МБ)"),
+    ("metadata", "метадані"),
+    ("metric", "метрика"),
+    ("metrics", "метрики"),
+    ("mode", "режим"),
+    ("model_id", "ID моделі"),
+    ("model_profile", "профіль моделі"),
+    ("node_count", "кількість вузлів"),
+    ("node_id", "ID вузла"),
+    ("nodes", "вузли"),
+    ("note", "примітка"),
+    ("operator", "оператор"),
+    ("path", "шлях"),
+    ("placement", "розміщення"),
+    ("previews", "попередні перегляди"),
+    ("primary_dev_fee_bps", "комісія основного dev (bps)"),
+    ("priority", "пріоритет"),
+    ("provider_id_at_min", "ID провайдера за мінімумом"),
+    ("query", "запит"),
+    ("queue_size", "розмір черги"),
+    ("region", "регіон"),
+    ("removed_count", "кількість видалених"),
+    ("replication_status", "стан реплікації"),
+    ("require_mfa", "потрібна MFA"),
+    ("role", "роль"),
+    ("rotation_count", "кількість ротацій"),
+    (
+        "secondary_admin_fee_max_bps",
+        "макс. комісія вторинного admin (bps)",
+    ),
+    (
+        "secondary_admin_fee_min_bps",
+        "мін. комісія вторинного admin (bps)",
+    ),
+    ("sequence", "послідовність"),
+    ("session_timeout", "таймаут сесії"),
+    ("severity", "серйозність"),
+    ("size", "розмір"),
+    ("source", "джерело"),
+    ("status", "статус"),
+    ("store", "сховище"),
+    ("store_backend", "бекенд сховища"),
+    ("task_profile", "профіль завдання"),
+    ("term", "термін"),
+    ("threshold", "поріг"),
+    ("timestamp", "мітка часу"),
+    ("total_artifacts", "усього артефактів"),
+    ("total_cpu_cores", "усього ядер CPU"),
+    ("total_gpu_memory_mb", "усього пам'яті GPU (МБ)"),
+    ("total_memory_mb", "усього пам'яті (МБ)"),
+    ("total_requests", "усього запитів"),
+    ("triggered_at", "спрацювало"),
+    ("trust_store_backend", "бекенд сховища довіри"),
+    ("type", "тип"),
+    ("unit_key", "ключ одиниці"),
+    ("updated_at", "оновлено"),
+    ("usage", "використання"),
+    ("usage_percent", "використання (%)"),
+    ("username", "ім'я користувача"),
+    ("vm_id", "ID VM"),
+    ("workers", "воркери"),
+];
+
 fn js_string(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
@@ -624,7 +1052,24 @@ fn page_uk_js() -> String {
         .iter()
         .chain(PAGE_CONTROLS_UK)
         .chain(PAGE_ATTRS_UK)
+        .chain(PAGE_STATUS_UK)
+        .chain(PAGE_WIRE_UK)
     {
+        out.push_str(&js_string(en));
+        out.push(':');
+        out.push_str(&js_string(uk));
+        out.push(',');
+    }
+    out.push('}');
+    out
+}
+
+/// Prefix/suffix dictionary for concatenated status lines: only the
+/// status table, so a short control label (`Name`) can never
+/// prefix-match a longer status sentence.
+fn page_status_uk_js() -> String {
+    let mut out = String::from("{");
+    for (en, uk) in PAGE_STATUS_UK {
         out.push_str(&js_string(en));
         out.push(':');
         out.push_str(&js_string(uk));
@@ -638,6 +1083,7 @@ const CHROME_SCRIPT: &str = r#"
 (function () {
   'use strict';
   var PAGE_UK = __PAGE_UK__;
+  var PAGE_STATUS_UK = __PAGE_STATUS_UK__;
   var STRINGS = {
     en: {
       'chrome.theme': 'Theme',
@@ -673,36 +1119,84 @@ const CHROME_SCRIPT: &str = r#"
     var row = STRINGS[getLang()] || STRINGS.en;
     return row[key] || STRINGS.en[key] || key;
   }
+  // Exact row, else longest status prefix (`fetch error: ` + error)
+  // and/or status suffix (`? This cannot be undone.`); null when the
+  // text has no row and stays English fallback.
+  function pageTextUk(text) {
+    if (PAGE_UK[text]) return PAGE_UK[text];
+    var best = null;
+    var bestSuffix = null;
+    for (var key in PAGE_STATUS_UK) {
+      var last = key.charAt(key.length - 1);
+      if (key.length < text.length &&
+          (last === ' ' || last === '(' || last === '"') &&
+          text.indexOf(key) === 0 &&
+          (!best || key.length > best.length)) best = key;
+      var first = key.charAt(0);
+      if (key.length < text.length &&
+          (first === ' ' || first === '?' || first === '"') &&
+          text.slice(text.length - key.length) === key &&
+          (!bestSuffix || key.length > bestSuffix.length)) bestSuffix = key;
+    }
+    if (!best && !bestSuffix) return null;
+    var out = best ? PAGE_STATUS_UK[best] + text.slice(best.length) : text;
+    if (bestSuffix) {
+      out = out.slice(0, out.length - bestSuffix.length) + PAGE_STATUS_UK[bestSuffix];
+    }
+    return out;
+  }
+  // Native confirm/prompt dialogs have no DOM node to rewrite, so
+  // page scripts pass their text through here at call time.
+  function poolaiPageText(text) {
+    if (getLang() !== 'uk') return text;
+    return pageTextUk(text) || text;
+  }
   function translatePage(lang) {
-    document.querySelectorAll('h1, h2, h3, title, button, label, th, option').forEach(function (el) {
+    document.querySelectorAll('h1, h2, h3, h4, title, button, label, th, option, p, td, span, div, small, a, summary, strong, b, li').forEach(function (el) {
       if (el.hasAttribute('data-i18n')) return;
       var node = null;
       for (var i = 0; i < el.childNodes.length; i++) {
         if (el.childNodes[i].nodeType === 3 && el.childNodes[i].textContent.trim()) { node = el.childNodes[i]; break; }
       }
       if (!node) return;
-      if (!el.dataset.poolaiI18nOrig) el.dataset.poolaiI18nOrig = node.textContent.trim();
-      var orig = el.dataset.poolaiI18nOrig;
-      if (!PAGE_UK[orig]) return;
       var current = node.textContent.trim();
-      // A script may have put a busy/state text here (Logging in…);
-      // leave anything that is neither the original nor its UK row.
-      if (current !== orig && current !== PAGE_UK[orig]) return;
+      if (!el.dataset.poolaiI18nOrig) el.dataset.poolaiI18nOrig = current;
+      var orig = el.dataset.poolaiI18nOrig;
+      var uk = pageTextUk(orig);
+      if (current !== orig && current !== uk) {
+        // A script rewrote the element (busy text, next poll status):
+        // adopt a known English status as the new original, leave
+        // unknown server/wire text untouched.
+        var adopted = pageTextUk(current);
+        if (!adopted) return;
+        orig = current;
+        el.dataset.poolaiI18nOrig = orig;
+        uk = adopted;
+      }
+      if (!uk) return;
       var prefix = /^\s/.test(node.textContent) ? ' ' : '';
       var suffix = /\s$/.test(node.textContent) ? ' ' : '';
-      var next = prefix + ((lang === 'uk') ? PAGE_UK[orig] : orig) + suffix;
+      var next = prefix + ((lang === 'uk') ? uk : orig) + suffix;
       if (node.textContent !== next) node.textContent = next;
     });
-    // Attribute text (placeholder, aria-label): same orig/UK guard,
-    // so a script-set attribute is never clobbered.
-    [['placeholder', 'poolaiI18nPh'], ['aria-label', 'poolaiI18nAria']].forEach(function (pair) {
+    // Attribute text (placeholder, aria-label, title): same
+    // orig/UK guard, so a script-set attribute is never clobbered;
+    // a known English replacement is adopted like status text.
+    [['placeholder', 'poolaiI18nPh'], ['aria-label', 'poolaiI18nAria'], ['title', 'poolaiI18nTitle']].forEach(function (pair) {
       document.querySelectorAll('[' + pair[0] + ']').forEach(function (el) {
         if (!el.dataset[pair[1]]) el.dataset[pair[1]] = el.getAttribute(pair[0]);
         var orig = el.dataset[pair[1]];
-        if (!PAGE_UK[orig]) return;
+        var uk = pageTextUk(orig);
         var current = el.getAttribute(pair[0]);
-        if (current !== orig && current !== PAGE_UK[orig]) return;
-        var next = (lang === 'uk') ? PAGE_UK[orig] : orig;
+        if (current !== orig && current !== uk) {
+          var adopted = pageTextUk(current);
+          if (!adopted) return;
+          orig = current;
+          el.dataset[pair[1]] = orig;
+          uk = adopted;
+        }
+        if (!uk) return;
+        var next = (lang === 'uk') ? uk : orig;
         if (current !== next) el.setAttribute(pair[0], next);
       });
     });
@@ -742,17 +1236,26 @@ const CHROME_SCRIPT: &str = r#"
       btn.addEventListener('click', function () { setLang(btn.getAttribute('data-lang-set')); });
     });
     apply();
-    // Dynamic rows (poll renders, row actions) arrive after first
-    // paint; translate new button/label/th/option subtrees and
-    // placeholder/aria-label attributes as they land. Our own text
-    // rewrites are characterData, not childList, and translatePage
-    // is a no-op when the text already matches.
+    // Dynamic rows (poll renders, row actions, status lines) arrive
+    // after first paint; translate new subtrees and placeholder/
+    // aria-label/title attributes as they land. Our own text
+    // rewrites are characterData and translatePage is a no-op when
+    // the text already matches, so observing characterData (a
+    // status text set on an existing element) cannot loop.
     if (window.MutationObserver && document.body) {
       var observer = new MutationObserver(function (mutations) {
         for (var i = 0; i < mutations.length; i++) {
+          if (mutations[i].type === 'characterData') {
+            var parent = mutations[i].target.parentElement;
+            if (parent && parent.matches('button, label, th, option, p, td, span, div, small, a, summary, strong, b, li, h3, h4')) {
+              translatePage(getLang());
+              return;
+            }
+            continue;
+          }
           var target = mutations[i].target;
           if (target.nodeType === 1 &&
-              target.matches('button, label, th, option, [placeholder], [aria-label]')) {
+              target.matches('button, label, th, option, p, td, span, div, small, a, summary, strong, b, li, h3, h4, [placeholder], [aria-label], [title]')) {
             translatePage(getLang());
             return;
           }
@@ -760,15 +1263,15 @@ const CHROME_SCRIPT: &str = r#"
           for (var j = 0; j < added.length; j++) {
             var node = added[j];
             if (node.nodeType === 1 &&
-                (node.matches('button, label, th, option, [placeholder], [aria-label]') ||
-                 node.querySelector('button, label, th, option, [placeholder], [aria-label]'))) {
+                (node.matches('button, label, th, option, p, td, span, div, small, a, summary, strong, b, li, h3, h4, [placeholder], [aria-label], [title]') ||
+                 node.querySelector('button, label, th, option, p, td, span, div, small, a, summary, strong, b, li, h3, h4, [placeholder], [aria-label], [title]'))) {
               translatePage(getLang());
               return;
             }
           }
         }
       });
-      observer.observe(document.body, { childList: true, subtree: true });
+      observer.observe(document.body, { childList: true, characterData: true, subtree: true });
     }
   }
   // Head script: stamp theme/lang on the root element before first paint,
@@ -780,7 +1283,8 @@ const CHROME_SCRIPT: &str = r#"
   } else {
     bind();
   }
-  window.PoolAiI18n = { getLang: getLang, setLang: setLang, t: t, apply: apply };
+  window.PoolAiI18n = { getLang: getLang, setLang: setLang, t: t, apply: apply, pageText: poolaiPageText };
+  window.poolaiPageText = poolaiPageText;
   window.poolaiApplyTheme = setTheme;
   window.poolaiNormalizeTheme = normalizeTheme;
 })();
@@ -793,7 +1297,9 @@ fn chrome_head() -> RawScript {
     RawScript(format!(
         "<style>{}</style><script>{}</script>",
         chrome_css(),
-        CHROME_SCRIPT.replace("__PAGE_UK__", &page_uk_js())
+        CHROME_SCRIPT
+            .replace("__PAGE_UK__", &page_uk_js())
+            .replace("__PAGE_STATUS_UK__", &page_status_uk_js())
     ))
 }
 
@@ -2108,7 +2614,7 @@ async function instancesView(id) {
   }
 }
 async function instancesDelete(id) {
-  if (!window.confirm('Delete instance ' + id + '?')) return;
+  if (!window.confirm(poolaiPageText('Delete instance ' + id + '?'))) return;
   const token = localStorage.getItem('poolai_token') || '';
   try {
     const response = await fetch('/api/topcoat/instances/delete', {
@@ -2574,7 +3080,7 @@ document.getElementById('data').addEventListener('click', (event) => {
   if (action === 'edit') loadTenant(id);
   else if (action === 'usage') probeTenantUsage(id);
   else if (action === 'quota') probeTenantQuota(id);
-  else if (action === 'delete' && confirm('Delete tenant ' + id + '? This cannot be undone.')) {
+  else if (action === 'delete' && confirm(poolaiPageText('Delete tenant ' + id + '? This cannot be undone.'))) {
     tenantProcedure('/api/topcoat/tenants/delete', [id], 'tenant-probe-status');
   }
 });
@@ -3218,7 +3724,7 @@ document.getElementById('security-content').addEventListener('click', async (eve
       if (pageStatus) pageStatus.textContent = 'load failed: ' + error;
     }
   } else if (action === 'oauth2-delete') {
-    if (!confirm('Delete OAuth2 provider "' + name + '"? This action cannot be undone.')) return;
+    if (!confirm(poolaiPageText('Delete OAuth2 provider "' + name + '"? This action cannot be undone.'))) return;
     try {
       await securityPost('/api/topcoat/security/oauth2/delete', [name]);
       if (pageStatus) pageStatus.textContent = 'OAuth2 provider deleted: ' + name;
@@ -3239,7 +3745,7 @@ document.getElementById('security-content').addEventListener('click', async (eve
       if (pageStatus) pageStatus.textContent = 'load failed: ' + error;
     }
   } else if (action === 'saml-delete') {
-    if (!confirm('Delete SAML provider "' + name + '"? This action cannot be undone.')) return;
+    if (!confirm(poolaiPageText('Delete SAML provider "' + name + '"? This action cannot be undone.'))) return;
     try {
       await securityPost('/api/topcoat/security/saml/delete', [name]);
       if (pageStatus) pageStatus.textContent = 'SAML provider deleted: ' + name;
@@ -3260,7 +3766,7 @@ document.getElementById('security-content').addEventListener('click', async (eve
       if (pageStatus) pageStatus.textContent = 'load failed: ' + error;
     }
   } else if (action === 'policies-delete') {
-    if (!confirm('Delete security policy "' + name + '"? This action cannot be undone.')) return;
+    if (!confirm(poolaiPageText('Delete security policy "' + name + '"? This action cannot be undone.'))) return;
     try {
       await securityPost('/api/topcoat/security/policies/delete', [name]);
       if (pageStatus) pageStatus.textContent = 'Security policy deleted: ' + name;
@@ -5463,7 +5969,7 @@ async function editUser(id) {
   }
 }
 async function deleteUser(id) {
-  if (!confirm('Are you sure you want to delete this user? This action cannot be undone.')) {
+  if (!confirm(poolaiPageText('Are you sure you want to delete this user? This action cannot be undone.'))) {
     return;
   }
   if (!usersWriteGuard()) return;
@@ -6102,7 +6608,7 @@ async function loadLibraries() {
 }
 async function installLibrary(name) {
   if (!libsWriteGuard()) return;
-  const version = window.prompt('Enter version to install (leave empty for latest):');
+  const version = window.prompt(poolaiPageText('Enter version to install (leave empty for latest):'));
   if (version === null) return;
   try {
     const payload = version ? { version: version } : {};
@@ -6118,7 +6624,7 @@ async function installLibrary(name) {
   }
 }
 async function uninstallLibrary(name) {
-  if (!window.confirm('Uninstall library "' + name + '"? This action cannot be undone.')) return;
+  if (!window.confirm(poolaiPageText('Uninstall library "' + name + '"? This action cannot be undone.'))) return;
   if (!libsWriteGuard()) return;
   try {
     await libsFetchJson('/api/v1/libraries/' + encodeURIComponent(name) + '/uninstall', {
@@ -6132,7 +6638,7 @@ async function uninstallLibrary(name) {
 }
 async function updateLibrary(name) {
   if (!libsWriteGuard()) return;
-  const version = window.prompt('Enter version to update to (leave empty for latest):');
+  const version = window.prompt(poolaiPageText('Enter version to update to (leave empty for latest):'));
   if (version === null) return;
   try {
     const payload = version ? { version: version } : {};
@@ -6456,7 +6962,7 @@ async function loadRaidData() {
 }
 async function raidAction(url, okText, confirmText, body) {
   if (!raidWriteGuard()) return;
-  if (confirmText && !window.confirm(confirmText)) return;
+  if (confirmText && !window.confirm(poolaiPageText(confirmText))) return;
   try {
     const options = { method: 'POST' };
     if (body !== undefined) {
@@ -6471,7 +6977,7 @@ async function raidAction(url, okText, confirmText, body) {
   }
 }
 async function deleteArtifact(id) {
-  if (!window.confirm('Delete artifact "' + id + '"? This action cannot be undone.')) return;
+  if (!window.confirm(poolaiPageText('Delete artifact "' + id + '"? This action cannot be undone.'))) return;
   if (!raidWriteGuard()) return;
   try {
     await raidFetchJson('/api/v1/raid/artifacts/' + encodeURIComponent(id), {
@@ -7874,7 +8380,9 @@ mod tests {
         let head = chrome_head().0;
         assert!(head.contains("\"Save\":\"Зберегти\""));
         assert!(head.contains("\"Actions\":\"Дії\""));
-        assert!(head.contains("'h1, h2, h3, title, button, label, th, option'"));
+        assert!(head.contains(
+            "'h1, h2, h3, h4, title, button, label, th, option, p, td, span, div, small, a, summary, strong, b, li'"
+        ));
         assert!(head.contains("MutationObserver"));
         assert!(head.contains("current !== orig"));
         assert!(!head.contains("__PAGE_UK__"));
@@ -7956,6 +8464,280 @@ mod tests {
         assert!(head.contains("poolaiI18nAria"));
         assert!(head.contains("[placeholder], [aria-label]"));
         assert!(!head.contains("__PAGE_UK__"));
+    }
+
+    /// TC-9d body i18n slice 4: every dynamic status literal the
+    /// inline scripts set (status/hint/badge/empty-state text, busy
+    /// button text, confirm/prompt fragments, raid card/stat labels,
+    /// value words) and every remaining static body literal has a
+    /// UK row, the status/wire tables are sorted, unique and repeat
+    /// no earlier key, the wire keys the scripts read are covered,
+    /// and the chrome script carries the merged dictionary, the
+    /// prefix/suffix status dictionary, the adopt-new-status guard,
+    /// characterData observation and `poolaiPageText` for dialogs.
+    #[test]
+    fn page_status_wire_i18n_tables_are_complete_tc9d() {
+        assert_eq!(PAGE_STATUS_UK.len(), 288);
+        assert_eq!(PAGE_WIRE_UK.len(), 102);
+        for table in [PAGE_STATUS_UK, PAGE_WIRE_UK] {
+            for pair in table.windows(2) {
+                assert!(
+                    pair[0].0 < pair[1].0,
+                    "table not sorted/unique at {}",
+                    pair[0].0
+                );
+            }
+            for (en, uk) in table {
+                assert!(!uk.is_empty(), "{en} has empty UK");
+            }
+        }
+        for (en, _) in PAGE_STATUS_UK {
+            assert!(
+                !PAGE_HEADINGS_UK.iter().any(|(h, _)| h == en)
+                    && !PAGE_CONTROLS_UK.iter().any(|(c, _)| c == en)
+                    && !PAGE_ATTRS_UK.iter().any(|(a, _)| a == en),
+                "{en} repeats an earlier i18n key"
+            );
+        }
+        for (en, _) in PAGE_WIRE_UK {
+            assert!(
+                !PAGE_HEADINGS_UK.iter().any(|(h, _)| h == en)
+                    && !PAGE_CONTROLS_UK.iter().any(|(c, _)| c == en)
+                    && !PAGE_ATTRS_UK.iter().any(|(a, _)| a == en)
+                    && !PAGE_STATUS_UK.iter().any(|(s, _)| s == en),
+                "{en} repeats an earlier i18n key"
+            );
+        }
+        let known = |literal: &str| {
+            PAGE_HEADINGS_UK.iter().any(|(en, _)| *en == literal)
+                || PAGE_CONTROLS_UK.iter().any(|(en, _)| *en == literal)
+                || PAGE_ATTRS_UK.iter().any(|(en, _)| *en == literal)
+                || PAGE_STATUS_UK.iter().any(|(en, _)| *en == literal)
+                || PAGE_WIRE_UK.iter().any(|(en, _)| *en == literal)
+        };
+        // Identifiers and scan artifacts, not prose: the HTTP prefix,
+        // the em-dash placeholder, empty/count-paren assignments, a
+        // config select value, and ` + x + ` concatenation fragments
+        // the line scan cannot split.
+        let allow = |literal: &str| {
+            matches!(literal, "" | "HTTP " | "—" | "(" | "info") || literal.starts_with(" + ")
+        };
+        let source = include_str!("topcoat_ui.rs");
+        let body = source.split("#[cfg(test)]").next().unwrap();
+        let mut checked = 0usize;
+        let check = |literal: &str, checked: &mut usize| {
+            assert!(
+                known(literal) || allow(literal),
+                "status {literal:?} missing UK row"
+            );
+            *checked += 1;
+        };
+        for line in body.lines() {
+            let trimmed = line.trim_start();
+            let literals: Vec<&str> = line.split('\'').skip(1).step_by(2).collect();
+            // Multiline status/hint ternaries: `? 'Worker created.'`.
+            if (trimmed.starts_with("? '") || trimmed.starts_with(": '")) && !literals.is_empty() {
+                check(literals[0], &mut checked);
+            }
+            for marker in [
+                "textContent = '",
+                "SetStatus('",
+                "setStatus('",
+                "homePowerAnnounce('",
+                "loginShowAlert('",
+                "poolaiPageText('",
+                "hint: '",
+            ] {
+                if let Some(rest) = line.split(marker).nth(1) {
+                    check(rest.split('\'').next().unwrap(), &mut checked);
+                }
+            }
+            // Inline status ternaries on a textContent line.
+            if line.contains("textContent =") {
+                for (idx, part) in line.split("? '").enumerate() {
+                    if idx > 0 {
+                        check(part.split('\'').next().unwrap(), &mut checked);
+                    }
+                }
+                for (idx, part) in line.split(": '").enumerate() {
+                    if idx > 0 {
+                        check(part.split('\'').next().unwrap(), &mut checked);
+                    }
+                }
+            }
+            // Dynamic cells/cards: wireCell('p', 'No jobs yet'),
+            // raidCard('id', 'Cluster status'), raidStat(card, 'Mode:').
+            for tag in ["p", "td", "span", "h3", "h4"] {
+                let marker = format!("wireCell('{tag}', '");
+                if let Some(rest) = line.split(&marker).nth(1) {
+                    check(rest.split('\'').next().unwrap(), &mut checked);
+                }
+                let marker = format!("wireCell('{tag}',");
+                if let Some(rest) = line.split(&marker).nth(1) {
+                    if let Some(ternary) = rest.split("? '").nth(1) {
+                        check(ternary.split('\'').next().unwrap(), &mut checked);
+                        if let Some(other) = ternary.split(": '").nth(1) {
+                            check(other.split('\'').next().unwrap(), &mut checked);
+                        }
+                    }
+                }
+            }
+            if line.contains("raidCard('") && literals.len() >= 2 {
+                check(literals[1], &mut checked);
+            }
+            if line.contains("raidStat(") && line.contains(", '") && !literals.is_empty() {
+                check(literals[0], &mut checked);
+            }
+            // Empty-state arguments of the table renderers.
+            if let Some(rest) = line.split("], 'No").nth(1) {
+                check(
+                    &format!("No{}", rest.split('\'').next().unwrap()),
+                    &mut checked,
+                );
+            }
+            if line.contains("monitoringTable(el, [") {
+                if let Some(rest) = line.split("rows, '").nth(1) {
+                    check(rest.split('\'').next().unwrap(), &mut checked);
+                }
+            }
+            // Form helper ok/fail texts and raid action texts.
+            if (line.contains("vmForm('") || line.contains("raidForm('")) && literals.len() >= 4 {
+                check(literals[2], &mut checked);
+                check(literals[3], &mut checked);
+            }
+            if line.contains("raidAction('") {
+                for literal in literals.iter().skip(1) {
+                    check(literal, &mut checked);
+                }
+            }
+            // Remaining static body text.
+            for tag in [
+                "p", "div", "span", "a", "summary", "strong", "small", "td", "b", "li",
+            ] {
+                let marker = format!("<{tag}>");
+                let marker_attr = format!("<{tag} ");
+                if line.contains(&marker) || line.contains(&marker_attr) {
+                    if let Some(rest) = line.split(">(\"").nth(1) {
+                        check(rest.split('"').next().unwrap(), &mut checked);
+                    }
+                }
+            }
+            // Value words in column specs: `p.enabled ? 'Enabled' : 'Disabled'`.
+            if line.contains("value:") {
+                if let Some(ternary) = line.split("? '").nth(1) {
+                    check(ternary.split('\'').next().unwrap(), &mut checked);
+                    if let Some(other) = ternary.split(": '").nth(1) {
+                        check(other.split('\'').next().unwrap(), &mut checked);
+                    }
+                }
+                if let Some(rest) = line.split("|| '").nth(1) {
+                    check(rest.split('\'').next().unwrap(), &mut checked);
+                }
+            }
+        }
+        assert!(checked >= 400, "only {checked} status literals scanned");
+        // Literals the line scans cannot see: multiline helper
+        // arguments, Rust-rendered hints/labels, topology row labels,
+        // jobs header tooltips and aria-label prefixes.
+        for literal in [
+            "Alert acknowledged",
+            "Dashboard created successfully",
+            "Alert rule created successfully",
+            "Restore from snapshot? This will restore the RAID state from the latest snapshot. This action cannot be undone.",
+            "Create a new snapshot? This will capture the current state of all artifacts.",
+            "Run garbage collection? This will remove old artifacts that are no longer referenced.",
+            "Are you sure you want to trigger RAID rebalancing? This may impact system performance.",
+            "Garbage collection completed. Removed ",
+            " artifacts.",
+            "Login failed",
+            "accepted",
+            "tenant JSON: ",
+            "Live from /api/enterprise/ai-ml (enterprise + ml build).",
+            "This build does not include the ml feature, so the AI/ML API is not mounted. Nothing is shown as live.",
+            "Live from /api/enterprise/ai-ml/pipeline (enterprise + ml build).",
+            "ML pipeline API unavailable. Build with enterprise + ml features to enable AI/ML pipelines.",
+            "Accepted",
+            "Upgrade required",
+            "Unsupported",
+            "Latency measurements",
+            "Last updated",
+            "GPU Memory:",
+            "CPU Cores:",
+            "System Memory:",
+            "Current Load:",
+            "Galaxy §4.3.1: worker or peer id holding the active lease (acquire/renew CAS owner).",
+            "Monotonic CAS generation; PATCH, renew, and grid result must match this epoch.",
+            "Active while lease_expires_at is in the future.",
+            "Lease expiry timestamp (Galaxy §4.3.1).",
+            "Job persistence backend",
+            "Sign in with ",
+            "View Details ",
+            "Optimization",
+            "AutoML",
+            "Pipelines",
+        ] {
+            assert!(known(literal), "dynamic status {literal:?} missing UK row");
+        }
+        // Wire keys the Topcoat scripts read from API objects; their
+        // generic-table headers translate through the th rewrite.
+        for key in [
+            "store_backend",
+            "configured",
+            "mode",
+            "path",
+            "status",
+            "created_at",
+            "updated_at",
+            "username",
+            "role",
+            "active",
+            "enabled",
+            "kind",
+            "id",
+            "instance_id",
+            "model_id",
+            "worker_id",
+            "node_id",
+            "lease_owner",
+            "lease_epoch",
+            "lease_expires_at",
+            "current_load",
+            "node_count",
+            "latency_measurements",
+            "last_updated",
+            "horizon_depth",
+            "artifact_id",
+            "sequence",
+            "timestamp",
+            "cluster_status",
+            "replication_status",
+            "usage_percent",
+            "total_artifacts",
+            "total_requests",
+            "removed_count",
+            "primary_dev_fee_bps",
+            "secondary_admin_fee_min_bps",
+            "secondary_admin_fee_max_bps",
+            "provider_id_at_min",
+            "cached_at_secs",
+            "freshness",
+            "unit_key",
+            "task_profile",
+            "model_profile",
+        ] {
+            assert!(known(key), "wire key {key:?} missing UK row");
+        }
+        let head = chrome_head().0;
+        assert!(head.contains("var PAGE_STATUS_UK = {"));
+        assert!(head.contains("\"fetch error: \":\"помилка отримання: \""));
+        assert!(head.contains("\"store_backend\":\"бекенд сховища\""));
+        assert!(head.contains("\"No jobs yet\":\"Завдань ще немає\""));
+        assert!(head.contains("poolaiPageText"));
+        assert!(head.contains("pageTextUk"));
+        assert!(head.contains("characterData"));
+        assert!(head.contains("poolaiI18nTitle"));
+        assert!(!head.contains("__PAGE_UK__"));
+        assert!(!head.contains("__PAGE_STATUS_UK__"));
     }
 
     /// TC-9b: the admin dashboard page polls every overview wire the legacy
@@ -8068,7 +8850,10 @@ mod tests {
             }
         } else {
             assert!(body.contains("does not include the ml feature"));
-            assert!(!body.contains("/api/enterprise/ai-ml/"));
+            // No API call wires; the i18n dictionary on every page
+            // legitimately carries the hint text naming the path.
+            assert!(!body.contains("aiMlSections"));
+            assert!(!body.contains("'/api/enterprise/ai-ml/"));
         }
     }
 
