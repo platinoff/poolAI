@@ -218,3 +218,39 @@ fn playwright_admin_a11y_roots_fixed_ci_1815() {
     assert!(e2e.contains("local phases=(smoke admin a11y visual)"));
     assert!(!e2e.contains("--retries"));
 }
+
+/// CI #1816 (main b898bb8): 15/16 jobs success, a11y phase green,
+/// admin phase red on exactly one test — `jobs page shows lease
+/// columns when present`, timing out on
+/// `getByRole('columnheader', { name: /lease owner/i })` in both
+/// attempts, while the expired/migrating jobs tests passed (rows
+/// render). Root: Playwright/ARIA map a `<th>` without `scope` to
+/// the `cell` role, `scope="col"` to `columnheader`, `scope="row"`
+/// to `rowheader`; legacy FM-019 `adminEnhanceTablesA11y` stamped
+/// `scope="col"` on every th and the Topcoat renderers dropped it.
+/// Fix restores FM-019 parity in the shared wire renderer (col by
+/// default, row for key/value strips), the tenants table and the
+/// static users/topology/updates-compat headers. No test, WCAG or
+/// visual threshold weakened; visual stays owner-gate PH-S37.
+#[test]
+fn playwright_admin_lease_columnheader_scope_ci_1816() {
+    let topcoat = include_str!("../src/ui/topcoat_ui.rs");
+    // Shared wire renderer: th defaults to scope=col, row strips row.
+    assert!(topcoat.contains("if (tag === 'th') el.setAttribute('scope', 'col');"));
+    assert!(topcoat.contains("function wireRowHeaderCell(text)"));
+    assert!(topcoat.contains("el.setAttribute('scope', 'row');"));
+    // Key/value row-header sites use the row helper, not bare th.
+    assert_eq!(topcoat.matches("wireRowHeaderCell(").count(), 6);
+    // Tenants table: thead + scope=col headers.
+    assert!(topcoat.contains("document.createElement('thead')"));
+    assert!(topcoat.contains("th.setAttribute('scope', 'col');"));
+    // Static headers carry scope in the view markup.
+    assert!(topcoat.contains("<th scope=\"col\">(\"Username\")</th>"));
+    assert!(topcoat.contains("<th scope=\"col\">(\"Node ID\")</th>"));
+    assert!(topcoat.contains("<th scope=\"row\">(\"Coordinator protocol\")</th>"));
+    // No bare static th left in Topcoat pages.
+    assert!(!topcoat.contains("<th>(\""));
+    // The spec still asserts the real columnheader role by name.
+    let admin = include_str!("../e2e/tests/admin.spec.ts");
+    assert!(admin.contains("getByRole(\"columnheader\", { name: /lease owner/i })"));
+}
