@@ -22,6 +22,22 @@ export async function primeUiPrefs(
   }, prefs);
 }
 
+/**
+ * Authorization header for API writes through the `request` fixture.
+ * The fixture is a separate context from the page, so it does not see
+ * the login token in localStorage; write routes (`POST /api/v1/jobs`,
+ * lease, PATCH) answer 401 without it (CI #1815 admin red).
+ */
+export async function adminAuthHeaders(
+  page: Page,
+): Promise<Record<string, string>> {
+  const token = await page.evaluate(() =>
+    localStorage.getItem("poolai_token"),
+  );
+  expect(token, "poolai_token after loginAsAdmin").toBeTruthy();
+  return { authorization: `Bearer ${token}` };
+}
+
 export function matrixSnapshotName(
   pageName: string,
   theme: VisualTheme,
@@ -235,12 +251,15 @@ export async function waitForCoordinatorHealth(
   throw new Error(`health not ready (${lastStatus}) at ${baseURL}`);
 }
 
-/** POST /api/v1/jobs — returns created job summary (PH-S52). */
+/** POST /api/v1/jobs — returns created job summary (PH-S52). Write
+ * route: pass `adminAuthHeaders(page)` or it answers 401. */
 export async function createJobViaApi(
   request: APIRequestContext,
   body: { kind?: string; priority?: number; input_artifact_ids?: string[] } = {},
+  headers?: Record<string, string>,
 ): Promise<JobSummary> {
   const res = await request.post("/api/v1/jobs", {
+    headers,
     data: {
       kind: body.kind ?? "inference",
       priority: body.priority ?? 5,

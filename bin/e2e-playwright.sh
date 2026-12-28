@@ -140,10 +140,31 @@ const phase = process.argv[2];
 const report = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
 const failed = [];
 let passed = 0;
+const errors = [];
 const walk = (suite) => {
   for (const spec of suite.specs || []) {
     if (spec.ok) passed += 1;
-    else failed.push(`${spec.file || suite.file || "?"} > ${spec.title}`);
+    else {
+      failed.push(`${spec.file || suite.file || "?"} > ${spec.title}`);
+      // First error lines name the root (axe rule ids, expected vs
+      // received status), not only the test title (CI #1815).
+      for (const test of spec.tests || []) {
+        for (const result of test.results || []) {
+          const message = result.error && result.error.message;
+          if (message) {
+            const clean = String(message)
+              .replace(/\x1b\[[0-9;]*m/g, "")
+              .split("\n")
+              .map((line) => line.trim())
+              .filter(Boolean)
+              .slice(0, 3)
+              .join(" | ")
+              .slice(0, 400);
+            errors.push(`${spec.title} :: ${clean}`);
+          }
+        }
+      }
+    }
   }
   for (const child of suite.suites || []) walk(child);
 };
@@ -153,6 +174,10 @@ console.log(`Playwright phase ${phase}: passed=${passed} failed=${failed.length}
 for (let i = 0; i < failed.length; i += 8) {
   const chunk = failed.slice(i, i + 8).join("; ");
   console.log(`::error title=Playwright ${phase} failed tests::${esc(chunk)}`);
+}
+for (let i = 0; i < errors.length; i += 4) {
+  const chunk = errors.slice(i, i + 4).join(" ;; ");
+  console.log(`::error title=Playwright ${phase} failure details::${esc(chunk)}`);
 }
 NODE
     else
