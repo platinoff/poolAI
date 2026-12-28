@@ -209,6 +209,12 @@ fn run_cargo(root: &Path, args: &[&str]) -> (Verdict, String) {
 /// targets` in `deny.toml` (windows-gnu owner box + linux-gnu CI).
 const DENY_TARGETS: [&str; 2] = ["x86_64-pc-windows-gnu", "x86_64-unknown-linux-gnu"];
 
+/// Pinned cargo-deny version (T8): deny.toml pins advisories scope
+/// `unmaintained = "all"` / `unsound = "all"` because 0.22.0 narrowed
+/// the defaults to `workspace`. The gate prints the installed version
+/// against this pin and warns (never fails) on mismatch.
+const CARGO_DENY_PIN: &str = "0.22.3";
+
 fn deny_args(target: &str) -> Vec<String> {
     [
         "deny",
@@ -240,7 +246,17 @@ fn run_deny(root: &Path, opts: GateOptions) -> (Verdict, String) {
     }
     // Probe first so a missing subcommand is SKIP, not a red gate.
     match cargo_command(root, &["deny", "--version"]).output() {
-        Ok(out) if out.status.success() => {}
+        Ok(out) if out.status.success() => {
+            let version = String::from_utf8_lossy(&out.stdout);
+            let version = version.trim();
+            println!("gate deny: {version} (pin {CARGO_DENY_PIN})");
+            if !version.ends_with(CARGO_DENY_PIN) {
+                println!(
+                    "gate deny: WARNING cargo-deny version != pin {CARGO_DENY_PIN} \
+                     (cargo install cargo-deny --version {CARGO_DENY_PIN} --locked)"
+                );
+            }
+        }
         _ => {
             return (
                 Verdict::Skip,
@@ -445,6 +461,20 @@ mod tests {
                 ]
             );
         }
+    }
+
+    #[test]
+    fn deny_toml_pins_advisory_scope_all() {
+        // T8: cargo-deny 0.22.0 narrowed unmaintained default
+        // all -> workspace and added unsound defaulting to workspace;
+        // deny.toml must pin both to "all" so transitive findings stay
+        // visible on both graphs, with the tool pin recorded.
+        let deny = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("deny.toml"))
+            .expect("deny.toml in repo root");
+        assert!(deny.contains("unmaintained = \"all\""), "{deny}");
+        assert!(deny.contains("unsound = \"all\""), "{deny}");
+        assert!(deny.contains(CARGO_DENY_PIN), "{deny}");
+        assert_eq!(CARGO_DENY_PIN, "0.22.3");
     }
 
     #[test]
