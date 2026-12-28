@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import {
+  adminAuthHeaders,
   gotoAdminReady,
   loginAsAdmin,
   waitForAdminContentReady,
@@ -149,7 +150,9 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
     request,
   }) => {
     const expires = "2026-12-31T23:59:59Z";
+    const headers = await adminAuthHeaders(page);
     const createRes = await request.post("/api/v1/jobs", {
+      headers,
       data: {
         kind: "inference",
         lease_owner: "e2e-lease-worker",
@@ -194,7 +197,9 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
     request,
   }) => {
     const expiredAt = "2020-01-01T00:00:00Z";
+    const headers = await adminAuthHeaders(page);
     const createRes = await request.post("/api/v1/jobs", {
+      headers,
       data: {
         kind: "inference",
         lease_owner: "e2e-lease-expired",
@@ -213,7 +218,9 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
     page,
     request,
   }) => {
+    const headers = await adminAuthHeaders(page);
     const createRes = await request.post("/api/v1/jobs", {
+      headers,
       data: { kind: "inference" },
     });
     expect(createRes.status()).toBe(201);
@@ -221,11 +228,12 @@ test.describe("PoolAI admin E2E (S27–S34, PH-S23)", () => {
 
     const leaseRes = await request.post(
       `/api/v1/jobs/${created.id}/lease`,
-      { data: { lease_owner: "e2e-migrate-badge" } },
+      { headers, data: { lease_owner: "e2e-migrate-badge" } },
     );
     expect(leaseRes.status()).toBe(200);
 
     const patchRes = await request.patch(`/api/v1/jobs/${created.id}`, {
+      headers,
       data: { status: "migrating" },
     });
     expect(patchRes.status()).toBe(200);

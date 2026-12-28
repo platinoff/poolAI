@@ -178,3 +178,43 @@ fn ci_playwright_phases_name_failed_tests_ci_red_3134fed() {
     assert!(e2e.contains("failed+=(\"${phase}(exit=${rc},${elapsed}s)\")"));
     assert!(e2e.contains("return 1"));
 }
+
+/// CI #1815 (main c0ac794) named the red tests publicly: admin 4
+/// (three jobs lease/migrating specs + VM create via form), a11y 4
+/// pages (/admin/users, /admin/tenants, /admin/monitoring,
+/// /admin/updates-compat — the only pages with visible checkboxes /
+/// standalone links), visual owner-gate PH-S37. Roots fixed without
+/// weakening tests or WCAG: API writes in the specs carry the admin
+/// Bearer token (401 without it), the VM list renders wire-table rows
+/// instead of a raw-JSON `<pre>`, chrome CSS sizes every target to
+/// the WCAG 2.2 AA 24px minimum, scrollable `<pre>` regions are
+/// focusable, and failure annotations now carry the first error
+/// lines (axe rule ids) next to the test names.
+#[test]
+fn playwright_admin_a11y_roots_fixed_ci_1815() {
+    let topcoat = include_str!("../src/ui/topcoat_ui.rs");
+    // Target-size: checkbox/radio and links reach 24px in chrome CSS.
+    assert!(topcoat.contains("input[type=\\\"checkbox\\\"]"));
+    assert!(topcoat.contains("width: 24px; height: 24px"));
+    assert!(topcoat.contains("min-height: 24px"));
+    assert!(topcoat.contains("::placeholder { color: var(--text-muted)"));
+    assert!(topcoat.contains("color-scheme: dark"));
+    // Scrollable pre regions are keyboard-focusable.
+    assert!(topcoat.contains("pre.tabIndex = 0"));
+    assert!(topcoat.contains("id=\"updates-compat-verify-cmd\" tabindex=\"0\""));
+    // VM list is a wire table (row per instance), not a pre dump.
+    assert!(topcoat.contains("wireLoadInto('data', '/api/v1/vm/instances')"));
+    // Specs authenticate API writes; axe failures name rule ids.
+    let helpers = include_str!("../e2e/tests/helpers.ts");
+    assert!(helpers.contains("adminAuthHeaders"));
+    let admin = include_str!("../e2e/tests/admin.spec.ts");
+    assert_eq!(admin.matches("adminAuthHeaders(page)").count(), 3);
+    let a11y = include_str!("../e2e/tests/a11y.spec.ts");
+    assert!(a11y.contains("violationSummary"));
+    assert!(a11y.contains("\"wcag22aa\""));
+    // Annotations carry error details, phases/coverage unchanged.
+    let e2e = include_str!("../bin/e2e-playwright.sh");
+    assert!(e2e.contains("failure details"));
+    assert!(e2e.contains("local phases=(smoke admin a11y visual)"));
+    assert!(!e2e.contains("--retries"));
+}

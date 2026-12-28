@@ -8,8 +8,22 @@ import {
 } from "./helpers";
 
 /** FM-019 S33 + FM-031: axe in Playwright (complements pa11y CI). */
-const criticalAndSerious = (violations: { impact?: string | null }[]) =>
+type AxeViolation = {
+  id: string;
+  impact?: string | null;
+  nodes: { target: string[] }[];
+};
+const criticalAndSerious = (violations: AxeViolation[]) =>
   violations.filter((v) => v.impact === "critical" || v.impact === "serious");
+/** Rule ids + first targets, so a red CI annotation names the actual
+ * axe rules instead of only the page (CI #1815 a11y blindness). */
+const violationSummary = (violations: AxeViolation[]) =>
+  criticalAndSerious(violations)
+    .map(
+      (v) =>
+        `${v.id}(${v.impact}) x${v.nodes.length} e.g. ${v.nodes[0]?.target.join(" ")}`,
+    )
+    .join("; ");
 
 const AXE_TAGS = [
   "wcag2a",
@@ -75,7 +89,7 @@ test.describe("axe accessibility (S33, FM-031)", () => {
   test("login page — no critical/serious violations", async ({ page }) => {
     await page.goto("/ui/login");
     const results = await new AxeBuilder({ page }).withTags(AXE_TAGS).analyze();
-    expect(criticalAndSerious(results.violations)).toEqual([]);
+    expect(criticalAndSerious(results.violations), violationSummary(results.violations)).toEqual([]);
   });
 
   for (const { path, waitFor } of ADMIN_AXE_PAGES) {
@@ -88,7 +102,7 @@ test.describe("axe accessibility (S33, FM-031)", () => {
         .withTags(AXE_TAGS)
         .exclude('#poolai-bootstrap-banner-host[hidden]')
         .analyze();
-      expect(criticalAndSerious(results.violations)).toEqual([]);
+      expect(criticalAndSerious(results.violations), violationSummary(results.violations)).toEqual([]);
     });
   }
 });
@@ -116,7 +130,7 @@ test.describe("axe high-contrast color-contrast (PH-S14)", () => {
         .withRules(["color-contrast"])
         .exclude('#poolai-bootstrap-banner-host[hidden]')
         .analyze();
-      expect(criticalAndSerious(results.violations)).toEqual([]);
+      expect(criticalAndSerious(results.violations), violationSummary(results.violations)).toEqual([]);
     });
   }
 });
@@ -141,6 +155,6 @@ test.describe("axe vision map (PH-S1051)", () => {
       .withTags(AXE_TAGS)
       .exclude("#map-starfield, .map-orbit-layer")
       .analyze();
-    expect(criticalAndSerious(results.violations)).toEqual([]);
+    expect(criticalAndSerious(results.violations), violationSummary(results.violations)).toEqual([]);
   });
 });

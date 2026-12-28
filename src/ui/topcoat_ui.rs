@@ -94,11 +94,26 @@ fn chrome_css() -> String {
         "[data-poolai-theme=\"high-contrast\"]",
         &crate::ui::HIGH_CONTRAST_THEME,
     ));
+    // WCAG 2.2 AA target-size (axe `target-size`, CI #1815 a11y red on
+    // the only pages with visible checkboxes / standalone links:
+    // /admin/users, /admin/tenants, /admin/monitoring,
+    // /admin/updates-compat): every interactive target is at least
+    // 24x24 CSS px. UA checkboxes render ~13px and inline links
+    // ~19px tall, so both are sized up here instead of weakening the
+    // axe tags. Placeholder text takes the muted token (8.6:1 on the
+    // dark background) instead of the UA grey (~3.8:1 on surface),
+    // and `color-scheme` keeps UA widgets on the active theme.
     css.push_str(
-        "body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; margin: 16px; }\n\
-         a { color: var(--link); }\n\
+        ":root, [data-poolai-theme=\"dark\"], [data-poolai-theme=\"high-contrast\"] { color-scheme: dark; }\n\
+         [data-poolai-theme=\"light\"] { color-scheme: light; }\n\
+         body { background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; margin: 16px; }\n\
+         a { color: var(--link); display: inline-block; min-height: 24px; padding-block: 2px; }\n\
          a:hover { color: var(--link-hover); }\n\
-         button, input, select, textarea { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; }\n\
+         button, input, select, textarea { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; min-height: 24px; }\n\
+         button, select { min-width: 24px; }\n\
+         input[type=\"checkbox\"], input[type=\"radio\"] { width: 24px; height: 24px; min-width: 24px; min-height: 24px; padding: 0; vertical-align: middle; accent-color: var(--primary); }\n\
+         summary { min-height: 24px; }\n\
+         ::placeholder { color: var(--text-muted); opacity: 1; }\n\
          button:hover { border-color: var(--primary); }\n\
          button[aria-pressed=\"true\"] { background: var(--primary); color: #000000; border-color: var(--primary); }\n\
          :focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }\n\
@@ -808,7 +823,7 @@ async function poll(id, url) {
     const r = await fetch(url, {credentials: 'same-origin'});
     const j = await r.json();
     el.innerHTML = '';
-    const pre = document.createElement('pre');
+    const pre = document.createElement('pre'); pre.tabIndex = 0;
     pre.textContent = JSON.stringify(j, null, 2);
     el.appendChild(pre);
   } catch (e) {
@@ -1281,6 +1296,10 @@ async fn libs(cx: &Cx) -> topcoat::Result<impl View + '_> {
 
 /// Polling + create/delete/action form glue for the VM page (TC-9b). The
 /// write procedures (`vm/create`, `vm/delete`, `vm/action`) already exist.
+/// The instance list renders through the shared wire table renderer (one
+/// `<tr>` per instance with id + name cells), not the raw-JSON `<pre>`
+/// poll dump: the admin E2E create/delete flow keys off the list row and
+/// the instance id rendered in it (CI #1815 admin red).
 fn vm_script() -> String {
     format!(
         r#"{}
@@ -1315,8 +1334,10 @@ vmForm('vm-action', '/api/topcoat/vm/action', 'VM action requested.', 'Action fa
   document.getElementById('vm-action-id').value.trim(),
   document.getElementById('vm-action-op').value,
 ]);
+wireLoadInto('data', '/api/v1/vm/instances');
+setInterval(() => wireLoadInto('data', '/api/v1/vm/instances'), 5000);
 "#,
-        poll_script(&[("data", "/api/v1/vm/instances")])
+        wire_renderer_script()
     )
 }
 
@@ -2064,7 +2085,7 @@ async function instancesLoad() {
     const el = document.getElementById('data');
     if (el) {
       el.innerHTML = '';
-      const pre = document.createElement('pre');
+      const pre = document.createElement('pre'); pre.tabIndex = 0;
       pre.textContent = 'fetch error: ' + error;
       el.appendChild(pre);
     }
@@ -2236,7 +2257,7 @@ function dashLoad(id, url) {
       const text = await response.text();
       let body = text;
       try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
-      const pre = document.createElement('pre');
+      const pre = document.createElement('pre'); pre.tabIndex = 0;
       pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
       el.innerHTML = '';
       el.appendChild(pre);
@@ -2333,7 +2354,7 @@ function auditLoad(id, url) {
       const text = await response.text();
       let body = text;
       try { body = JSON.stringify(JSON.parse(text), null, 2); } catch (_) {}
-      const pre = document.createElement('pre');
+      const pre = document.createElement('pre'); pre.tabIndex = 0;
       pre.textContent = response.ok ? body : 'HTTP ' + response.status + ': ' + body;
       el.innerHTML = '';
       el.appendChild(pre);
@@ -2755,7 +2776,7 @@ function wireRenderTable(el, data) {
         el.appendChild(wireCell('p', 'no rows'));
         return;
       }
-      const pre = document.createElement('pre');
+      const pre = document.createElement('pre'); pre.tabIndex = 0;
       pre.textContent = JSON.stringify(data, null, 2);
       el.appendChild(pre);
       return;
@@ -2795,7 +2816,7 @@ function wireRenderTable(el, data) {
     el.appendChild(table);
     return;
   }
-  const pre = document.createElement('pre');
+  const pre = document.createElement('pre'); pre.tabIndex = 0;
   pre.textContent = JSON.stringify(data, null, 2);
   el.appendChild(pre);
 }
@@ -2806,7 +2827,7 @@ async function wireLoadInto(id, url) {
     const response = await fetch(url, { credentials: 'same-origin', headers: wireHeaders() });
     const text = await response.text();
     if (!response.ok) {
-      const pre = document.createElement('pre');
+      const pre = document.createElement('pre'); pre.tabIndex = 0;
       pre.textContent = 'HTTP ' + response.status + ': ' + text;
       el.innerHTML = '';
       el.appendChild(pre);
@@ -2816,7 +2837,7 @@ async function wireLoadInto(id, url) {
     try {
       parsed = JSON.parse(text);
     } catch (_) {
-      const pre = document.createElement('pre');
+      const pre = document.createElement('pre'); pre.tabIndex = 0;
       pre.textContent = text;
       el.innerHTML = '';
       el.appendChild(pre);
@@ -3053,7 +3074,7 @@ async function securityLoadJson(url, render) {
     const el = document.getElementById('security-content');
     if (el) {
       el.innerHTML = '';
-      const pre = document.createElement('pre');
+      const pre = document.createElement('pre'); pre.tabIndex = 0;
       pre.textContent = 'fetch error: ' + error;
       el.appendChild(pre);
     }
@@ -3571,7 +3592,7 @@ async function npLoad() {
         profiles[id] = {};
       }
     }));
-    const pre = document.createElement('pre');
+    const pre = document.createElement('pre'); pre.tabIndex = 0;
     pre.textContent = JSON.stringify({ peer_ids: ids, profiles }, null, 2);
     el.innerHTML = '';
     el.appendChild(pre);
@@ -4901,7 +4922,7 @@ async fn admin_updates_compat(cx: &Cx) -> topcoat::Result<impl View + '_> {
                         <li><a href="https://github.com/platinoff/poolAI/blob/main/docs/development/RELEASE_MANIFEST_SAMPLE.md" target="_blank" rel="noopener noreferrer">("RELEASE_MANIFEST_SAMPLE.md")</a></li>
                         <li><a href="https://github.com/platinoff/poolAI/blob/main/tests/fixtures/release/dev/README.md" target="_blank" rel="noopener noreferrer">("Dev fixtures README")</a></li>
                     </ul>
-                    <pre id="updates-compat-verify-cmd"><code>("cargo run --bin poolai-verify-release -- \\\n  --manifest tests/fixtures/release/dev/release-manifest.json \\\n  --signature tests/fixtures/release/dev/release-manifest.json.sig \\\n  --trust-root tests/fixtures/release/dev/maintainer_keys.json")</code></pre>
+                    <pre id="updates-compat-verify-cmd" tabindex="0"><code>("cargo run --bin poolai-verify-release -- \\\n  --manifest tests/fixtures/release/dev/release-manifest.json \\\n  --signature tests/fixtures/release/dev/release-manifest.json.sig \\\n  --trust-root tests/fixtures/release/dev/maintainer_keys.json")</code></pre>
                     <h2>("Protocol compatibility matrix")</h2>
                     <p>
                         ("Canonical compat matrix and negotiation rules — Galaxy §9.3. Implementation: ")
