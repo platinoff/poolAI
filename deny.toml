@@ -60,6 +60,17 @@ deny = [
 ]
 
 [advisories]
+# Scope pinned explicitly (T8, cargo-deny 0.22.3): 0.22.0 narrowed the
+# `unmaintained` default from `all` to `workspace` and added `unsound`
+# defaulting to `workspace`, so relying on defaults would silently stop
+# reporting unmaintained/unsound transitive crates in either graph.
+# `all` preserves the pre-0.22 visibility; advisories are a hard gate
+# here, so a transitive finding fails until fixed or explicitly ignored
+# below with a reason. Tool pin: cargo-deny 0.22.3
+# (`cargo install cargo-deny --version 0.22.3 --locked`); the gate deny
+# step prints the installed version against this pin (warn-only).
+unmaintained = "all"
+unsound = "all"
 # No ignores: chrono (RUSTSEC-2026-0543, unmaintained) was migrated to
 # jiff band by band and removed as a direct dependency in band 7
 # (2026-12-20, docs/development/HANDOFF_NEW_SESSION.md). aws-sign-v4 was

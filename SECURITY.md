@@ -51,6 +51,22 @@ certificates are invalid, the server **fails closed** (exits) instead of
 downgrading to plain HTTP; the old fallback is available only as an explicit
 opt-in, `POOLAI_TLS_ALLOW_HTTP_FALLBACK=1`, and logs an insecure-mode warning.
 
+## Supply-chain gate (cargo-deny)
+
+`deny.toml` is checked per graph by the `deny` step of `cargo gate`:
+`cargo deny --target <triple> check licenses bans advisories` for both
+`x86_64-pc-windows-gnu` and `x86_64-unknown-linux-gnu`, hard gate, no
+ignores. Update 2026-12-28 (T8): `advisories.unmaintained = "all"` and
+`unsound = "all"` are pinned explicitly, because cargo-deny 0.22.0
+narrowed the `unmaintained` default from `all` to `workspace` and added
+`unsound` defaulting to `workspace` — relying on defaults would
+silently stop reporting transitive findings. Tool pin: cargo-deny
+0.22.3 (`cargo install cargo-deny --version 0.22.3 --locked`); the gate
+prints the installed version against the pin and warns on mismatch.
+Measured with 0.22.3 before and after the pin: `advisories ok, bans ok,
+licenses ok` on both graphs (duplicate-version warnings only); the pin
+opened no new findings and no ignores were added.
+
 ## Known limitations (audit, 2026-12-18)
 
 An internal audit of the `linux-port` branch (HEAD `fc01113`) found the
@@ -91,13 +107,12 @@ in the source and tracked here so deployments can compensate.
 5. **Rate limiting exists as a module but is not wired** into the HTTP
    router; login and API endpoints have no built-in throttling. Put a
    rate-limiting proxy in front for anything beyond a trusted LAN.
-6. **`chrono` is unmaintained** (RUSTSEC-2026-0543, `cargo deny check
-   advisories`, 2026-12-18). No known vulnerability; migration to `jiff` or
-   `time` is a future band. All other 730 locked packages: no RUSTSEC
-   vulnerabilities, no yanked versions at audit time.
-7. **No `deny.toml` / CI advisory gate yet.** `cargo deny` runs clean on
-   bans/sources; licenses fail only because no allowlist config exists.
-   Adding `deny.toml` + a CI advisories step is recommended.
+6. ~~**`chrono` is unmaintained** (RUSTSEC-2026-0543)~~ Migrated to
+   `jiff` and removed as a direct dependency 2026-12-20; it remains in
+   `Cargo.lock` only transitively behind optional deps, outside the
+   default graphs the deny gate checks.
+7. ~~**No `deny.toml` / CI advisory gate yet.**~~ Done: `deny.toml` +
+   per-graph gate step (see Supply-chain gate above).
 8. **`unwrap`/`expect` in production code:** ~59 `unwrap` + ~267 `expect`
    outside test modules, most of them Prometheus metric registration
    (fail-fast at startup). Handler-reachable panics are the residual risk;
