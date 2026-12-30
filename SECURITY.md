@@ -147,3 +147,13 @@ in the source and tracked here so deployments can compensate.
 PoolAI is the genetic parent of the GSV ecosystem (separate product, own
 repository). Security canon shared with the hub lives in the GSV repo;
 product-specific posture is this file.
+
+**T3 update — 2026-12-29:** `.config/nextest.toml` pins
+`nextest-version = "0.9.150"`, the security floor for cargo-nextest
+(RUSTSEC-2026-0412 / GHSA-vc25-qg58-w57c: 0.9.125..=0.9.149 allow
+arbitrary code execution via a malicious portable recording under the
+experimental record feature; fixed in 0.9.150). Older nextest refuses
+to run in this repo (exit 92). The floor only moves up. sccache, if
+used, must be 0.23.0+ (GHSA-cq5h-xgh7-v798 / GHSA-gr75-9mh4-3p26,
+sccache-dist path traversal, fixed in 0.23.0; dist not enabled before
+upgrade); sccache is not installed or configured by this repo.

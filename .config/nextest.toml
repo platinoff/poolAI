@@ -1,0 +1,7 @@
+# T3 (plans 2027): security floor for cargo-nextest.
+# RUSTSEC-2026-0412 / GHSA-vc25-qg58-w57c: nextest 0.9.125..=0.9.149
+# allows arbitrary code execution via a malicious portable recording
+# (`cargo nextest run --rerun`, experimental record feature).
+# Fixed in 0.9.150; older nextest refuses to run in this repo
+# (exit 92, REQUIRED_VERSION_NOT_MET). Do not lower this floor.
+nextest-version = "0.9.150"
